@@ -1,0 +1,113 @@
+"""The terminal look on the phone (docs/redesign/PLAN.md phase 1): the
+prompt bar, the tab strip and the mini block replace the classic chrome
+under JT_LOOK=terminal, and the classic chrome is untouched without it."""
+
+from __future__ import annotations
+
+import pytest
+
+
+@pytest.fixture
+def term(monkeypatch, request):
+    """The ``quick`` rig with the terminal look on (the env is read when the
+    engine's Theme object is built, so it must be set before the fixture)."""
+    monkeypatch.setenv("JT_LOOK", "terminal")
+    return request.getfixturevalue("quick")
+
+
+def test_classic_chrome_stays_without_the_switch(quick):
+    assert quick.find("topBar") is not None
+    assert quick.find("promptBar") is None
+    assert quick.find("termTabs", visible=False) is None or not quick.find("termTabs", visible=False).isVisible()
+
+
+def test_prompt_bar_and_tabs_replace_the_top_bar(term):
+    assert term.eval("theme.terminal") is True
+    assert term.find("promptBar") is not None
+    assert term.find("topBar") is None  # hidden, not just empty
+    for name in ("tabHome", "tabLibrary", "tabPlaying", "tabSearch", "tabMore"):
+        assert term.find(name) is not None, name
+    # The library tab names the section; the prompt's path says where we are.
+    assert term.get("tabLibrary").property("text") == "albums"
+    assert term.eval("win.termPath") == "~/albums"
+    assert term.find("miniPlayer") is None  # the classic bar is off
+
+
+def test_tabs_drive_the_app(term):
+    term.tap("tabHome")
+    term.wait_idle()
+    assert term.eval("win.section") == "home"
+    assert term.get("tabHome").property("lit") is True
+    assert term.eval("win.termPath") == "~/home"
+    term.tap("tabLibrary")
+    term.wait_for("sectionSheet")
+    term.tap("section_album")
+    term.wait_idle()
+    assert term.eval("win.section") == "album"
+    assert term.get("tabLibrary").property("lit") is True
+
+
+def test_prompt_field_searches(term):
+    term.tap("tabSearch")
+    term.wait_idle()
+    assert term.eval("win.onSearchPage") is True
+    assert term.get("tabSearch").property("lit") is True
+    assert term.find("searchField") is None  # the page's own field is hidden
+    field = term.get("promptField")
+    assert field.property("activeFocus") is True
+    term.type("Album 00")
+    term.wait_until(lambda: term.eval("stack.currentItem.query") == "Album 00")
+    term.wait_for("text:Album 001")
+
+
+def test_back_appears_on_a_sub_page_and_path_follows(term):
+    assert term.find("termBack") is None
+    term.tap("text:Album 001")
+    term.wait_for("trackList")
+    term.wait_idle()
+    assert term.find("termBack") is not None
+    assert term.eval("win.termPath") == "~/albums/album 001"
+    term.tap("termBack")
+    term.wait_idle()
+    assert term.state()["depth"] == 1
+
+
+def _wait(term, cond, what, timeout=6):
+    """wait_until with a diagnosis on timeout (this test raced once)."""
+    from jellytoast.quick.rig import RigError
+
+    try:
+        term.wait_until(cond, timeout)
+    except RigError:
+        tab = term.find("tabPlaying", visible=False)
+        raise AssertionError(
+            f"{what}: shown={term.eval('nowPlaying.shown')} npY={term.eval('nowPlaying.y')} "
+            f"npH={term.eval('nowPlaying.height')} bottom={term.eval('bottomArea.height')} "
+            f"miniVisible={term.find('termMini') is not None} tabPt={term.point('tabPlaying') if tab else None} "
+            f"tabEnabled={tab.property('enabled') if tab else None} depth={term.state()['depth']}"
+        ) from None
+
+
+def test_mini_block_and_play_tab(term):
+    assert term.find("termMini", visible=False) is not None
+    assert not term.find("termMini", visible=False).isVisible()
+    assert term.get("tabPlaying").property("text") == "—"
+    term.fake_now_playing("Song", "Someone", position_ms=30_000, duration_ms=120_000)
+    term.wait_for("termMiniPlay")
+    assert term.get("tabPlaying").property("text") in ("PLAY", "PAUSE")
+    assert term.get("termMiniMeter").property("lit") == 12  # 30 s of 120 s over 48 cells
+    # The pages keep clear of the bottom chrome.
+    assert term.eval("stack.insetBottom") >= 66 + 44
+    term.wait_still("tabPlaying")  # the strip settles once the mini block is in
+    term.tap("tabPlaying")
+    _wait(term, lambda: term.state()["nowPlaying"], "PLAY tab did not open Now Playing")
+    assert term.get("tabPlaying").property("lit") is True
+    assert term.eval("win.termPath") == "~/now playing"
+    # Now Playing sits between the prompt bar and the tabs: both stay
+    # reachable, the mini block folds away.
+    _wait(term, lambda: term.find("termMini") is None, "mini block still up")
+    assert term.find("tabPlaying") is not None and term.find("termBack") is not None
+    term.wait_still("tabPlaying")
+    term.tap("tabPlaying")
+    _wait(term, lambda: not term.state()["nowPlaying"], "PLAY tab did not close Now Playing")
+    term.wait_for("termMiniPlay")

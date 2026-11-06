@@ -84,10 +84,42 @@ ApplicationWindow {
             stack.push(songsPage, { kind: "favSongs", title: qsTr("Liked songs") })
     }
 
+    readonly property bool onSearchPage: stack.currentItem ? stack.currentItem.objectName === "searchPage" : false
+
     function openSearch() {
-        if (!(stack.currentItem && stack.currentItem.objectName === "searchPage"))
+        if (!win.onSearchPage)
             stack.push(searchPage)
+        if (theme.terminal && termTop.item)
+            termTop.item.focusField()
     }
+
+    // ── the terminal look's chrome (JT_LOOK=terminal) ──
+    // The prompt bar's path: ~/section, ~/section/page.
+    readonly property string termPath: {
+        var sec = win.sections.find(s => s.key === win.section)
+        var base = "~/" + (sec ? sec.label.toLowerCase() : win.section)
+        if (!session.signedIn)
+            return "~"
+        if (nowPlaying.shown)
+            return "~/" + qsTr("now playing")
+        if (win.onSearchPage)
+            return "~/" + qsTr("search")
+        var cur = stack.currentItem
+        // Album / playlist pages carry their name on `album`, not `title`.
+        var leaf = cur ? (cur.title || (cur.album && cur.album.name) || "") : ""
+        if (stack.depth > 1 && leaf)
+            return base + "/" + String(leaf).toLowerCase()
+        return base
+    }
+    function termSearch(text) {
+        if (text !== "" && !win.onSearchPage)
+            stack.push(searchPage)
+        if (win.onSearchPage)
+            stack.currentItem.query = text
+    }
+    // Leaving the search page empties the prompt, so the query doesn't
+    // linger over Now Playing or the next page.
+    onOnSearchPageChanged: if (!onSearchPage && termTop.item) termTop.item.clear()
 
     // Back: Now Playing first, then the page stack. (Esc / Back key / button / edge swipe.)
     function back() {
@@ -144,11 +176,55 @@ ApplicationWindow {
             anchors.left: parent.left
             anchors.right: parent.right
 
+        // Terminal look: the prompt bar stands in for the top bar.
+        Loader {
+            id: termTop
+            objectName: "termTop"
+            width: parent.width
+            active: theme.terminal
+            visible: active
+            height: active ? 56 : 0
+            sourceComponent: PromptBar {
+                    objectName: "promptBar"
+                    anchors.fill: parent
+                    anchors.margins: 6
+                    anchors.leftMargin: 10
+                    anchors.rightMargin: 10
+                    path: win.termPath
+                    onEdited: text => win.termSearch(text)
+                    onSubmitted: text => win.termSearch(text)
+                    leading: [
+                        IconButton {
+                            objectName: "termBack"
+                            visible: stack.depth > 1 || nowPlaying.shown
+                            width: visible ? 40 : 0
+                            implicitHeight: 40
+                            iconName: "back"
+                            iconSize: 18
+                            tint: theme.textDim
+                            onClicked: win.back()
+                        }
+                    ]
+                    IconButton {
+                        objectName: "termMore"
+                        implicitWidth: 40
+                        implicitHeight: 40
+                        iconName: "more_vert"
+                        iconSize: 18
+                        tint: theme.textDim
+                        visible: session.signedIn
+                        readonly property var lib: stack.currentItem && stack.currentItem.lib ? stack.currentItem.lib : null
+                        onClicked: optionsSheet.show(lib, stack.currentItem && stack.currentItem.title ? stack.currentItem.title : "")
+                    }
+            }
+        }
+
         Item {
             id: topBar
             objectName: "topBar"
             width: parent.width
-            height: 52
+            height: theme.terminal ? 0 : 52
+            visible: !theme.terminal
             readonly property bool root: stack.depth <= 1
             // Takes touches on the bar's empty parts, so they don't reach
             // the rows scrolled underneath it (the buttons above still win).
@@ -260,7 +336,7 @@ ApplicationWindow {
             anchors.fill: parent
             z: 0
             readonly property real insetTop: topArea.height
-            readonly property real insetBottom: mini.visible ? mini.height : 0
+            readonly property real insetBottom: theme.terminal ? bottomArea.height + 12 : (mini.visible ? mini.height : 0)
             clip: true
             Component.onCompleted: {
                 if (session.signedIn)
@@ -309,9 +385,67 @@ ApplicationWindow {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
+            visible: !theme.terminal && player.hasTrack
             frostBehind: stack
             onOpen: nowPlaying.open()
             onOpenCast: castSheet.open()
+        }
+
+        // Terminal look: the mini block and the tab strip run the app from
+        // the bottom (PLAN.md §1.4). The pane under them is the ground the
+        // pages scroll beneath (frosted glass when that's on, else solid).
+        FrostedPane {
+            objectName: "bottomFrost"
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            height: theme.terminal ? bottomArea.height + 12 : 0
+            visible: theme.terminal
+            z: 1
+            behind: theme.terminal ? stack : null
+            tintOpacity: 0.5
+        }
+        Column {
+            id: bottomArea
+            objectName: "bottomArea"
+            z: 2
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.margins: theme.terminal ? 8 : 0
+            anchors.bottomMargin: theme.terminal ? 6 : 0
+            visible: theme.terminal
+            spacing: 6
+            Loader {
+                objectName: "termMini"
+                width: parent.width
+                active: theme.terminal && player.hasTrack && !nowPlaying.shown
+                visible: active
+                height: active ? 66 : 0
+                sourceComponent: TerminalMini { onOpen: nowPlaying.open() }
+            }
+            Loader {
+                objectName: "termTabs"
+                width: parent.width
+                active: theme.terminal && session.signedIn
+                visible: active
+                height: active ? 44 : 0
+                sourceComponent: TerminalTabs {
+                    section: win.section
+                    sectionLabel: { var s = win.sections.find(x => x.key === win.section); return s ? s.label.toLowerCase() : "" }
+                    searching: win.onSearchPage
+                    playingShown: nowPlaying.shown
+                    offline: prefs.offlineMode
+                    onHome: { nowPlaying.close(); win.showSection("home") }
+                    onLibrary: { nowPlaying.close(); sectionSheet.open() }
+                    onPlaying: nowPlaying.shown ? nowPlaying.close() : nowPlaying.open()
+                    onSearch: { nowPlaying.close(); win.openSearch() }
+                    onMore: {
+                        var lib = stack.currentItem && stack.currentItem.lib ? stack.currentItem.lib : null
+                        optionsSheet.show(lib, stack.currentItem && stack.currentItem.title ? stack.currentItem.title : "")
+                    }
+                }
+            }
         }
     }
 
@@ -362,7 +496,10 @@ ApplicationWindow {
     NowPlaying {
         id: nowPlaying
         width: win.width
-        height: win.height
+        // Terminal look: Now Playing lives between the prompt bar and the
+        // tab strip (both stay, the mini block hides), like the mock.
+        height: theme.terminal ? win.height - topArea.height - bottomArea.height - 6 : win.height
+        y: shown ? dragOffset + (theme.terminal ? topArea.height : 0) : win.height
         z: 10
         layer.enabled: prefs.frosted && shown  // its sheets sample it (one quad)
         onOpenCast: castSheet.open()
@@ -468,7 +605,7 @@ ApplicationWindow {
         }
         z: 20
         anchors.horizontalCenter: parent.horizontalCenter
-        y: parent.height - 76 - 64 - (nowPlaying.shown ? 0 : 0)
+        y: parent.height - (theme.terminal ? bottomArea.height + 8 : 76) - 64
         width: toastLabel.implicitWidth + 32
         height: 40
         radius: 20

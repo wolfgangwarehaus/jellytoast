@@ -12,15 +12,20 @@ Item {
     id: page
     property string title: qsTr("Search")
     readonly property bool loading: results.loading
+    // The terminal look types in the prompt bar (Main) and hands the query
+    // down; the page's own field is hidden there.
+    property string query: ""
+    onQueryChanged: if (theme.terminal) results.query = query
     signal openItem(string kind, var item)
 
     SearchModel { id: results }
     // Focus once pushed — StackView focuses the page itself after creation.
-    StackView.onActivated: field.forceActiveFocus()
+    StackView.onActivated: if (!theme.terminal) field.forceActiveFocus()
 
     TextField {
         id: field
         objectName: "searchField"
+        visible: !theme.terminal
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
@@ -52,7 +57,7 @@ Item {
         text: qsTr("No matches")
     }
     BusyIndicator {
-        anchors.top: field.bottom
+        anchors.top: list.top
         anchors.topMargin: 16
         anchors.horizontalCenter: parent.horizontalCenter
         running: results.loading && results.count === 0
@@ -62,8 +67,8 @@ Item {
     ListView {
         id: list
         objectName: "searchResults"
-        anchors.top: field.bottom
-        anchors.topMargin: 8
+        anchors.top: field.visible ? field.bottom : parent.top
+        anchors.topMargin: field.visible ? 8 : page.insetTop + 8
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom

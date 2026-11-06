@@ -1,5 +1,6 @@
 // The top bar as a prompt line: `❯ ~/path`, then the search field, then
-// the rarely-used buttons (trailing). Search only for now; commands later
+// the rarely-used buttons (trailing). `leading` holds a back button when
+// there is somewhere to go back to. Search only for now; commands later
 // (PLAN.md §7).
 import QtQuick
 import QtQuick.Controls
@@ -10,8 +11,14 @@ Item {
     property string path: ""
     property string placeholder: qsTr("search")
     property alias text: field.text
+    property alias field: field
+    property alias leading: leadRow.data
     default property alias trailing: actions.data
     signal submitted(string text)
+    signal edited(string text)
+
+    function focusField() { field.forceActiveFocus() }
+    function clear() { field.text = "" }
 
     implicitHeight: 44
 
@@ -24,10 +31,15 @@ Item {
     }
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 12
+        anchors.leftMargin: 4
         anchors.rightMargin: 4
-        spacing: 8
+        spacing: 6
+        Row {
+            id: leadRow
+            spacing: 2
+        }
         Label {
+            leftPadding: leadRow.children.length > 0 ? 0 : 8
             text: "❯"
             color: theme.accent
             font.pixelSize: theme.sizeBody
@@ -38,18 +50,21 @@ Item {
             color: theme.textDim
             font.pixelSize: theme.sizeBody
             elide: Text.ElideMiddle
-            Layout.maximumWidth: parent.width * 0.4
+            Layout.maximumWidth: parent.width * 0.42
         }
         TextField {
             id: field
             objectName: "promptField"
             Layout.fillWidth: true
+            Layout.fillHeight: true
             placeholderText: root.placeholder
             placeholderTextColor: theme.textFaint
             color: theme.text
             font.pixelSize: theme.sizeBody
+            inputMethodHints: Qt.ImhNoPredictiveText
             background: null
             onAccepted: root.submitted(text)
+            onTextEdited: root.edited(text)
         }
         Row {
             id: actions
