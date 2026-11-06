@@ -34,8 +34,13 @@ below. This file is the spec; the canvas is the picture.
 10. **Glass is a toggle** (Settings → Frosted glass), off by default. Same
     tokens; panels go to 66 % over the blurred art (phone) / the wallpaper
     (desktop, KWin blur as today).
-11. **Arrange mode** (note): panels can be moved. Desktop in this release
-    (see §5 phase 3); phone later.
+11. **Blocks** (note + august, 2026-11-06: "putting blocks where you want,
+    especially on desktop; show and hide different blocks, have them all
+    together, or let blocks float"). Every panel is a *block* with three
+    states: **docked** (in the window's grid), **hidden**, or **floating**
+    (its own frameless window, like the mini player today — the rice's
+    widgets). Desktop gets all three in this release (§5 phase 3); phone
+    gets show / hide + reorder.
 12. **Themes are presets.** Not locked to orange. The look maps onto the
     existing base16 preset system, so Catppuccin, Gruvbox, Nord, Rosé Pine,
     Tokyo Night, Everforest, Dracula, One Dark, Solarized all get it, in
@@ -151,10 +156,27 @@ TransportRow + BlockMeter + FetchBlock) → nav panel (with the fetch corner)
 → library grid / album / artist → Home → Now Playing page (cava column) →
 settings dialogs, cast dialog, login → mini player window and tray menu.
 
-**Phase 3 — arrange mode (desktop).** Panels in a 12-column grid; a toggle in
-the ⋮ menu (`Arrange panels`) shows drag handles and snap guides; layout per
-page persisted in settings; `Reset layout`. Phone: a reorder of the Now
-Playing panels only, later.
+**Phase 3 — blocks (desktop).**
+- A **block registry**: nav · library (the current page) · now playing ·
+  queue · lyrics · cava · fetch/status · downloads · radio. Each block is a
+  `TitledPanel` with a title, a minimum size and a `QWidget` body, so the
+  existing views drop in unchanged.
+- **Docked:** blocks live in a 12-column grid (`BlockGrid`, a `QGridLayout`
+  with spans). `Arrange blocks` in the ⋮ menu turns on handles: drag to
+  move, drag an edge to resize by columns, snap guides, `Reset layout`.
+- **Hidden:** a block's `×` in arrange mode; the ⋮ menu lists hidden blocks
+  to bring back; the status strip shows a count (`2 hidden`).
+- **Floating:** `Float` on a block's title pops it into its own frameless
+  always-on-top-optional window (the mini player's existing window code
+  generalised: `FloatingBlock(QWidget)` with the same frost / solid fill and
+  the KWin blur hint). `Dock` puts it back where it was. Floats remember
+  position + size; the tray menu can show / hide them.
+- **Persisted** per layout name (`settings.block_layout`), with presets:
+  *Everything* (all docked), *Just music* (library + transport), *Rice*
+  (now playing + cava floating, the rest hidden). Layout survives upgrades
+  (unknown block ids ignored, new blocks appear docked).
+- Phone: show / hide and reorder of the Now Playing blocks (fetch, cava,
+  up next) via long-press on a title; no floating.
 
 **Phase 4 — ship.** Parity check against the Classic family (every page,
 both UIs, light + dark, glass on/off); drop `JT_LOOK`; new strings → Spanish;
@@ -189,7 +211,7 @@ Rules for the redesign:
 
 - Prompt-line commands (`play voyager`, `cast kitchen`) — parked.
 - Which pages get cava besides Now Playing.
-- Arrange mode on the phone.
+- Floating blocks on the phone (no: show / hide + reorder only, for now).
 - Paper light twin: fine-tune once the gallery renders it.
 - `jellytoast/inspo/` (15 MB of PNGs) was committed to main by the perf
   session. It's reference material, not app code: move it out of the
@@ -199,6 +221,7 @@ Rules for the redesign:
 ## 8. Done means
 
 Both UIs on the new kit in every preset, Classic still selectable, glass
-toggle works on both, arrange mode on desktop, gallery and page screenshots
+toggle works on both, blocks dock / hide / float on desktop with layouts that
+persist, gallery and page screenshots
 green in the rig, phone numbers at or under the 2026-11-06 baseline, and
 august has used it on the desktop and the 6T for a few days.
