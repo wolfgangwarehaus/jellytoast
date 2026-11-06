@@ -111,3 +111,53 @@ def test_mini_block_and_play_tab(term):
     term.tap("tabPlaying")
     _wait(term, lambda: not term.state()["nowPlaying"], "PLAY tab did not close Now Playing")
     term.wait_for("termMiniPlay")
+
+
+def test_now_playing_is_the_block_layout(term):
+    term.fake_now_playing("Song", "Someone", album="An Album", position_ms=30_000, duration_ms=120_000)
+    term.wait_for("termMiniPlay")
+    term.wait_still("tabPlaying")
+    term.tap("tabPlaying")
+    _wait(term, lambda: term.state()["nowPlaying"], "PLAY tab did not open Now Playing")
+    term.wait_for("termNpPanel")
+    # The classic layout never loads under the look.
+    assert term.find("npCover", visible=False) is None
+    assert term.find("seekBar", visible=False) is None
+    assert term.get("termNpSeek").property("lit") == 10  # a quarter of 40 cells
+    assert term.get("termNpBelow").property("title") == "up next"
+    assert term.eval("nowPlaying.surface") == "queue"
+    term.tap("termNpLyrics")
+    term.wait_until(lambda: term.eval("nowPlaying.surface") == "lyrics")
+    assert term.get("termNpBelow").property("title") == "lyrics"
+    term.tap("termNpQueue")
+    term.wait_until(lambda: term.eval("nowPlaying.surface") == "queue")
+    # Seeking by tapping the meter.
+    seek = term.get("termNpSeek")
+    pt = term.point(seek)
+    term.tap((pt.x() - seek.width() * 0.5 + seek.width() * 0.75, pt.y()))
+    term.wait_until(lambda: abs(term.state()["player"]["position"] - 90_000) < 4_000)
+    # ⋮ in the prompt bar is the track's menu while Now Playing is up.
+    term.tap("termMore")
+    term.wait_for("npSheet")
+    term.key("esc")
+    term.wait_idle()
+    # Back closes it outright (no cover surface to fall back to).
+    term.tap("termBack")
+    _wait(term, lambda: not term.state()["nowPlaying"], "back did not close Now Playing")
+
+
+def test_library_pages_are_blocks(term):
+    panel = term.get("libraryPanel")
+    assert panel.property("title").startswith("albums · ")
+    # Tiles are square; the artist page keeps round portraits.
+    assert term.get("albumGrid").property("clip") is True
+    term.tap("text:Album 001")
+    term.wait_for("trackList")
+    term.wait_idle()
+    assert term.find("termPlayAll") is not None and term.find("playAll") is None
+    term.tap("termBack")
+    term.wait_idle()
+    term.tap("tabHome")
+    term.wait_idle()
+    term.wait_for("rail_panel_latest")
+    assert term.get("rail_panel_latest").property("title") == "recently added"

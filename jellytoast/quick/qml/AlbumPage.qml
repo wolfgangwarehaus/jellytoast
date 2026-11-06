@@ -115,8 +115,34 @@ Item {
                 }
                 Item { Layout.fillWidth: true }
             }
+            // Terminal look: download · play (wide) · shuffle as square buttons.
+            Row {
+                visible: theme.terminal
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: parent.width - 32
+                spacing: 6
+                readonly property real unit: (width - 12) / 4
+                SquareButton {
+                    objectName: "termDownloadAlbum"
+                    width: parent.unit; iconName: "download"
+                    onClicked: actions.download(page.album.id, page.album.name)
+                }
+                SquareButton {
+                    objectName: "termPlayAll"
+                    width: parent.unit * 2; iconName: "play"; text: qsTr("play"); filled: true
+                    enabled: list.count > 0
+                    onClicked: tracks.play(0)
+                }
+                SquareButton {
+                    objectName: "termShuffleAll"
+                    width: parent.unit; iconName: "shuffle"
+                    enabled: list.count > 0
+                    onClicked: tracks.shuffle()
+                }
+            }
             // Download · Play · Shuffle — Play centred, the icons at the edges.
             Item {
+                visible: !theme.terminal
                 width: parent.width
                 height: 48
                 IconButton {

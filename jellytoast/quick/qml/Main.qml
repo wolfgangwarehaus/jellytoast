@@ -124,7 +124,8 @@ ApplicationWindow {
     // Back: Now Playing first, then the page stack. (Esc / Back key / button / edge swipe.)
     function back() {
         if (nowPlaying.shown) {
-            if (nowPlaying.surface !== "cover")
+            // Terminal look: there's no cover surface to fall back to.
+            if (nowPlaying.surface !== "cover" && !theme.terminal)
                 nowPlaying.surface = "cover"
             else
                 nowPlaying.close()
@@ -214,7 +215,12 @@ ApplicationWindow {
                         tint: theme.textDim
                         visible: session.signedIn
                         readonly property var lib: stack.currentItem && stack.currentItem.lib ? stack.currentItem.lib : null
-                        onClicked: optionsSheet.show(lib, stack.currentItem && stack.currentItem.title ? stack.currentItem.title : "")
+                        onClicked: {
+                            if (nowPlaying.shown)
+                                nowPlaying.openMore()  // the track's menu
+                            else
+                                optionsSheet.show(lib, stack.currentItem && stack.currentItem.title ? stack.currentItem.title : "")
+                        }
                     }
             }
         }

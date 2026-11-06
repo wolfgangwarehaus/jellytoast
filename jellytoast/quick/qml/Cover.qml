@@ -11,7 +11,10 @@ Item {
     id: root
     property url source
     property url fallback
+    // Asked-for radius; the terminal look squares everything but the round
+    // (artist) covers, which stay circles.
     property int radius: 8
+    readonly property int effectiveRadius: theme.terminal && radius < width / 2 ? 0 : radius
     property int pixels: 512
     // Faint glyph on the placeholder (art missing or still loading), like
     // the desktop grids: "user" for artists, a music note otherwise.
@@ -25,7 +28,7 @@ Item {
         property url want
         property int px: 512
         // Corner radius in the image's own pixels.
-        readonly property int rpx: root.width > 0 ? Math.round(root.radius * px / root.width) : 0
+        readonly property int rpx: root.width > 0 ? Math.round(root.effectiveRadius * px / root.width) : 0
         readonly property bool isCover: String(want).startsWith("image://cover/")
         // Wait for layout (width) so the first request already has the radius.
         // image://cover/<id>/<px> — the id, at THIS cover's own size (a list
@@ -76,7 +79,7 @@ Item {
     Rectangle {  // placeholder until the art arrives
         id: ph
         anchors.fill: parent
-        radius: root.radius
+        radius: root.effectiveRadius
         color: theme.surface
         visible: main.status !== Image.Ready
         property bool gaveUp: false

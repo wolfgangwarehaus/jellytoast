@@ -26,6 +26,9 @@ Rectangle {
     function open() { dragOffset = 0; shown = true }
     function close() { shown = false; dragOffset = 0 }
     function toggleSurface(s) { surface = surface === s ? "cover" : s }
+    // The terminal layout (a separate file) reaches the sheets through these.
+    function openSleep() { sleepSheet.open() }
+    function openMore() { npSheet.open() }
 
     // Swallow taps so nothing underneath reacts.
     MouseArea { anchors.fill: parent }
@@ -63,7 +66,21 @@ Rectangle {
     // queue / lyrics squeezed under the header (QA 2026-10-27).
     readonly property bool landscape: width > height
 
-    GridLayout {
+    // The terminal look's layout (PLAN.md §1); the classic grid below is
+    // never built then, so its 1024 px cover isn't decoded for nothing.
+    Loader {
+        objectName: "termNp"
+        anchors.fill: parent
+        active: theme.terminal
+        visible: active
+        sourceComponent: TerminalNowPlaying { host: np }
+    }
+
+    Loader {
+    anchors.fill: parent
+    active: !theme.terminal
+    visible: active
+    sourceComponent: GridLayout {
         anchors.fill: parent
         anchors.leftMargin: np.side
         anchors.rightMargin: np.side
@@ -458,6 +475,7 @@ Rectangle {
             Layout.fillHeight: true
         }
     }
+    }  // classic layout Loader
 
     // 🌙 — stop playing after a while, like the other menus here: a sheet.
     Sheet {
@@ -482,7 +500,7 @@ Rectangle {
         SheetRow {
             iconName: "stop"
             text: qsTr("Turn off timer")
-            visible: sleepBtn.on
+            visible: player.sleepLeft >= 0  // (not the classic button's id: it may not exist)
             onClicked: { sleepSheet.close(); player.cancelSleep() }
         }
     }

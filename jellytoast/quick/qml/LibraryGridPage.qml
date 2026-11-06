@@ -71,16 +71,36 @@ Item {
         }
     }
 
+    // Terminal look: the grid / list sits in a block titled with the section
+    // and its count ("albums · 1284"), like the mock.
+    Panel {
+        objectName: "libraryPanel"
+        visible: theme.terminal && session.signedIn
+        anchors.fill: parent
+        anchors.topMargin: page.insetTop + 8
+        anchors.bottomMargin: page.insetBottom + 8
+        anchors.leftMargin: 8
+        anchors.rightMargin: 8
+        title: page.title.toLowerCase() + (page.lib.count > 0 ? " · " + page.lib.count : "")
+    }
+    // Where the content goes under the look: inside that block's frame.
+    readonly property real frameTop: theme.terminal ? page.insetTop + 8 + 12 : 0
+    readonly property real frameBottom: theme.terminal ? page.insetBottom + 8 + 1 : 0
+    readonly property real frameSide: theme.terminal ? 9 : 0
+
     GridView {
         id: grid
         objectName: page.kind === "album" && !page.parentId ? "albumGrid" : "libraryGrid"
         anchors.fill: parent
-        anchors.leftMargin: page.gutter
-        anchors.rightMargin: page.gutter
+        anchors.leftMargin: page.gutter + page.frameSide
+        anchors.rightMargin: page.gutter + page.frameSide
+        anchors.topMargin: page.frameTop
+        anchors.bottomMargin: page.frameBottom
         visible: session.signedIn && !page.listMode
         // Not clipped: the artist header's backdrop reaches past the gutters
-        // to the screen edges (the page area clips).
-        clip: false
+        // to the screen edges (the page area clips). Clipped inside the
+        // terminal look's block.
+        clip: theme.terminal
         model: visible ? page.lib : null
         cellWidth: width / page.columns
         cellHeight: cellWidth + (page.round ? 34 : 46)
@@ -90,8 +110,8 @@ Item {
         flickDeceleration: theme.scrollDeceleration
         pressDelay: 100  // a scroll that starts at once never "presses" the item under it
         reuseItems: true
-        topMargin: page.insetTop
-        bottomMargin: 8 + page.insetBottom
+        topMargin: theme.terminal ? 4 : page.insetTop
+        bottomMargin: theme.terminal ? 4 : 8 + page.insetBottom
 
         // An artist with nothing to play gets no Play / Shuffle (they did
         // nothing over "Nothing here yet"); kept while loading so the page
@@ -136,7 +156,7 @@ Item {
                     color: theme.text
                     elide: page.titleElide
                     font.pixelSize: 14
-                    font.weight: Font.Medium
+                    font.weight: theme.terminal ? Font.Normal : Font.Medium
                 }
                 Label {
                     width: parent.width
@@ -212,13 +232,27 @@ Item {
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 10
                 anchors.horizontalCenter: parent.horizontalCenter
-                spacing: 12
+                spacing: theme.terminal ? 6 : 12
                 PillButton {
+                    visible: !theme.terminal
                     iconName: "play"; text: qsTr("Play"); filled: true
                     onClicked: actions.run("artist", page.parentId, page.title, "play")
                 }
                 PillButton {
+                    visible: !theme.terminal
                     iconName: "shuffle"; text: qsTr("Shuffle")
+                    onClicked: actions.run("artist", page.parentId, page.title, "shuffle")
+                }
+                SquareButton {
+                    visible: theme.terminal
+                    width: 140
+                    iconName: "play"; text: qsTr("play"); filled: true
+                    onClicked: actions.run("artist", page.parentId, page.title, "play")
+                }
+                SquareButton {
+                    visible: theme.terminal
+                    width: 140
+                    iconName: "shuffle"; text: qsTr("shuffle")
                     onClicked: actions.run("artist", page.parentId, page.title, "shuffle")
                 }
             }
@@ -229,10 +263,14 @@ Item {
         id: rows
         objectName: "libraryList"
         anchors.fill: parent
+        anchors.topMargin: page.frameTop
+        anchors.bottomMargin: page.frameBottom
+        anchors.leftMargin: page.frameSide
+        anchors.rightMargin: page.frameSide
         visible: session.signedIn && page.listMode
         clip: true
-        topMargin: page.insetTop
-        bottomMargin: page.insetBottom
+        topMargin: theme.terminal ? 4 : page.insetTop
+        bottomMargin: theme.terminal ? 4 : page.insetBottom
         model: visible ? page.lib : null
         boundsBehavior: Flickable.DragAndOvershootBounds
         maximumFlickVelocity: theme.scrollMaxVelocity
@@ -305,10 +343,11 @@ Item {
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-        anchors.topMargin: 4 + page.insetTop
-        anchors.bottomMargin: 4 + page.insetBottom
-        // Centred in the gap right of the art: grid gutter + tile padding.
-        inset: (page.gutter + 6) / 2
+        anchors.topMargin: 4 + (theme.terminal ? page.frameTop : page.insetTop)
+        anchors.bottomMargin: 4 + (theme.terminal ? page.frameBottom : page.insetBottom)
+        // Centred in the gap right of the art: grid gutter + tile padding
+        // (plus the block's frame under the terminal look).
+        inset: (page.gutter + 6) / 2 + page.frameSide
         // Letters mean something in name / album-artist order (not dates).
         visible: page.scrubbable && page.lib.scrubbable
         model: page.lib

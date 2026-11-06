@@ -14,6 +14,9 @@ Item {
     property string title: qsTr("Home")
     readonly property bool loading: false
     signal openItem(string kind, var item)
+    // What the rails' edge fades blend into: the block's fill under the
+    // terminal look, the page otherwise.
+    readonly property color railFill: theme.terminal ? theme.panel : theme.background
 
     Flickable {
         id: flick
@@ -44,13 +47,27 @@ Item {
                 delegate: Column {
                     id: rail
                     required property var modelData
-                    width: col.width
+                    // Terminal look: each rail is a block with its name in
+                    // the border (the plain heading is hidden).
+                    x: theme.terminal ? 8 : 0
+                    width: col.width - (theme.terminal ? 16 : 0)
                     spacing: 6
+                    topPadding: theme.terminal ? 16 : 0
+                    bottomPadding: theme.terminal ? 10 : 0
                     visible: lib.count > 0 || lib.loading
                     LibraryModel { id: lib; kind: rail.modelData.kind }
                     Component.onCompleted: lib.reload()
+                    Panel {
+                        objectName: "rail_panel_" + rail.modelData.kind
+                        visible: theme.terminal
+                        parent: rail
+                        anchors.fill: rail
+                        z: -1
+                        title: rail.modelData.label.toLowerCase()
+                    }
 
                     Label {
+                        visible: !theme.terminal
                         // Lined up with the tiles below it.
                         leftPadding: Math.round(row.centredX)
                         topPadding: 10
@@ -106,7 +123,7 @@ Item {
                             width: Math.round(row.centredX)
                             gradient: Gradient {
                                 orientation: Gradient.Horizontal
-                                GradientStop { position: 0.0; color: Qt.rgba(theme.background.r, theme.background.g, theme.background.b, 0.75) }
+                                GradientStop { position: 0.0; color: Qt.rgba(railFill.r, railFill.g, railFill.b, 0.75) }
                                 GradientStop { position: 1.0; color: "transparent" }
                             }
                         }
@@ -120,7 +137,7 @@ Item {
                             gradient: Gradient {
                                 orientation: Gradient.Horizontal
                                 GradientStop { position: 0.0; color: "transparent" }
-                                GradientStop { position: 1.0; color: Qt.rgba(theme.background.r, theme.background.g, theme.background.b, 0.75) }
+                                GradientStop { position: 1.0; color: Qt.rgba(railFill.r, railFill.g, railFill.b, 0.75) }
                             }
                         }
                         onMovementStarted: snapAnim.stop()  // a new grab wins
