@@ -1,0 +1,204 @@
+# jellytoast 0.3 — the terminal look · build plan
+
+Branch `redesign/terminal`, cut from main at `cccc755` (so the 2026-11-06 phone
+perf work — lean boot, malloc trim, byte-bounded caches, layered frost — is in).
+Mock-ups: the Design canvas "jellytoast redesign mock-ups" (august's account);
+the chosen board is **A · Terminal solid** (square, warm, no blur), with the
+square-glass board as its toggle twin. Decisions and sticky notes are folded in
+below. This file is the spec; the canvas is the picture.
+
+## 1. The look, in rules
+
+1. **Mono everywhere.** JetBrains Mono (OFL), bundled. Settings → Font still
+   overrides it.
+2. **Square.** Radius 0 on panels, buttons, covers, inputs. (Glass twin: same.)
+3. **Panels, not pages.** Every region is a 1 px-bordered panel with its title
+   set *into* the top border — **centred, one title per panel, nothing else in
+   the border** (note: "offset badges cause clutter"). Facts like `flac ·
+   44.1k` go *inside* the panel as a key : value block, never as a badge.
+4. **Bottom bar runs the app** (note). On the phone: the status strip is the
+   tab bar, and the transport row sits directly above it; "most of the app
+   from the bottom". The top bar is a prompt line: location + search + the
+   rarely-used buttons.
+5. **The cassette transport.** A row of boxed square buttons, the accent play
+   button twice as wide (note: "like a cassette player" — keep).
+6. **Block meters.** Seek and volume are segmented bars. The seek has a
+   `── 50% ──` readout.
+7. **Fetch blocks.** `artist / album / year / plays / out` as teal keys with
+   values, next to the art — the fastfetch habit.
+8. **cava stays** (note), as its own panel on Now Playing and a strip in the
+   desktop Now Playing column.
+9. **Status strip.** Left badge = context (`NOR` browsing · `SEL` selecting ·
+   `OFF` offline), second = playback (`PLAY` / `PAUSE` / `CAST kitchen`),
+   then breadcrumb, then server · latency · clock on the right.
+10. **Glass is a toggle** (Settings → Frosted glass), off by default. Same
+    tokens; panels go to 66 % over the blurred art (phone) / the wallpaper
+    (desktop, KWin blur as today).
+11. **Arrange mode** (note): panels can be moved. Desktop in this release
+    (see §5 phase 3); phone later.
+12. **Themes are presets.** Not locked to orange. The look maps onto the
+    existing base16 preset system, so Catppuccin, Gruvbox, Nord, Rosé Pine,
+    Tokyo Night, Everforest, Dracula, One Dark, Solarized all get it, in
+    light and dark where the preset has both. Our warm palette becomes the
+    default preset family.
+
+## 2. Tokens
+
+### Roles → base16 (one mapping, both UIs)
+
+| role    | base16 slot            | note                                |
+|---------|------------------------|-------------------------------------|
+| bg      | base00                 | window ground                       |
+| panel   | base01                 | every panel fill                    |
+| line    | base03 @ 0.9           | borders, dotted leaders, rules      |
+| text    | base05                 |                                     |
+| dim     | base04                 | secondary text, must pass 4.5:1     |
+| faint   | base03 lifted to 4.5:1 | key hints, `·` separators           |
+| accent  | preset `accent_slot`   | play button, active tab, badges     |
+| second  | base0C                 | fetch keys, PLAY badge, cava mids   |
+| danger  | base08                 |                                     |
+
+`theme_presets.py` already derives `ACCENT / TEXT / BG / BG_PANEL / BORDER …`
+from these slots; the work is adding `SECOND` and `FAINT`, and making
+`BG_PANEL` read base01 (it reads base02 today) so panels sit one step above
+the ground instead of two.
+
+### New presets (the default family)
+
+- **jellytoast Autumn** (dark): base00 `#1f1712`, base01 `#2a2019`, base02
+  `#3a2d24`, base03 `#4a3a2e`, base04 `#b89e82`, base05 `#e8d6bd`, base06
+  `#f0e2cc`, base07 `#f8ecd8`, base08 `#d47a66`, base09 `#d9683a` (accent
+  slot), base0A `#e0a458`, base0B `#9fb88a`, base0C `#7aa39a`, base0D
+  `#8fb0d8`, base0E `#b8a0e0`, base0F `#c98a7a`.
+- **jellytoast Paper** (light twin): the B · Paper board's values — base00
+  `#e9e1d1`, base01 `#f3ede1`, base03 `#c9bca5`, base04 `#6a5f50`, base05
+  `#2b2622`, accent `#b5542f`, second `#4f7f74`.
+- The current "jellytoast" family stays as **Classic** until parity, then
+  becomes just another family.
+
+### Everything else
+
+- `design_tokens.py`: `RADIUS_* = 0`, `RADIUS_PILL = 0`; `SPACE_*` unchanged
+  (4 px rhythm); glass alpha token `GLASS_PANEL_ALPHA = 0.66`.
+- **Type scale** — one six-step major-second scale, desktop / phone:
+  display 26/28 · title 20/22 · heading 16/18 · body 13/14 · caption 12/13 ·
+  label 11/12. Desktop: `design_tokens.TYPE` dict; phone: properties on the
+  existing `quick/theme.py` `Theme` object (`theme.sizeBody` …) so QML needs
+  no new singleton import. Sizes in `pointSize` so the OS font scale applies.
+  This replaces the 13 ad-hoc `pixelSize`s in the QML.
+- **Font bundling:** `jellytoast/assets/fonts/JetBrainsMono-{Regular,Medium,
+  SemiBold}.ttf` (+ OFL.txt), `package-data` gains `fonts/*`,
+  `boot_env` registers them with `QFontDatabase.addApplicationFont` before
+  the first widget. ~0.3 MB.
+
+## 3. The kit — seven parts, both UIs
+
+| part          | desktop (Widgets)                                   | phone (QML)          |
+|---------------|-----------------------------------------------------|----------------------|
+| Panel         | `TitledPanel(QFrame)` — paints border + centred title | `Panel.qml`        |
+| Prompt line   | `PromptBar(QWidget)`: `❯ ~/path` + QLineEdit + icon buttons | `PromptBar.qml` |
+| Block meter   | `BlockMeter(QWidget)` (seek, volume; replaces the slider paint) | `BlockMeter.qml` |
+| Transport row | `TransportRow(QWidget)` of square buttons           | `TransportRow.qml`   |
+| Status strip  | `StatusStrip(QWidget)` with badge slots             | `StatusStrip.qml` (is the tab bar) |
+| Fetch block   | `FetchBlock(QWidget)` key:value grid                | `FetchBlock.qml`     |
+| cava          | existing `visualizer_widget.py`, restyled to blocks | `Cava.qml` fed by `visualizer.py` bands |
+
+Buttons: three tiers (accent / outline / ghost), square, 32 px desktop,
+48 px phone transport, 44 px everything else touchable. Icons stay our SVG set.
+
+QSS can't draw a title in a border or a segmented meter, so the desktop parts
+are painted widgets. All seven get a **gallery page** (`JT_GALLERY=1`) that
+renders them in every preset, light and dark — the screenshot the QA rig
+diffs each phase.
+
+## 4. Buttons and balance (note: match the running phone layout where it
+makes sense)
+
+Kept from today's phone UI: tab order (home · lib · search · radio · ⋯),
+mini player tap/swipe-up → Now Playing, long-press menus, sheets from the
+bottom, A–Z rail, edge-swipe back, queue swipe-to-remove.
+
+Changed, because the style asks for it:
+- Transport moves from the Now Playing art stack to a row above the tab bar
+  (so it's reachable without a thumb stretch) — the mini player becomes that
+  row on every page.
+- The ⋮ menu's contents that are "about the page" (sort, view, shuffle this)
+  move into the panel title row; account/settings stay in ⋮.
+- Search becomes the prompt line (top). Command scope: **parked** (decision
+  6) — search only in 0.3.
+
+## 5. Order of work
+
+**Phase 0 — ground (no visible change).**
+`dev/measure.sh` (idle RSS desktop + phone UI, first-frame time, package
+size per build) and a baseline run recorded in this file; font bundling;
+`SECOND` / `FAINT` roles + Autumn / Paper presets; radius 0 behind a
+`JT_LOOK=terminal` env so main-branch behaviour is untouched; the seven
+QML parts + the seven widgets + the gallery page; gallery screenshots in
+every preset.
+
+**Phase 1 — phone (QML, the cheaper side; also where the perf numbers are).**
+Main chrome (PromptBar, StatusStrip-as-tabs, TransportRow as the mini
+player) → Now Playing (fetch block, block seek, cava panel, up-next panel)
+→ library grid / album / artist (Panel + A–Z rail) → Home rails → Search,
+Radio, Downloads, Settings, Sign-in → sheets and dialogs. Each page: convert,
+rig screenshot at 412×915 @ 2.5 and 1280×800 landscape, `dev/phone.sh`
+on the 6T, numbers from `measure.sh`.
+
+**Phase 2 — desktop (Widgets).**
+App chrome (PromptBar top, StatusStrip bottom, the now-playing bar becomes
+TransportRow + BlockMeter + FetchBlock) → nav panel (with the fetch corner)
+→ library grid / album / artist → Home → Now Playing page (cava column) →
+settings dialogs, cast dialog, login → mini player window and tray menu.
+
+**Phase 3 — arrange mode (desktop).** Panels in a 12-column grid; a toggle in
+the ⋮ menu (`Arrange panels`) shows drag handles and snap guides; layout per
+page persisted in settings; `Reset layout`. Phone: a reorder of the Now
+Playing panels only, later.
+
+**Phase 4 — ship.** Parity check against the Classic family (every page,
+both UIs, light + dark, glass on/off); drop `JT_LOOK`; new strings → Spanish;
+store screenshots (MS Store, MAS, metainfo); website restyled to match
+(Impeccable lives in that repo); CHANGELOG; **0.3.0**.
+
+## 6. Efficiency (decision 7: low RAM, small packages)
+
+What's already in (2026-11-06, on main): phone first frame 5.3 → 1.8 s,
+12-fling browse 794 → 518 MB resident, idle = 0 frames, position ticks
+repaint only on movement, frost at no extra CPU (layered page). Details and
+the measuring method: `dev/QT_QUICK_PLAN.md` § Performance.
+
+Rules for the redesign:
+- Every phase ends with a `measure.sh` run next to the baseline. A step that
+  adds resident memory or first-frame time needs a reason in its commit.
+- The glass toggle off must mean **no** `MultiEffect` / `ShaderEffectSource`
+  instantiated (Loader-gated), not just hidden.
+- cava on the phone reuses the desktop band maths; numpy becomes an optional
+  extra (`jellytoast[visualizer]`) — without it, no cava, nothing else lost.
+  That's 70 MB off the minimal install.
+- Pages behind the tab bar load through `Loader`s on first visit, not at
+  boot.
+- Bundle audit at phase 4: list what the Flatpak / AppImage ship from Qt
+  (QtMultimedia, QtDBus, QtSvg, Quick + the pruned QML set are needed;
+  anything else out). Baseline 188 MB Flatpak · 189 MB AppImage · 152 MB
+  Windows · 167 MB aarch64.
+- Covers: one decode per tile size; the two byte-bounded caches stay; no new
+  per-page caches.
+
+## 7. Open
+
+- Prompt-line commands (`play voyager`, `cast kitchen`) — parked.
+- Which pages get cava besides Now Playing.
+- Arrange mode on the phone.
+- Paper light twin: fine-tune once the gallery renders it.
+- `jellytoast/inspo/` (15 MB of PNGs) was committed to main by the perf
+  session. It's reference material, not app code: move it out of the
+  package (`docs/inspo/` or drop it from the tree) before 0.3 ships so it
+  isn't in the wheel.
+
+## 8. Done means
+
+Both UIs on the new kit in every preset, Classic still selectable, glass
+toggle works on both, arrange mode on desktop, gallery and page screenshots
+green in the rig, phone numbers at or under the 2026-11-06 baseline, and
+august has used it on the desktop and the 6T for a few days.
