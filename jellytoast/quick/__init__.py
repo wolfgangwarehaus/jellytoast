@@ -149,11 +149,12 @@ def _apply_font(app) -> None:
     (Inter → Noto Sans → sans-serif; the Widgets UI gets it from QSS)."""
     from PySide6.QtGui import QFont
 
+    from jellytoast import look
     from jellytoast.settings import get_settings
 
     fam = (get_settings().font_family or "").strip()
     f = QFont(app.font())
-    f.setFamilies([fam] if fam else ["Inter", "Segoe UI", "Noto Sans", "sans-serif"])
+    f.setFamilies([fam] if fam else list(look.font_families()))
     app.setFont(f)
 
 
@@ -254,7 +255,10 @@ def build_engine(app, *, start_core: bool = True):
     from jellytoast.boot_timing import mark as _mark
 
     _mark("quick: bridge objects built")
-    engine.load(str(QML_DIR / "Main.qml"))
+    # JT_GALLERY=1: the component gallery (every kit part in the live theme)
+    # instead of the app — the redesign's screenshot target.
+    root_qml = "Gallery.qml" if os.environ.get("JT_GALLERY") == "1" else "Main.qml"
+    engine.load(str(QML_DIR / root_qml))
     _mark("quick: QML loaded")
     # Only once the UI is up: start the player core. A failed load starts
     # nothing, so the caller can fall back to the classic window cleanly.
@@ -401,6 +405,10 @@ def main() -> None:
 
     app = QApplication(sys.argv)
     mark("QApplication constructed")
+    from jellytoast import look
+
+    if look.terminal():
+        boot.register_bundled_fonts()
     from jellytoast.platform_compat import desktop_entry_id, is_mobile_shell
     from jellytoast.version import __version__
 

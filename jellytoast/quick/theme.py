@@ -6,6 +6,7 @@ from __future__ import annotations
 from PySide6.QtCore import Property, QObject, Signal
 from PySide6.QtGui import QColor
 
+from jellytoast import look as _look
 from jellytoast import ui_helpers as _u
 from jellytoast.player_state import PlayerBus
 
@@ -75,6 +76,24 @@ class Theme(QObject):
     accent = Property(QColor, lambda self: _qcolor(_u.ACCENT), notify=changed)
     onAccent = Property(QColor, _on_accent, notify=changed)
     groove = Property(QColor, lambda self: _qcolor(_u.SLIDER_GROOVE), notify=changed)
+
+    # ── The terminal look (docs/redesign/PLAN.md) ──
+    # `second` is the cooler accent (fetch keys, PLAY badge); `panel` is a
+    # block's fill (one step above the ground); `line` its 1 px border.
+    second = Property(QColor, lambda self: _qcolor(_u.SECOND), notify=changed)
+    panel = Property(QColor, lambda self: _over(_qcolor(_u.BG_CARD), self._bg()), notify=changed)
+    line = Property(QColor, lambda self: _over(_qcolor(_u.BORDER), self._bg()), notify=changed)
+    terminal = Property(bool, lambda self: _look.terminal(), constant=True)
+    # Corner radius for the classic parts; the terminal look is square.
+    radius = Property(int, lambda self: 0 if _look.terminal() else 12, constant=True)
+    # One type scale, phone values (desktop's design_tokens scale, one step
+    # up): display 28 · title 22 · heading 18 · body 14 · caption 13 · label 12.
+    sizeDisplay = Property(int, lambda self: 28, constant=True)
+    sizeTitle = Property(int, lambda self: 22, constant=True)
+    sizeHeading = Property(int, lambda self: 18, constant=True)
+    sizeBody = Property(int, lambda self: 14, constant=True)
+    sizeCaption = Property(int, lambda self: 13, constant=True)
+    sizeLabel = Property(int, lambda self: 12, constant=True)
     def _surface(self) -> QColor:
         """Sheets / placeholders: the popup fill laid over the background —
         always opaque (some themes' fill is translucent glass, which let

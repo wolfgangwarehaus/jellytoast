@@ -352,6 +352,29 @@ def tune_malloc() -> bool:
 _MALLOC_TUNED = tune_malloc()
 
 
+def register_bundled_fonts() -> int:
+    """Load the fonts shipped in ``jellytoast/assets/fonts`` (JetBrains Mono,
+    OFL — the terminal look's face) into the application font database, so
+    the look renders the same on every platform and phone. Needs a
+    QGuiApplication. Returns how many files registered; never raises."""
+    n = 0
+    try:
+        from importlib.resources import as_file, files
+
+        from PySide6.QtGui import QFontDatabase
+
+        folder = files("jellytoast.assets") / "fonts"
+        for entry in folder.iterdir():
+            if not entry.name.lower().endswith((".ttf", ".otf")):
+                continue
+            with as_file(entry) as path:
+                if QFontDatabase.addApplicationFont(str(path)) >= 0:
+                    n += 1
+    except Exception:
+        logger.debug("bundled fonts not registered", exc_info=True)
+    return n
+
+
 def install_signal_handlers(app) -> None:
     """SIGINT / SIGTERM / SIGHUP → a clean ``app.quit()`` (cast cleanup, queue
     save). Python only runs a signal handler on its own bytecode, and the Qt

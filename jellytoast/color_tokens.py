@@ -99,6 +99,14 @@ TOKENS: dict[str, ColorToken] = {
         description="Focused input borders, accent-tinted dividers.",
         module="jellytoast.ui_helpers",
     ),
+    "SECOND": ColorToken(
+        name="SECOND",
+        default="#7fb3a3",
+        kind="hex",
+        category="accent",
+        description="Second accent: fetch-block keys, the PLAY badge, mid cava bars.",
+        module="jellytoast.ui_helpers",
+    ),
     # ── Text ───────────────────────────────────────────────────────────
     "TEXT": ColorToken(
         name="TEXT",

@@ -190,6 +190,20 @@ What's already in (2026-11-06, on main): phone first frame 5.3 → 1.8 s,
 repaint only on movement, frost at no extra CPU (layered page). Details and
 the measuring method: `dev/QT_QUICK_PLAN.md` § Performance.
 
+**Baseline, this desktop (`dev/measure.sh both --idle 8`, offscreen, copied
+profile, 2026-11-06, branch at phase 0):**
+
+| ui      | look     | first frame | RSS idle | HWM    |
+|---------|----------|-------------|----------|--------|
+| quick   | classic  | 453 ms      | 332 MB   | 335 MB |
+| widgets | classic  | 1003 ms     | 303 MB   | 303 MB |
+| quick   | terminal | 458 ms      | 333 MB   | 337 MB |
+| widgets | terminal | 940 ms      | 292 MB   | 292 MB |
+
+The switch itself (bundled font registered, mono stack, square tokens) is
+within noise. Phone-device numbers stay the ones in `dev/QT_QUICK_PLAN.md`
+(1.8 s first frame on the 6T); re-measure there with `dev/phone.sh`.
+
 Rules for the redesign:
 - Every phase ends with a `measure.sh` run next to the baseline. A step that
   adds resident memory or first-frame time needs a reason in its commit.
@@ -206,6 +220,36 @@ Rules for the redesign:
   Windows · 167 MB aarch64.
 - Covers: one decode per tile size; the two byte-bounded caches stay; no new
   per-page caches.
+
+## 6a. Phase 0 — status (2026-11-06)
+
+Done on `redesign/terminal`:
+- `jellytoast/look.py`: `JT_LOOK=terminal` is the switch; `font_families()`.
+- Fonts: `jellytoast/assets/fonts/JetBrainsMono-{Regular,Medium,SemiBold}.ttf`
+  + OFL, in `package-data`, registered by `boot_env.register_bundled_fonts()`
+  from both entries when the look is on; both entries set the mono stack.
+- Tokens: `SECOND` (Theme field, ui_helpers global, color_tokens entry,
+  propagated); presets emit it from base0C. Radius 0 and the six-step scale
+  under the look (`design_tokens`). Phone `Theme` gained `second`, `panel`,
+  `line`, `radius`, `terminal`, `size*`.
+- Presets: **jellytoast Autumn** (dark) + **jellytoast Paper** (light) as the
+  `autumn` family, first in the dropdown.
+- Kit, QML: `Panel`, `SquareButton`, `PromptBar`, `BlockMeter`,
+  `TransportRow`, `StatusStrip`, `FetchBlock`, `Cava`, and `Gallery.qml`
+  (`JT_GALLERY=1` loads it instead of Main).
+- Kit, desktop: `jellytoast/kit.py` (`TitledPanel`, `SquareButton`,
+  `PromptBar`, `BlockMeter`, `TransportRow`, `StatusStrip`, `FetchBlock`,
+  `CavaBars`) and `jellytoast/gallery.py` (`JT_GALLERY=1`).
+- `dev/measure.sh` (first frame + RSS per UI; `--packages`); `tests/test_look.py`.
+- Verified by eye: both galleries in Autumn, Paper, Catppuccin Mocha, Gruvbox
+  Light (offscreen renders).
+
+Noticed, for phase 1:
+- Catppuccin Mocha's base01 is *darker* than base00, so `panel` sinks below
+  the ground there. The mapping should pick the lighter of base01 / base02
+  for dark variants (and the darker for light).
+- `TEXT_FAINT` at 0.4 alpha fails 4.5:1 on panels; key hints in the kit use
+  `TEXT_DIM` for now. Decide whether FAINT gets lifted or dropped.
 
 ## 7. Open
 

@@ -72,6 +72,8 @@ from PySide6.QtWidgets import (
 )
 
 from jellytoast.boot_env import (  # noqa: E402
+    _apply_phone_scale,  # noqa: F401 — re-exported: tests and tools reach them via app
+    _diag_log_dir,  # noqa: F401
     _enable_faulthandler,
     _setup_hidpi,
     _shutdown_log,
@@ -1973,10 +1975,23 @@ def main():
         # so a live switch back to "System default" can restore it.
         _uih_boot.set_boot_default_font(app.font())
         _fam = (_get_settings().font_family or "").strip()
+        from jellytoast import look as _look
+
+        if _look.terminal():
+            # The terminal look's bundled mono face (docs/redesign/PLAN.md).
+            from jellytoast import boot_env as _boot
+
+            _boot.register_bundled_fonts()
         if _fam:
             from PySide6.QtGui import QFont
 
             app.setFont(QFont(_fam))
+        elif _look.terminal():
+            from PySide6.QtGui import QFont
+
+            _f = QFont(app.font())
+            _f.setFamilies(list(_look.font_families()))
+            app.setFont(_f)
     except Exception:
         pass
 
@@ -2213,6 +2228,16 @@ def main():
             sys.exit(_rc)
         # The Quick UI couldn't load (e.g. a build without QtQuick) — fall
         # through to the classic window rather than leave nothing on screen.
+
+    # JT_GALLERY=1: the kit gallery instead of the app (the redesign's
+    # screenshot target — docs/redesign/PLAN.md).
+    if os.environ.get("JT_GALLERY") == "1":
+        from jellytoast.gallery import GalleryWindow
+
+        app._gallery = GalleryWindow()
+        app._gallery.show()
+        _boot_mark("event loop idle after show")
+        sys.exit(app.exec())
 
     win = JellytoastWindow(server_url)
     _boot_mark("main window constructed")

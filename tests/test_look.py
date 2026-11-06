@@ -1,0 +1,139 @@
+"""The terminal look's ground (docs/redesign/PLAN.md, phase 0): the switch,
+the tokens it changes, the Autumn / Paper presets, the bundled font, and
+the kit — desktop widgets and their QML twins — in the gallery."""
+
+from __future__ import annotations
+
+import pytest
+
+
+def test_switch_reads_the_env(monkeypatch):
+    from jellytoast import look
+
+    monkeypatch.delenv("JT_LOOK", raising=False)
+    assert not look.terminal()
+    assert look.font_families()[0] == "Inter"
+    monkeypatch.setenv("JT_LOOK", "terminal")
+    assert look.terminal()
+    assert look.font_families()[0] == "JetBrains Mono"
+
+
+def test_terminal_look_is_square_with_its_own_scale(monkeypatch):
+    from jellytoast import design_tokens as dt
+
+    monkeypatch.setenv("JT_LOOK", "terminal")
+    assert dt._load_square_corners() is True
+    tiers = {t.name: t for t in dt._make_type_tokens()}
+    assert tiers["display"].size_px == 26 and tiers["display"].weight == 600
+    assert tiers["body"].size_px == 13 and tiers["label" if "label" in tiers else "micro"].uppercase
+    monkeypatch.delenv("JT_LOOK")
+    classic = {t.name: t for t in dt._make_type_tokens()}
+    assert classic["display"].size_px == 22  # main's scale untouched
+
+
+def test_font_stack_follows_the_look(monkeypatch, isolated_settings):
+    from jellytoast import ui_helpers as u
+
+    monkeypatch.setenv("JT_LOOK", "terminal")
+    assert u._ui_font_family_stack().startswith("'JetBrains Mono'")
+    monkeypatch.delenv("JT_LOOK")
+    assert u._ui_font_family_stack().startswith("'Inter'")
+
+
+def test_second_accent_is_a_registered_token():
+    from jellytoast import color_tokens as ct
+    from jellytoast import ui_helpers as u
+    from jellytoast.theme import FROSTED_DARK, FROSTED_LIGHT
+    from jellytoast.theme_presets import EMITTED_TOKENS, PRESET_PALETTES
+
+    assert ct.TOKENS["SECOND"].default == FROSTED_DARK.second
+    assert FROSTED_LIGHT.second != FROSTED_DARK.second
+    assert isinstance(u.SECOND, str) and u.SECOND.startswith("#")
+    assert "SECOND" in EMITTED_TOKENS
+    for name, pal in PRESET_PALETTES:
+        assert pal["tokens"]["SECOND"].startswith("#"), name
+    assert "SECOND" in u._PROPAGATED_TOKENS
+
+
+def test_autumn_is_the_first_family_with_a_paper_twin():
+    from jellytoast.theme_presets import FAMILY_ORDER, PRESET_BY_NAME, THEME_FAMILIES
+
+    fam = THEME_FAMILIES["autumn"]
+    assert fam.dark.name == "jellytoast Autumn" and fam.light.name == "jellytoast Paper"
+    assert fam.has_both and FAMILY_ORDER[0] == "autumn"
+    assert PRESET_BY_NAME["jellytoast Autumn"].base16["base09"] == "#d9683a"
+    assert PRESET_BY_NAME["jellytoast Paper"].variant == "light"
+
+
+def test_bundled_fonts_register(qapp):
+    from PySide6.QtGui import QFontDatabase
+
+    from jellytoast import boot_env
+
+    assert boot_env.register_bundled_fonts() >= 3
+    assert "JetBrains Mono" in QFontDatabase.families()
+
+
+def test_desktop_kit_builds_and_paints(qapp, monkeypatch):
+    from PySide6.QtGui import QImage
+
+    from jellytoast import kit
+    from jellytoast.gallery import GalleryWindow
+
+    monkeypatch.setenv("JT_LOOK", "terminal")
+    panel = kit.TitledPanel("now playing")
+    assert panel._title_text() == "┤ now playing ├"
+    meter = kit.BlockMeter(0.5, 40, interactive=True)
+    meter.resize(400, 10)
+    got = []
+    meter.picked.connect(got.append)
+    from PySide6.QtCore import QPointF, Qt
+    from PySide6.QtGui import QMouseEvent
+
+    meter.mousePressEvent(QMouseEvent(
+        QMouseEvent.Type.MouseButtonPress, QPointF(100, 5), Qt.MouseButton.LeftButton,
+        Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
+    ))
+    assert got and abs(got[0] - 0.25) < 0.01
+    strip = kit.StatusStrip()
+    strip.set(mode="OFF", playback="PAUSE", crumb="albums", readout="piserver")
+    transport = kit.TransportRow()
+    hits = []
+    transport.play_pause.connect(lambda: hits.append(1))
+    transport.play.click()
+    assert hits == [1]
+    gallery = GalleryWindow()
+    gallery.resize(1280, 800)
+    img = gallery.grab().toImage()
+    assert img.width() == 1280 and img.format() != QImage.Format.Format_Invalid
+    gallery.deleteLater()
+
+
+def test_qml_kit_gallery_loads(quick):
+    """Every QML part instantiates in the live engine (the same context the
+    app runs with) and the gallery's meter answers a tap."""
+    from PySide6.QtCore import QObject, QUrl
+    from PySide6.QtQml import QQmlComponent
+
+    from jellytoast.quick import QML_DIR
+
+    comp = QQmlComponent(quick.engine, QUrl.fromLocalFile(str(QML_DIR / "Gallery.qml")))
+    assert not comp.isError(), [e.toString() for e in comp.errors()]
+    win = comp.create()
+    assert win is not None
+    try:
+        meter = win.findChild(QObject, "galleryMeter")
+        assert meter is not None
+        assert meter.property("lit") == 18  # 0.5 of 36 segments
+        assert win.findChild(QObject, "transportPlay") is not None
+        assert win.findChild(QObject, "stripMode") is not None
+    finally:
+        win.close()
+        win.deleteLater()
+
+
+@pytest.mark.parametrize("name", ["Panel", "SquareButton", "PromptBar", "BlockMeter", "TransportRow", "StatusStrip", "FetchBlock", "Cava", "Gallery"])
+def test_every_qml_part_exists(name):
+    from jellytoast.quick import QML_DIR
+
+    assert (QML_DIR / f"{name}.qml").is_file()

@@ -44,6 +44,14 @@ corresponding source by opening an issue at
 On Linux, the `.deb` does **not** bundle libmpv — it depends on the
 system `libmpv2`/`libmpv1`, whose source is provided by your distribution.
 
+## JetBrains Mono (all distributions, including the wheel)
+
+`jellytoast/assets/fonts/JetBrainsMono-{Regular,Medium,SemiBold}.ttf` are
+the unmodified release files of **JetBrains Mono**
+(<https://github.com/JetBrains/JetBrainsMono>), © 2020 The JetBrains Mono
+Project Authors, under the **SIL Open Font License 1.1** (the full text
+ships beside them as `OFL.txt`). The font is the terminal look's face.
+
 ## Qt / PySide6
 
 The bundled Qt 6 / PySide6 are used under the **LGPL-3.0**. Corresponding

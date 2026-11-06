@@ -273,6 +273,12 @@ class Theme:
     # Defaults True; the two light themes set it False.
     dark: bool = True
 
+    # ── Second accent (terminal look) ─────────────────────────────────
+    # The cooler companion to ``accent``: fetch-block keys, the PLAY badge,
+    # the mid cava bars. A preset maps it to base0C (cyan). Defaulted so a
+    # half-authored theme still constructs; both token sets set it.
+    second: str = "#7fb3a3"
+
 
 # ── Shared dark-family tokens ─────────────────────────────────────────
 # The three dark themes differ only in surface/border depth and body
@@ -349,6 +355,7 @@ _DARK_TOKENS = dict(
     idle_text="#a8a8a8",
     error_fg="#f87171",
     warn_fg="#e0735c",
+    second="#7fb3a3",
     bg_card="rgba(255,255,255,0.04)",
     # Every elevated dark-mode surface flows from _DARK_ELEVATED —
     # button hover, volume popup body, list-row highlight, dropdown
@@ -499,6 +506,7 @@ _LIGHT_TOKENS = dict(
     # the dark theme's #f87171 / #e0735c wash out on a light surface.
     error_fg="#dc2626",
     warn_fg="#c2410c",
+    second="#3f7a6e",
     bg_card="rgba(0,0,0,0.04)",
     # Every elevated light-mode surface flows from _LIGHT_ELEVATED —
     # mirror of the dark family. Hovered buttons, list-row highlights,

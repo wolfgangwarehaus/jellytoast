@@ -74,6 +74,8 @@ def _base16_to_palette(p: ThemePreset) -> dict:
         "tokens": {
             # accent — ONLY ACCENT; engine cascade fills the deep/border followers
             "ACCENT": b[p.accent_slot],
+            # the second accent is base16's cyan in every scheme
+            "SECOND": b["base0C"],
             # text
             "TEXT": b["base05"],
             "TEXT_DIM": _rgba(b["base05"], _DIM_A),
@@ -109,7 +111,7 @@ def _base16_to_palette(p: ThemePreset) -> dict:
 # SAME set so switching never leaves orphan overrides). Kept in sync with
 # _base16_to_palette by test_theme_presets.
 EMITTED_TOKENS: tuple[str, ...] = (
-    "ACCENT", "TEXT", "TEXT_DIM", "TEXT_FAINT", "IDLE_TEXT", "ERROR_FG", "WARN_FG",
+    "ACCENT", "SECOND", "TEXT", "TEXT_DIM", "TEXT_FAINT", "IDLE_TEXT", "ERROR_FG", "WARN_FG",
     "BG", "BG_PANEL", "POPUP_OPAQUE_FILL", "BG_CARD", "SELECTED_ROW",
     "SURFACE_INPUT", "SURFACE_INPUT_FOCUS", "BORDER", "BODY_COLOR",
     "MINI_BODY_COLOR", "DIALOG_BODY_COLOR", "DANGER", "DANGER_DEEP",
@@ -122,6 +124,27 @@ EMITTED_TOKENS: tuple[str, ...] = (
 # 0A yellow · 0B green · 0C cyan · 0D blue · 0E magenta/purple · 0F brown.
 
 BUILTIN_PRESETS: list[ThemePreset] = [
+    # jellytoast's own pair for the terminal look (docs/redesign/PLAN.md §2):
+    # coffee-brown ground, cream ink, rust accent, teal second. Paper is the
+    # light twin from the same session's mock-ups.
+    ThemePreset(
+        name="jellytoast Autumn", variant="dark", accent_slot="base09",
+        base16={
+            "base00": "#1f1712", "base01": "#2a2019", "base02": "#3a2d24", "base03": "#4a3a2e",
+            "base04": "#b89e82", "base05": "#e8d6bd", "base06": "#f0e2cc", "base07": "#f8ecd8",
+            "base08": "#d47a66", "base09": "#d9683a", "base0A": "#e0a458", "base0B": "#9fb88a",
+            "base0C": "#7aa39a", "base0D": "#8fb0d8", "base0E": "#b8a0e0", "base0F": "#c98a7a",
+        },
+    ),
+    ThemePreset(
+        name="jellytoast Paper", variant="light", accent_slot="base09",
+        base16={
+            "base00": "#e9e1d1", "base01": "#f3ede1", "base02": "#e2d8c3", "base03": "#c9bca5",
+            "base04": "#6a5f50", "base05": "#2b2622", "base06": "#1f1b18", "base07": "#141210",
+            "base08": "#a8402a", "base09": "#b5542f", "base0A": "#8a6a1e", "base0B": "#5c7a3e",
+            "base0C": "#4f7f74", "base0D": "#3d6a8a", "base0E": "#7a6aa8", "base0F": "#8f5a44",
+        },
+    ),
     ThemePreset(
         name="Catppuccin Mocha", variant="dark", accent_slot="base0E",
         base16={
@@ -312,6 +335,7 @@ def _fam(key: str, label: str, dark_name: str, light_name: str | None = None) ->
 
 
 THEME_FAMILIES: dict[str, ThemeFamily] = {
+    "autumn": _fam("autumn", "Autumn", "jellytoast Autumn", "jellytoast Paper"),
     "catppuccin": _fam("catppuccin", "Catppuccin", "Catppuccin Mocha", "Catppuccin Latte"),
     "catppuccin-frappe": _fam("catppuccin-frappe", "Catppuccin Frappé", "Catppuccin Frappé"),
     "catppuccin-macchiato": _fam(
@@ -330,6 +354,7 @@ THEME_FAMILIES: dict[str, ThemeFamily] = {
 # Dropdown order for the preset families (the UI prepends the "jellytoast"
 # sentinel first). Keeps the Catppuccin flavours adjacent.
 FAMILY_ORDER: list[str] = [
+    "autumn",
     "catppuccin",
     "catppuccin-frappe",
     "catppuccin-macchiato",

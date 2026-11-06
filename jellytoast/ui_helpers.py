@@ -124,6 +124,7 @@ def _popup_fill_opaque_on_macos(fill: str) -> str:
 ACCENT = _THEME.accent
 ACCENT_DEEP = _THEME.accent_deep
 BORDER_ACCENT = _THEME.border_accent
+SECOND = _THEME.second  # the cooler second accent (terminal look: fetch keys, PLAY badge)
 
 # ── Surfaces ───────────────────────────────────────────────────────────
 BG = _THEME.bg
@@ -330,7 +331,10 @@ def _ui_font_family_stack() -> str:
     family (Settings → Display → Font) onto the built-in Inter stack; an empty
     selection ('') uses the built-in stack. Icons are SVG (not font glyphs), so
     this only ever affects text."""
-    base = "'Inter', 'Segoe UI', 'Noto Sans', sans-serif"
+    from jellytoast import look
+
+    fams = look.font_families()
+    base = ", ".join(f if f in ("sans-serif", "monospace", "serif") else f"'{f}'" for f in fams)
     try:
         from jellytoast.settings import get_settings
 
@@ -590,7 +594,7 @@ def refresh_theme() -> str:
     instance state from __init__.
     """
     global _THEME
-    global ACCENT, ACCENT_DEEP, BORDER_ACCENT
+    global ACCENT, ACCENT_DEEP, BORDER_ACCENT, SECOND
     global BG, BG_PANEL, BG_CARD
     global TEXT, TEXT_DIM, TEXT_FAINT, IDLE_TEXT, ERROR_FG, WARN_FG
     global BORDER
@@ -605,6 +609,7 @@ def refresh_theme() -> str:
     ACCENT = _THEME.accent
     ACCENT_DEEP = _THEME.accent_deep
     BORDER_ACCENT = _THEME.border_accent
+    SECOND = _THEME.second
     BG = _THEME.bg
     BG_PANEL = _THEME.bg_panel
     BG_CARD = _THEME.bg_card
@@ -657,7 +662,7 @@ def refresh_theme() -> str:
 # a surface might have imported `from jellytoast.ui_helpers import …` and
 # baked into a stylesheet at construction.
 _PROPAGATED_TOKENS = (
-    "ACCENT", "ACCENT_DEEP", "BORDER_ACCENT",
+    "ACCENT", "ACCENT_DEEP", "BORDER_ACCENT", "SECOND",
     "BG", "BG_PANEL", "BG_CARD",
     "TEXT", "TEXT_DIM", "TEXT_FAINT", "IDLE_TEXT", "ERROR_FG", "WARN_FG",
     "BORDER",

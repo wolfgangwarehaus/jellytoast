@@ -100,6 +100,21 @@ def _make_type_tokens() -> "tuple[TypeTier, ...]":
     so a font-scale change can rebuild them at runtime (see ``refresh_fonts``).
     Order matches the unpacking below. TINY is 11px non-uppercase tertiary text
     (time codes, mini-player subtitles); MICRO is 11px ALL-CAPS kicker labels."""
+    from jellytoast import look
+
+    if look.terminal():
+        # The redesign's scale (docs/redesign/PLAN.md §2): major second from
+        # a 13 px body, nothing heavier than semibold — mono at 700 smears.
+        return (
+            TypeTier("display", size_px=_fs(26), weight=600),
+            TypeTier("title", size_px=_fs(20), weight=600),
+            TypeTier("heading", size_px=_fs(16), weight=500),
+            TypeTier("subhead", size_px=_fs(14), weight=500),
+            TypeTier("body", size_px=_fs(13), weight=400),
+            TypeTier("caption", size_px=_fs(12), weight=400),
+            TypeTier("tiny", size_px=_fs(11), weight=400),
+            TypeTier("micro", size_px=_fs(11), weight=500, letter_spacing_em=0.10, uppercase=True),
+        )
     return (
         TypeTier("display", size_px=_fs(22), weight=700),
         TypeTier("title", size_px=_fs(18), weight=600),
@@ -201,6 +216,10 @@ def _load_square_corners() -> bool:
     QApplication — same standalone handle as ``_load_font_scale``. Baked
     into the radius tokens below at import, so (like font_scale) the
     "Square corners" setting takes effect on the next launch."""
+    from jellytoast import look
+
+    if look.terminal():
+        return True  # the terminal look is square by definition
     try:
         from jellytoast.settings_migration import open_qsettings
 
