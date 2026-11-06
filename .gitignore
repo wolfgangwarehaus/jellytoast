@@ -41,3 +41,6 @@ coverage.xml
 .DS_Store
 jellytoast/DEV_BUILD
 phone-shot.png
+
+# Design reference images (local only, never shipped)
+jellytoast/inspo/
