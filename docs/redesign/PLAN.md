@@ -251,6 +251,24 @@ Noticed, for phase 1:
 - `TEXT_FAINT` at 0.4 alpha fails 4.5:1 on panels; key hints in the kit use
   `TEXT_DIM` for now. Decide whether FAINT gets lifted or dropped.
 
+## 6b. Phase 1 — status (2026-11-06, paused here)
+
+Done, all under `JT_LOOK=terminal`, classic untouched, `tests/test_quick_terminal.py`:
+- Chrome: `PromptBar` top (back · ❯ ~/path · search · ⋮), `TerminalMini` +
+  `TerminalTabs` bottom (home · section · PLAY · search · ⋯) over a frosted
+  ground; search types in the prompt; Now Playing sits between the two.
+- Now Playing: `TerminalNowPlaying.qml` (block layout from the mock; the
+  classic grid is Loader-gated). Lyrics / queue swap the lower block.
+- Library grid + list in a titled block (`albums · N`), album page's square
+  action row, Home rails as blocks, square covers (`Cover.effectiveRadius`).
+
+Next up (in order): Songs, Genres, Radio, Downloads, Settings, Sign-in pages
+→ sheets (`Sheet`, `SheetRow`, `OptionsSheet`, `CastSheet`, `ItemMenu`) and
+dialogs → `TrackRow` (dotted leaders, current-track marker) → the glass
+variant of the chrome (panel alpha when `prefs.frosted`) → cava feed on the
+phone → `dev/phone.sh` on the 6T + `measure.sh` numbers. Screenshots of the
+state so far are in the session scratchpad (`shots/p1-*.png`, `np-*.png`).
+
 ## 7. Open
 
 - Prompt-line commands (`play voyager`, `cast kitchen`) — parked.
