@@ -49,6 +49,7 @@ from jellytoast.ui_helpers import (
     TEXT,
     TEXT_DIM,
     TEXT_FAINT,
+    flat_buttons,
     ink_alpha,
 )
 
@@ -582,7 +583,7 @@ class LoginView(QWidget):
         theme_changed to refresh."""
         from jellytoast.ui_helpers import ACCENT as _ACCENT
 
-        return f"""
+        return flat_buttons(f"""
             QPushButton {{
                 background: {_ACCENT};
                 color: white;
@@ -598,7 +599,7 @@ class LoginView(QWidget):
                 background: {ink_alpha(0.10)};
                 color: {ink_alpha(0.50)};
             }}
-        """
+        """)
 
     def _refresh_loginview_qss(self) -> None:
         """LoginView-level stylesheet: the descendant transparency

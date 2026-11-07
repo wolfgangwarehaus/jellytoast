@@ -12,18 +12,10 @@ AbstractButton {
     property color tint: filled && !theme.terminal ? theme.onAccent : theme.text
     property int iconSize: 18
 
-    // The terminal look draws the button in characters: `[ > play ]`, no
-    // border, the accent for the filled tier (august: buttons should feel
-    // ASCII all around).
-    readonly property var glyphs: ({
-        "play": ">", "pause": "||", "prev": "|<", "next": ">|",
-        "shuffle": "rnd", "repeat": "rpt", "repeat_one": "rp1",
-        "download": "dl", "downloaded": "ok", "more": "...", "more_vert": "...",
-        "music_note": "~", "list": "lst", "cast": "cast", "moon": "zz",
-        "favorite": "<3", "favorite_outline": "<3", "lyrics": "lyr", "queue": "q", "close": "x"
-    })
-    readonly property string glyph: iconName !== "" ? (glyphs[iconName] || iconName.substring(0, 4)) : ""
-    readonly property string asciiText: "[ " + (glyph !== "" && text !== "" ? glyph + " " + text : glyph + text) + " ]"
+    // The terminal look draws the button as plain characters: `> play`, the
+    // accent for the filled tier (august: fewer buttons, a more primitive look).
+    readonly property string glyph: iconName !== "" ? (theme.glyphs[iconName] || iconName.substring(0, 4)) : ""
+    readonly property string asciiText: glyph !== "" && text !== "" ? glyph + " " + text : glyph + text
     readonly property color asciiInk: filled ? theme.accent : (ghost ? theme.textDim : theme.text)
 
     focusPolicy: Qt.NoFocus

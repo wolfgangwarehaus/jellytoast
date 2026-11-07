@@ -7,7 +7,7 @@ Label {
     topPadding: 10
     bottomPadding: 2
     color: theme.textDim
-    font.pixelSize: 12
+    font.pixelSize: theme.px(12)
     font.weight: Font.DemiBold
     font.letterSpacing: 1
 }

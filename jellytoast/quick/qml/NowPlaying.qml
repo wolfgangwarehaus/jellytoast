@@ -114,7 +114,7 @@ Rectangle {
                     horizontalAlignment: Text.AlignHCenter
                     text: player.source ? qsTr("PLAYING FROM") : ""
                     color: theme.textDim
-                    font.pixelSize: 10
+                    font.pixelSize: theme.px(10)
                     font.letterSpacing: 1.2
                 }
                 Label {
@@ -123,7 +123,7 @@ Rectangle {
                     text: player.source
                     color: theme.text
                     elide: Text.ElideRight
-                    font.pixelSize: 13
+                    font.pixelSize: theme.px(13)
                     font.weight: Font.Medium
                 }
             }
@@ -183,7 +183,7 @@ Rectangle {
                 text: qsTr("Playing on %1").arg(cast.active)
                 color: theme.accent
                 elide: Text.ElideRight
-                font.pixelSize: 13
+                font.pixelSize: theme.px(13)
                 font.weight: Font.DemiBold
             }
             // × — stop casting right here; the music comes back to the phone
@@ -288,7 +288,7 @@ Rectangle {
                     text: player.title
                     color: theme.text
                     elide: Text.ElideRight
-                    font.pixelSize: 20
+                    font.pixelSize: theme.px(20)
                     font.weight: Font.DemiBold
                 }
                 Label {
@@ -297,7 +297,7 @@ Rectangle {
                     text: player.artist
                     color: theme.textDim
                     elide: Text.ElideRight
-                    font.pixelSize: 15
+                    font.pixelSize: theme.px(15)
                 }
             }
             Item { Layout.preferredWidth: 48 }
@@ -314,7 +314,7 @@ Rectangle {
             text: player.formatLine
             color: theme.textDim
             elide: Text.ElideRight
-            font.pixelSize: 12
+            font.pixelSize: theme.px(12)
         }
 
         // Live radio has nothing to seek: a LIVE badge in the bar's place
@@ -340,7 +340,7 @@ Rectangle {
                     anchors.centerIn: parent
                     text: "● " + qsTr("LIVE")
                     color: theme.accent
-                    font.pixelSize: 12
+                    font.pixelSize: theme.px(12)
                     font.weight: Font.Bold
                     font.letterSpacing: 1
                 }
@@ -453,7 +453,7 @@ Rectangle {
                                   ? Math.floor(player.sleepLeft / 60) + ":" + ("0" + player.sleepLeft % 60).slice(-2)
                                   : qsTr("end of song")
                             color: theme.accent
-                            font.pixelSize: 13
+                            font.pixelSize: theme.px(13)
                             font.features: { "tnum": 1 }
                         }
                     }
@@ -529,7 +529,7 @@ Rectangle {
                     text: player.title
                     color: theme.text
                     elide: Text.ElideRight
-                    font.pixelSize: 17
+                    font.pixelSize: theme.px(17)
                     font.weight: Font.DemiBold
                 }
                 Label {
@@ -537,7 +537,7 @@ Rectangle {
                     text: player.artist
                     color: theme.textDim
                     elide: Text.ElideRight
-                    font.pixelSize: 13
+                    font.pixelSize: theme.px(13)
                 }
             }
         }

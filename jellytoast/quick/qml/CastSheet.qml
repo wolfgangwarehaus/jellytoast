@@ -94,7 +94,7 @@ Drawer {
             Layout.fillWidth: true
             text: qsTr("Play on")
             color: theme.text
-            font.pixelSize: 20
+            font.pixelSize: theme.px(20)
             font.weight: Font.DemiBold
         }
         BusyIndicator {
@@ -191,7 +191,7 @@ Drawer {
                             Label {
                                 text: qsTr("PLAYING ON")
                                 color: theme.accent
-                                font.pixelSize: 11
+                                font.pixelSize: theme.px(11)
                                 font.letterSpacing: 1.2
                                 font.weight: Font.DemiBold
                             }
@@ -201,7 +201,7 @@ Drawer {
                                 text: cast.active
                                 color: theme.text
                                 elide: Text.ElideRight
-                                font.pixelSize: 18
+                                font.pixelSize: theme.px(18)
                                 font.weight: Font.DemiBold
                             }
                         }
@@ -235,7 +235,7 @@ Drawer {
                             horizontalAlignment: Text.AlignRight
                             text: Math.round(volSlider.value)
                             color: theme.textDim
-                            font.pixelSize: 13
+                            font.pixelSize: theme.px(13)
                             font.features: { "tnum": 1 }
                         }
                     }
@@ -262,7 +262,7 @@ Drawer {
                                 Layout.fillWidth: true
                                 text: qsTr("Speakers in this group")
                                 color: theme.text
-                                font.pixelSize: 14
+                                font.pixelSize: theme.px(14)
                             }
                             BusyIndicator {
                                 Layout.preferredWidth: 20; Layout.preferredHeight: 20
@@ -291,7 +291,7 @@ Drawer {
                                 text: modelData.name
                                 color: modelData.available ? theme.text : theme.textFaint
                                 elide: Text.ElideRight
-                                font.pixelSize: 13
+                                font.pixelSize: theme.px(13)
                             }
                             AppSlider {
                                 id: memberSlider
@@ -327,7 +327,7 @@ Drawer {
                 Layout.bottomMargin: 2
                 leftPadding: 4
                 color: theme.textDim
-                font.pixelSize: 12
+                font.pixelSize: theme.px(12)
                 font.letterSpacing: 1.0
                 font.weight: Font.DemiBold
             }
@@ -366,7 +366,7 @@ Drawer {
                             text: drow.label
                             color: drow.current ? theme.accent : theme.text
                             elide: Text.ElideRight
-                            font.pixelSize: 16
+                            font.pixelSize: theme.px(16)
                             font.weight: drow.current ? Font.DemiBold : Font.Normal
                         }
                         Label {
@@ -375,7 +375,7 @@ Drawer {
                             text: drow.busy ? qsTr("Connecting…") : drow.detail
                             color: theme.textDim
                             elide: Text.ElideRight
-                            font.pixelSize: 12
+                            font.pixelSize: theme.px(12)
                         }
                     }
                     BusyIndicator {

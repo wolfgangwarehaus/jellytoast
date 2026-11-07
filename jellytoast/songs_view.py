@@ -50,7 +50,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from jellytoast import disk_cache
+from jellytoast import disk_cache, look
 from jellytoast.async_io import run_async
 from jellytoast.design_tokens import (
     RADIUS_SM,
@@ -237,6 +237,10 @@ class _SongRowDelegate(QStyledItemDelegate):
 
         _ink = _ink_rgb()
         rect = option.rect
+        hovered = bool(option.state & QStyle.StateFlag.State_MouseOver)
+        term_hover = hovered and look.terminal()
+        if term_hover:  # the terminal look: accent text, no wash
+            from jellytoast.ui_helpers import ACCENT as _TEXT
 
         # Hover wash (mouse) at white@10; keyboard-focus wash a touch
         # heavier at white@14 so a user navigating by arrow keys can
@@ -265,7 +269,7 @@ class _SongRowDelegate(QStyledItemDelegate):
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawPath(path)
             painter.restore()
-        elif option.state & QStyle.StateFlag.State_MouseOver:
+        elif hovered and not term_hover:
             inset = rect.adjusted(SPACE_SM, 2, -SPACE_SM, -2)
             path = QPainterPath()
             path.addRoundedRect(QRectF(inset), rad(6), rad(6))
@@ -578,7 +582,8 @@ class SongsView(QWidget):
         """)
 
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, SPACE_LG, 0, 0)
+        # Terminal look: rows run into the block's lines, top and bottom.
+        outer.setContentsMargins(0, 0 if look.terminal() else SPACE_LG, 0, 0)
         outer.setSpacing(0)
 
         self._model = _SongsListModel(self)
@@ -593,7 +598,7 @@ class SongsView(QWidget):
         self._delegate._view = self._view
         # Outer padding around the row stack — matches the old
         # _list_layout's SPACE_LG horizontal contentsMargins.
-        self._view.setViewportMargins(SPACE_LG, 0, SPACE_LG, SPACE_LG)
+        self._view.setViewportMargins(SPACE_LG, 0, SPACE_LG, 0 if look.terminal() else SPACE_LG)
         install_autofade_scrollbars(self._view)
 
         # Stack the song list with an empty-state surface so an

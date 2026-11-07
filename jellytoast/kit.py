@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Callable, Iterable
 
-from PySide6.QtCore import QEvent, QObject, QRect, QRectF, Qt, Signal
+from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFontMetrics, QIcon, QPainter, QPen
 from PySide6.QtWidgets import (
     QFrame,
@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
 from jellytoast import design_tokens as dt
 from jellytoast import icons
 from jellytoast import ui_helpers as u
+from jellytoast.glyphs import GLYPHS, glyph  # noqa: F401 — re-exported
 
 
 def _qc(css: str) -> QColor:
@@ -47,13 +48,45 @@ def _over(top: QColor, bottom: QColor) -> QColor:
     )
 
 
+def _glass() -> "tuple | None":
+    """The dialog body tint when a frosted theme rides real blur, else None
+    (solid themes and no-blur fallbacks keep opaque blocks)."""
+    try:
+        from jellytoast import blur
+        from jellytoast.theme import get_active_theme
+
+        t = get_active_theme()
+        if t.blur and blur.status() is blur.BlurStatus.ACTIVE:
+            return u.body_color_tuple("dialog")
+    except Exception:
+        pass
+    return None
+
+
 def panel_fill() -> QColor:
-    """A block's fill: the card tone over the window ground, opaque."""
+    """A block's fill. On real glass it is the settings dialog's tint,
+    translucent, so the blur reaches through each block (the same material
+    as the settings dialog); otherwise the card tone over the window ground,
+    opaque."""
+    g = _glass()
+    if g is not None:
+        return QColor(*g)
     return _over(_qc(u.BG_CARD), _qc(u.BG))
 
 
 def line_color() -> QColor:
     return _over(_qc(u.BORDER), _qc(u.BG))
+
+
+def bezel_color() -> QColor:
+    """A block's frame line: on glass, a light edge brighter than the block
+    it encloses (white on dark themes, black on light), so the bezel stands
+    out from the fill."""
+    g = _glass()
+    if g is not None:
+        light = (g[0] + g[1] + g[2]) / 3 > 128
+        return QColor(0, 0, 0, 90) if light else QColor(255, 255, 255, 70)
+    return line_color()
 
 
 def _radius() -> int:
@@ -71,6 +104,10 @@ class TitledPanel(QFrame):
     def __init__(self, title: str = "", parent: QWidget | None = None):
         super().__init__(parent)
         self._title = title
+        self._flat = False
+        self._joined = False
+        self.setObjectName("jtBlock")
+        self.setStyleSheet("QFrame#jtBlock { background: transparent; border: 0; }")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
         # One carrier widget holds everything (so a block can float as a
         # whole — jellytoast/blocks.py); `body` is the carrier's layout.
@@ -101,6 +138,20 @@ class TitledPanel(QFrame):
     def title(self) -> str:
         return self._title
 
+    def setFlat(self, flat: bool) -> None:  # noqa: N802 — Qt naming
+        """Paint nothing: the children are the only layer (Now Playing's
+        modules are blocks of their own, so the page needs no frame)."""
+        if flat != self._flat:
+            self._flat = flat
+            self.update()
+
+    def setJoined(self, joined: bool = True) -> None:  # noqa: N802 — Qt naming
+        """This block touches its neighbours and shares one hairline with
+        each (see ``paintEvent``) instead of drawing a whole outline."""
+        if joined != self._joined:
+            self._joined = joined
+            self.update()
+
     def setTitle(self, title: str) -> None:  # noqa: N802 — Qt naming
         self._title = title
         self.update()
@@ -115,11 +166,29 @@ class TitledPanel(QFrame):
         event.accept()
 
     def paintEvent(self, event):  # noqa: N802
+        if self._flat:
+            return
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing, _radius() > 0)
         fill = panel_fill()
         r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        p.setPen(QPen(line_color(), 1))
+        if self._joined:
+            # Touching blocks would double a full outline, so each one draws
+            # its right and bottom edges, plus the left and top only where
+            # the window ends and no neighbour draws them.
+            p.fillRect(self.rect(), fill)
+            line = bezel_color()
+            w, h = self.width(), self.height()
+            p.fillRect(QRect(w - 1, 0, 1, h), line)
+            p.fillRect(QRect(0, h - 1, w - 1, 1), line)
+            at = self.mapTo(self.window(), QPoint(0, 0))
+            if at.x() == 0:
+                p.fillRect(QRect(0, 0, 1, h - 1), line)
+            if at.y() == 0:
+                p.fillRect(QRect(1 if at.x() == 0 else 0, 0, w - 1, 1), line)
+            p.end()
+            return
+        p.setPen(QPen(bezel_color(), 1))
         p.setBrush(fill)
         if _radius() > 0:
             p.drawRoundedRect(r, _radius(), _radius())
@@ -141,28 +210,6 @@ class TitledPanel(QFrame):
         p.end()
 
 
-# The terminal look draws its controls in characters: every icon an app
-# button carries has a glyph here (``stamp`` swaps one for the other).
-GLYPHS: dict[str, str] = {
-    "play": ">", "pause": "||", "prev": "|<", "next": ">|",
-    "shuffle": "rnd", "repeat": "rpt", "repeat_one": "rp1",
-    "back": "<", "forward": ">", "home": "~", "settings": "cfg",
-    "search": "/", "more_vert": "...", "more": "...",
-    "win_minimize": "_", "win_maximize": "[]", "win_close": "x",
-    "sort": "srt", "grid": "grd", "list": "lst", "view_grid": "grd", "view_list": "lst",
-    "favorite_outline": "<3", "favorite_filled": "<3", "download": "dl", "downloaded": "ok",
-    "cast": "cast", "moon": "zz", "miniplayer": "mini", "volume": "vol", "volume_muted": "mute",
-    "lyrics": "lyr", "queue": "q", "close": "x", "add": "+", "check": "ok", "chevron_down": "v",
-    "view_tall": "^", "view_flat": "v",
-}
-
-
-def glyph(name: str) -> str:
-    """The characters that stand for icon ``name`` (the name itself when
-    nothing is mapped — better than a blank button)."""
-    return GLYPHS.get(name, name[:4])
-
-
 def stamp(btn: QPushButton, name: str, *, accent: bool = False, size: int = 18) -> None:
     """Give ``btn`` icon ``name``: the app's icon off the look, its glyph
     in characters on it (``accent`` lights it in the accent colour). Every
@@ -171,6 +218,7 @@ def stamp(btn: QPushButton, name: str, *, accent: bool = False, size: int = 18) 
     from jellytoast import look
 
     btn.setProperty("_jt_icon", name)
+    btn.setProperty("_jt_accent", accent)
     if not look.terminal():
         btn.setIcon(icons.accent_icon(name) if accent else icons.icon(name))
         return
@@ -178,8 +226,10 @@ def stamp(btn: QPushButton, name: str, *, accent: bool = False, size: int = 18) 
     btn.setText(glyph(name))
     btn.setFont(dt.font(dt.TYPE_BODY))
     fg = u.ACCENT if accent else u.TEXT
+    # Sitting on a cover: a strip behind the characters keeps them readable.
+    bg = u.overlay_disc_colors()[0] if isinstance(btn, u.CoverOverlayButton) else "transparent"
     btn.setStyleSheet(
-        f"QPushButton{{background:transparent;color:{fg};border:1px solid transparent;"
+        f"QPushButton{{background:{bg};color:{fg};border:1px solid transparent;"
         f"border-radius:0;padding:0 4px;}}"
         f"QPushButton:hover{{color:{u.ACCENT};}}"
         f"QPushButton:pressed{{background:{u.WASH_PRESSED};}}"
@@ -191,8 +241,8 @@ def stamp(btn: QPushButton, name: str, *, accent: bool = False, size: int = 18) 
 class SquareButton(QPushButton):
     """The kit's button: square, bordered; ``filled`` = the accent tier,
     ``ghost`` = no border. 32 px tall on the desktop. Under the terminal
-    look it reads as text in brackets — ``[ play ]`` — no border, the
-    filled tier in the accent."""
+    look it is just text — ``> play`` — no border, the filled tier in the
+    accent."""
 
     def __init__(
         self,
@@ -244,7 +294,7 @@ class SquareButton(QPushButton):
         inner = glyph(self._icon_name) if self._icon_name else label
         if self._icon_name and label:
             inner = f"{glyph(self._icon_name)} {label}"
-        QPushButton.setText(self, f"[ {inner} ]" if inner else "")
+        QPushButton.setText(self, inner)
         fg = u.ACCENT if self.filled else (u.TEXT_DIM if self.ghost else u.TEXT)
         weight = "font-weight:600;" if self.filled else ""
         self.setStyleSheet(
@@ -316,7 +366,7 @@ class PromptBar(QWidget):
     def paintEvent(self, event):  # noqa: N802
         p = QPainter(self)
         r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        p.setPen(QPen(line_color(), 1))
+        p.setPen(QPen(bezel_color(), 1))
         p.setBrush(panel_fill())
         if _radius() > 0:
             p.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -488,6 +538,37 @@ class BlockSlider(u.ScrubbableSlider):
         p.end()
 
 
+class VCharSlider(u.ScrubbableSlider):
+    """The volume popup's slider in characters: a column of ``x`` (level),
+    ``+`` at the head and ``·`` above it, one character per row. Same slider
+    underneath (click to jump, drag, wheel); only its face changes."""
+
+    def paintEvent(self, event):  # noqa: N802
+        p = QPainter(self)
+        font = dt.font(dt.TYPE_TINY)
+        p.setFont(font)
+        fm = QFontMetrics(font)
+        rows = max(2, self.height() // max(1, fm.height()))
+        span = max(1, self.maximum() - self.minimum())
+        frac = (self.sliderPosition() - self.minimum()) / span
+        lit = round(frac * rows)
+        live = self.isEnabled()
+        on = _qc(u.ACCENT if live else u.TEXT_FAINT)
+        off = line_color().lighter(140)
+        rh = self.height() / rows
+        flags = Qt.AlignmentFlag.AlignCenter
+        for i in range(rows):  # i = 0 is the bottom row
+            y = self.height() - (i + 1) * rh
+            r = QRectF(0, y, self.width(), rh).toRect()
+            if i < lit:
+                p.setPen(on)
+                p.drawText(r, flags, "+" if i == lit - 1 and lit < rows else "x")
+            else:
+                p.setPen(off)
+                p.drawText(r, flags, "\u00b7")
+        p.end()
+
+
 class TransportRow(QWidget):
     """Shuffle · prev · play/pause (accent, 2×) · next · repeat."""
 
@@ -548,7 +629,7 @@ class StatusStrip(QWidget):
     def paintEvent(self, event):  # noqa: N802
         p = QPainter(self)
         r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        p.setPen(QPen(line_color(), 1))
+        p.setPen(QPen(bezel_color(), 1))
         p.setBrush(panel_fill())
         p.drawRect(r)
         fm = QFontMetrics(self.font())

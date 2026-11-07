@@ -16,6 +16,7 @@ are emitted as signals; the host listens and acts.
 from PySide6.QtCore import QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter, QPainterPath
 from PySide6.QtWidgets import (
+    QApplication,
     QBoxLayout,
     QCheckBox,
     QComboBox,
@@ -34,6 +35,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from jellytoast import look
 from jellytoast.design_tokens import (
     RADIUS_WINDOW,
     TYPE_BODY,
@@ -44,6 +46,7 @@ from jellytoast.design_tokens import (
     rad,
     type_qss,
 )
+from jellytoast.edge_resize import ResizeEdgeFilter
 from jellytoast.icon_button import IconButton
 from jellytoast.icons import icon
 from jellytoast.player_state import PlayerBus
@@ -81,7 +84,10 @@ from jellytoast.ui_helpers import (
     TEXT_DIM,
     TEXT_FAINT,
     WASH_HOVER,
+    flat_buttons,
+    hover_css,
     ink_alpha,
+    item_hover_css,
 )
 
 
@@ -172,6 +178,14 @@ class SettingsDialog(
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setObjectName("jtSettingsDialog")
         self.setWindowModality(Qt.WindowModality.NonModal)
+
+        # No decoration, so no resize border: edges and corners are ours.
+        self._resize_filter = ResizeEdgeFilter(self)
+        QApplication.instance().installEventFilter(self._resize_filter)
+        self._blur_settle = QTimer(self)
+        self._blur_settle.setSingleShot(True)
+        self._blur_settle.setInterval(120)
+        self._blur_settle.timeout.connect(self._apply_blur)
 
         # Dialog-level styling for QComboBox + its popup. The dialog
         # uses WA_TranslucentBackground for the rounded card look, and
@@ -295,18 +309,33 @@ class SettingsDialog(
         except Exception:
             pass
 
+    _MIN_DESKTOP_H = 420
+    _MIN_DESKTOP_SCREEN_W = 784  # the 720 dialog + the 64 screen margin
+
     @property
     def _compact(self) -> bool:
-        """Phone width (the main window is compact — Plasma Mobile, or a
-        narrow desktop window): the sidebar becomes a section dropdown and
-        the dialog stops pinning a fixed desktop size."""
+        """Phone width: the sidebar becomes a section dropdown and the dialog
+        fills the screen. Settings is its own window, so a narrow main window
+        on a desktop doesn't count — only a phone shell or a screen too small
+        for the sidebar layout."""
         from jellytoast import responsive
+        from jellytoast.platform_compat import is_mobile_shell
 
-        return responsive.is_compact()
+        if not responsive.is_compact():
+            return False
+        if is_mobile_shell():
+            return True
+        scr = self.screen() or QApplication.primaryScreen()
+        return scr is not None and scr.availableGeometry().width() < self._MIN_DESKTOP_SCREEN_W
 
     def _apply_dialog_size(self) -> None:
         if not self._compact:
-            self.setFixedSize(*self._adaptive_dialog_size())
+            # Opens at the tuned size. Can grow, or get shorter (pages scroll),
+            # but not narrower: the sidebar layout is tuned to this width.
+            w, h = self._adaptive_dialog_size()
+            self.setMinimumSize(w, min(h, self._MIN_DESKTOP_H))
+            self.setMaximumSize(16777215, 16777215)
+            self.resize(w, h)
             return
         # Resizable, filling the screen; a mobile shell maximizes it anyway
         # (it can't maximize a fixed-size window — it would sit 720 wide).
@@ -401,12 +430,10 @@ class SettingsDialog(
                 margin: 2px 0;
             }}
             QListWidget::item:hover {{
-                background: {ink_alpha(0.05)};
-                color: {TEXT};
+                {item_hover_css(ink_alpha(0.05), TEXT)}
             }}
             QListWidget::item:selected {{
-                background: {ink_alpha(0.10)};
-                color: {TEXT};
+                {item_hover_css(ink_alpha(0.10), TEXT)}
             }}
         """
 
@@ -579,6 +606,7 @@ class SettingsDialog(
 
         cog = QLabel()
         cog.setPixmap(icon("settings").pixmap(QSize(18, 18)))
+        cog.setVisible(not look.terminal())  # the word says it
         h.addWidget(cog)
         self._title_cog = cog
 
@@ -627,8 +655,8 @@ class SettingsDialog(
 
         return f"""
             QPushButton {{ background: transparent; border: 1px solid transparent; border-radius: {rad(6)}px; }}
-            QPushButton:hover {{ background: {ink_alpha(0.08)}; border-radius: {rad(6)}px; }}
-            QPushButton:focus {{ background: {ink_alpha(0.08)}; border: 1px solid {ACCENT}; border-radius: {rad(6)}px; outline: none; }}
+            QPushButton:hover {{ {hover_css(ink_alpha(0.08))} border-radius: {rad(6)}px; }}
+            QPushButton:focus {{ {hover_css(ink_alpha(0.08))} border: 1px solid {ACCENT}; border-radius: {rad(6)}px; outline: none; }}
         """
 
     @staticmethod
@@ -640,7 +668,7 @@ class SettingsDialog(
                 background: transparent; color: {TEXT_DIM};
                 border: none; border-radius: {rad(6)}px; {type_qss(TYPE_CAPTION)}
             }}
-            QPushButton:hover {{ background: {WASH_HOVER}; color: {TEXT}; }}
+            QPushButton:hover {{ {hover_css(WASH_HOVER, TEXT)} }}
         """
 
     def _titlebar_press(self, e):
@@ -774,7 +802,7 @@ class SettingsDialog(
         # never the accent).
         check_url = check_url_for_accent()
         _ar, _ag, _ab = _hex_to_rgb(_ACCENT_NOW)
-        self.setStyleSheet(f"""
+        self.setStyleSheet(flat_buttons(f"""
             QComboBox {{
                 background: {ink_alpha(0.06)};
                 color: {TEXT};
@@ -857,6 +885,7 @@ class SettingsDialog(
                 outline: 0;
             }}
             QPushButton#jtSelector:hover {{
+                {hover_css("transparent") if look.terminal() else ""}
                 border-color: rgba({_ar},{_ag},{_ab},0.65);
             }}
             QPushButton#jtSelector:focus {{
@@ -882,12 +911,10 @@ class SettingsDialog(
                 margin: 1px 4px;
             }}
             QComboBox QAbstractItemView::item:hover {{
-                background: rgba({_ar},{_ag},{_ab},0.22);
-                color: {TEXT};
+                {item_hover_css(f"rgba({_ar},{_ag},{_ab},0.22)", TEXT)}
             }}
             QComboBox QAbstractItemView::item:selected {{
-                background: rgba({_ar},{_ag},{_ab},0.85);
-                color: white;
+                {item_hover_css(f"rgba({_ar},{_ag},{_ab},0.85)", "white")}
             }}
             QPushButton#ghost {{
                 background: {ink_alpha(0.04)};
@@ -898,7 +925,7 @@ class SettingsDialog(
                 {type_qss(TYPE_BODY)}
             }}
             QPushButton#ghost:hover {{
-                background: rgba({_ar},{_ag},{_ab},0.10);
+                {hover_css(f"rgba({_ar},{_ag},{_ab},0.10)")}
                 border-color: rgba({_ar},{_ag},{_ab},0.65);
             }}
             QPushButton#ghost:pressed {{
@@ -1000,7 +1027,7 @@ class SettingsDialog(
             QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{
                 background: none;
             }}
-        """)
+        """))
 
     def _reapply_dialog_accent_styling(self, accent_only: bool = False):
         """Rebuild every QSS string in the dialog that bakes ACCENT.
@@ -1123,6 +1150,13 @@ class SettingsDialog(
         if force_refresh and want_blur:
             blur.apply(self, False, corner_radius=self.BODY_RADIUS)
         blur.apply(self, want_blur, corner_radius=self.BODY_RADIUS)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        # The blur region is a fixed-size rounded rect: re-shape it once a
+        # drag settles.
+        if self.isVisible():
+            self._blur_settle.start()
 
     def showEvent(self, e):
         super().showEvent(e)

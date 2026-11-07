@@ -12,24 +12,33 @@ SwitchDelegate {
         rightPadding: row.indicator.width + 8
         text: row.text
         color: theme.text
-        font.pixelSize: 16
+        font.pixelSize: theme.px(16)
         wrapMode: Text.WordWrap
         verticalAlignment: Text.AlignVCenter
     }
     indicator: Rectangle {
         x: row.width - width - row.rightPadding
         y: (row.height - height) / 2
-        implicitWidth: 48
+        implicitWidth: theme.terminal ? asciiBox.implicitWidth : 48
         implicitHeight: 28
-        radius: theme.terminal ? 0 : height / 2  // a square switch under the look
-        color: row.checked ? theme.accent : theme.groove
+        radius: height / 2
+        color: theme.terminal ? "transparent" : (row.checked ? theme.accent : theme.groove)
+        Label {  // the terminal look: characters, not a switch
+            id: asciiBox
+            visible: theme.terminal
+            anchors.centerIn: parent
+            text: row.checked ? "[x]" : "[ ]"
+            color: row.checked ? theme.accent : theme.textDim
+            font.pixelSize: theme.sizeBody
+        }
         Behavior on color { ColorAnimation { duration: 120 } }
         Rectangle {
+            visible: !theme.terminal
             x: row.checked ? parent.width - width - 3 : 3
             y: 3
             width: parent.height - 6
             height: width
-            radius: theme.terminal ? 0 : width / 2
+            radius: width / 2
             color: row.checked ? theme.onAccent : theme.text
             Behavior on x { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
         }

@@ -30,10 +30,13 @@ from PySide6.QtWidgets import (
     QPushButton,
 )
 
+from jellytoast import design_tokens as dt
+from jellytoast import look
 from jellytoast.icons import ICON_BRIGHT, ICON_DIM
 from jellytoast.theme import contrast_ink, ink_rgb
 from jellytoast.ui_helpers import (
     ACCENT,
+    TEXT,
     WARN_FG,
     overlay_disc_colors,
 )
@@ -106,9 +109,10 @@ class _DownloadButton(QPushButton):
         overlay_disc_colors(), so the download control's disc matches
         the favorite heart in every theme."""
         normal, hover = overlay_disc_colors()
+        square = look.terminal()  # characters on a strip, no disc
         self.setStyleSheet(
             f"QPushButton {{ background: {normal}; border: none;"
-            f" border-radius: 16px; }}"
+            f" border-radius: {0 if square else 16}px; }}"
             f"QPushButton:hover {{ background: {hover}; }}"
         )
         self.update()
@@ -192,9 +196,28 @@ class _DownloadButton(QPushButton):
         self.move(max(0, x), max(0, y))
         self.raise_()
 
+    def _paint_chars(self, p: QPainter) -> None:
+        """The terminal look: ``dl``, ``42%``, ``..``, ``ok``, ``!``."""
+        text, color = "dl", ACCENT if self.underMouse() else TEXT
+        if self._state == "downloading":
+            text, color = f"{int(self._fraction * 100)}%", ACCENT
+        elif self._state == "pending":
+            text = ".."
+        elif self._state == "complete":
+            text, color = "ok", ACCENT
+        elif self._state == "failed":
+            text, color = "!", WARN_FG
+        p.setFont(dt.font(dt.TYPE_CAPTION))
+        p.setPen(QColor(color))
+        p.drawText(self.rect(), int(Qt.AlignmentFlag.AlignCenter), text)
+
     def paintEvent(self, e):
         super().paintEvent(e)  # hover / pressed background
         p = QPainter(self)
+        if look.terminal():
+            self._paint_chars(p)
+            p.end()
+            return
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         cx, cy = self.width() / 2.0, self.height() / 2.0
         r = 9.0

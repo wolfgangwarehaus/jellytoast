@@ -25,7 +25,7 @@ ApplicationWindow {
 
             PromptBar {
                 width: parent.width
-                path: "~/albums"
+                path: "albums"
                 IconButton { iconName: "cast"; iconSize: 18; implicitWidth: 40; implicitHeight: 40; tint: theme.textDim }
                 IconButton { iconName: "more_vert"; iconSize: 18; implicitWidth: 40; implicitHeight: 40; tint: theme.textDim }
             }

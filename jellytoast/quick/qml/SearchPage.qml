@@ -35,7 +35,7 @@ Item {
         placeholderText: qsTr("Artists, albums, songs")
         placeholderTextColor: theme.textFaint
         color: theme.text
-        font.pixelSize: 16
+        font.pixelSize: theme.px(16)
         leftPadding: 44
         inputMethodHints: Qt.ImhNoPredictiveText
         background: Rectangle { radius: 24; color: theme.surface }
@@ -89,7 +89,7 @@ Item {
             text: section
             color: theme.textDim
             font.capitalization: Font.AllUppercase  // like every other heading
-            font.pixelSize: 12
+            font.pixelSize: theme.px(12)
             font.weight: Font.DemiBold
             font.letterSpacing: 1
         }

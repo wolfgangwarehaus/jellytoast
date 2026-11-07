@@ -473,7 +473,7 @@ class _AboutDialog(QDialog):
                 border: none;
                 border-radius: {rad(6)}px;
             }}
-            QPushButton:hover {{ background: {_u.WASH_HOVER}; }}
+            QPushButton:hover {{ {_u.hover_css(_u.WASH_HOVER)} }}
         """
 
     def _reapply_theme(self) -> None:

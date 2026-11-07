@@ -1,4 +1,4 @@
-// The top bar as a prompt line: `❯ ~/path`, then the search field, then
+// The top bar as a prompt line: `path v`, then the search field, then
 // the rarely-used buttons (trailing). `leading` holds a back button when
 // there is somewhere to go back to. Search only for now; commands later
 // (PLAN.md §7).
@@ -16,6 +16,7 @@ Item {
     default property alias trailing: actions.data
     signal submitted(string text)
     signal edited(string text)
+    signal pathClicked()   // the path is the nav: tap it for the section list
 
     function focusField() { field.forceActiveFocus() }
     function clear() { field.text = "" }
@@ -40,17 +41,33 @@ Item {
         }
         Label {
             leftPadding: leadRow.children.length > 0 ? 0 : 8
-            text: "❯"
-            color: theme.accent
-            font.pixelSize: theme.sizeBody
-        }
-        Label {
             visible: root.path !== ""
             text: root.path
-            color: theme.textDim
+            color: theme.text
             font.pixelSize: theme.sizeBody
             elide: Text.ElideMiddle
             Layout.maximumWidth: parent.width * 0.42
+            Layout.fillHeight: true
+            verticalAlignment: Text.AlignVCenter
+            MouseArea {
+                objectName: "promptPath"
+                anchors.fill: parent
+                anchors.margins: -6
+                onClicked: root.pathClicked()
+            }
+        }
+        Label {
+            visible: root.path !== ""
+            text: "v"
+            color: theme.textDim
+            font.pixelSize: theme.sizeBody
+            Layout.fillHeight: true
+            verticalAlignment: Text.AlignVCenter
+            MouseArea {
+                anchors.fill: parent
+                anchors.margins: -6
+                onClicked: root.pathClicked()
+            }
         }
         TextField {
             id: field

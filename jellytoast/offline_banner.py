@@ -27,7 +27,7 @@ from PySide6.QtWidgets import QPushButton
 from jellytoast import offline
 from jellytoast.design_tokens import TYPE_CAPTION, rad, type_qss
 from jellytoast.player_state import PlayerBus
-from jellytoast.ui_helpers import ACCENT, TEXT_DIM
+from jellytoast.ui_helpers import ACCENT, TEXT_DIM, flat_buttons, hover_css
 
 # How long the "Connecting…" animation is shown before we actually
 # flip offline mode off. Short enough to feel like an immediate
@@ -72,14 +72,14 @@ class OfflineChip(QPushButton):
         # matches the rounded-square idiom used elsewhere (top bar
         # view dropdown, settings dialog buttons).
         self.setStyleSheet(
-            f"QPushButton#jtOfflineChip {{ "
+            flat_buttons(f"QPushButton#jtOfflineChip {{ "
             f"background: rgba({r},{g},{b},0.12); color: {TEXT_DIM}; "
             f"border: 1px solid rgba({r},{g},{b},0.32); "
             f"border-radius: {rad(6)}px; padding: 0 10px; "
             f"{type_qss(TYPE_CAPTION)} }}"
             f"QPushButton#jtOfflineChip:hover {{ "
-            f"background: rgba({r},{g},{b},0.20); "
-            f"border-color: rgba({r},{g},{b},0.50); }}"
+            f"{hover_css(f'rgba({r},{g},{b},0.20)')} "
+            f"border-color: rgba({r},{g},{b},0.50); }}")
         )
 
     @staticmethod

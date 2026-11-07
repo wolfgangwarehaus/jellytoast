@@ -17,7 +17,7 @@ from PySide6.QtWidgets import QPushButton
 
 from jellytoast.design_tokens import TYPE_CAPTION, rad, type_qss
 from jellytoast.player_state import PlayerBus
-from jellytoast.ui_helpers import ACCENT, TEXT_DIM, opaque_menu
+from jellytoast.ui_helpers import ACCENT, TEXT_DIM, flat_buttons, hover_css, opaque_menu
 
 
 class UpdateChip(QPushButton):
@@ -48,14 +48,14 @@ class UpdateChip(QPushButton):
     def _apply_style(self, *_: object) -> None:
         r, g, b = self._accent_rgb()
         self.setStyleSheet(
-            f"QPushButton#jtUpdateChip {{ "
+            flat_buttons(f"QPushButton#jtUpdateChip {{ "
             f"background: rgba({r},{g},{b},0.16); color: {TEXT_DIM}; "
             f"border: 1px solid rgba({r},{g},{b},0.40); "
             f"border-radius: {rad(6)}px; padding: 0 10px; "
             f"{type_qss(TYPE_CAPTION)} }}"
             f"QPushButton#jtUpdateChip:hover {{ "
-            f"background: rgba({r},{g},{b},0.26); "
-            f"border-color: rgba({r},{g},{b},0.60); }}"
+            f"{hover_css(f'rgba({r},{g},{b},0.26)')} "
+            f"border-color: rgba({r},{g},{b},0.60); }}")
         )
 
     @staticmethod

@@ -75,7 +75,7 @@ Rectangle {
                 text: player.title
                 color: theme.text
                 elide: Text.ElideRight
-                font.pixelSize: 15
+                font.pixelSize: theme.px(15)
                 font.weight: Font.Medium
             }
             RowLayout {
@@ -94,7 +94,7 @@ Rectangle {
                     text: mini.casting ? cast.active : player.artist
                     color: mini.casting ? theme.accent : theme.textDim
                     elide: Text.ElideRight
-                    font.pixelSize: 13
+                    font.pixelSize: theme.px(13)
                 }
             }
         }

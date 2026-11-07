@@ -91,7 +91,7 @@ class FrostedDialog(QDialog):
 
     def _build_titlebar(self, title: str, icon_name: str) -> QWidget:
         from jellytoast.design_tokens import TYPE_CAPTION, TYPE_SUBHEAD, type_qss
-        from jellytoast.ui_helpers import TEXT, TEXT_DIM, WASH_HOVER
+        from jellytoast.ui_helpers import TEXT, TEXT_DIM, WASH_HOVER, hover_css
 
         tb = QWidget()
         tb.setFixedHeight(46)
@@ -122,7 +122,7 @@ class FrostedDialog(QDialog):
         close_btn.setStyleSheet(
             f"QPushButton {{ background: transparent; color: {TEXT_DIM}; "
             f"border: none; border-radius: {rad(6)}px; {type_qss(TYPE_CAPTION)} }}"
-            f"QPushButton:hover {{ background: {WASH_HOVER}; color: {TEXT}; }}"
+            f"QPushButton:hover {{ {hover_css(WASH_HOVER, TEXT)} }}"
         )
         close_btn.clicked.connect(self.reject)
         h.addWidget(close_btn)

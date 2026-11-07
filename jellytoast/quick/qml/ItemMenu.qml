@@ -54,7 +54,7 @@ Sheet {
                 text: menu.item.name || ""
                 color: theme.text
                 elide: Text.ElideRight
-                font.pixelSize: 17
+                font.pixelSize: theme.px(17)
                 font.weight: Font.DemiBold
             }
             Label {
@@ -63,7 +63,7 @@ Sheet {
                 text: menu.item.artist || ""
                 color: theme.textDim
                 elide: Text.ElideRight
-                font.pixelSize: 13
+                font.pixelSize: theme.px(13)
             }
         }
     }

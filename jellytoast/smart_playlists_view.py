@@ -133,7 +133,7 @@ class _SmartPlaylistRow(QFrame):
             BTN_SECONDARY,
             button_qss,
         )
-        from jellytoast.ui_helpers import TEXT, TEXT_DIM, ink_alpha
+        from jellytoast.ui_helpers import TEXT, TEXT_DIM, hover_css, ink_alpha
 
         self.setStyleSheet(
             f"""
@@ -143,7 +143,7 @@ class _SmartPlaylistRow(QFrame):
                 border-radius: {rad(8)}px;
             }}
             QFrame#smartPlaylistRow:hover {{
-                background: {ink_alpha(0.06)};
+                {hover_css(ink_alpha(0.06))}
             }}
             """
         )

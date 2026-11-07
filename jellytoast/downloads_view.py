@@ -58,6 +58,7 @@ from jellytoast.ui_helpers import (
     TEXT_FAINT,
     WARN_FG,
     art_stem,
+    flat_buttons,
     ink_alpha,
     install_autofade_scrollbars,
     load_image_async,
@@ -174,11 +175,11 @@ class _DownloadRow(QFrame):
         self._load_thumb(node)
 
         _ghost_btn_qss = (
-            f"QPushButton {{ {type_qss(TYPE_CAPTION)} color: {TEXT_DIM}; "
+            flat_buttons(f"QPushButton {{ {type_qss(TYPE_CAPTION)} color: {TEXT_DIM}; "
             f"background: transparent; border: 1px solid {TEXT_FAINT}; "
             f"border-radius: {RADIUS_LG}px; padding: 4px 12px; }} "
             f"QPushButton:hover {{ color: {TEXT}; border-color: {TEXT_DIM}; }} "
-            f"QPushButton:disabled {{ color: {TEXT_FAINT}; border-color: {TEXT_FAINT}; }}"
+            f"QPushButton:disabled {{ color: {TEXT_FAINT}; border-color: {TEXT_FAINT}; }}")
         )
 
         self._resync_btn = QPushButton(self.tr("Re-sync"))
@@ -328,12 +329,12 @@ class _DownloadRow(QFrame):
         self._name.setStyleSheet(f"{type_qss(TYPE_BODY)} color: {_ui.TEXT};")
         self._size.setStyleSheet(f"{type_qss(TYPE_CAPTION)} color: {_ui.TEXT_DIM};")
         ghost = (
-            f"QPushButton {{ {type_qss(TYPE_CAPTION)} color: {_ui.TEXT_DIM}; "
+            flat_buttons(f"QPushButton {{ {type_qss(TYPE_CAPTION)} color: {_ui.TEXT_DIM}; "
             f"background: transparent; border: 1px solid {_ui.TEXT_FAINT}; "
             f"border-radius: {RADIUS_LG}px; padding: 4px 12px; }} "
             f"QPushButton:hover {{ color: {_ui.TEXT}; border-color: {_ui.TEXT_DIM}; }} "
             f"QPushButton:disabled {{ color: {_ui.TEXT_FAINT}; "
-            f"border-color: {_ui.TEXT_FAINT}; }}"
+            f"border-color: {_ui.TEXT_FAINT}; }}")
         )
         self._resync_btn.setStyleSheet(ghost)
         self._remove_btn.setStyleSheet(ghost)
@@ -584,10 +585,10 @@ class DownloadsView(QWidget):
         self._pause_btn = QPushButton()
         self._pause_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._pause_btn.setStyleSheet(
-            f"QPushButton {{ {type_qss(TYPE_BODY)} color: {TEXT}; "
+            flat_buttons(f"QPushButton {{ {type_qss(TYPE_BODY)} color: {TEXT}; "
             f"background: transparent; border: 1px solid {TEXT_DIM}; "
             f"border-radius: {RADIUS_LG}px; padding: 6px 16px; }} "
-            f"QPushButton:hover {{ border-color: {TEXT}; }}"
+            f"QPushButton:hover {{ border-color: {TEXT}; }}")
         )
         self._pause_btn.clicked.connect(self._on_pause_clicked)
         pause_row.addWidget(self._pause_btn)
@@ -598,10 +599,10 @@ class DownloadsView(QWidget):
         self._download_all_btn = QPushButton(self.tr("Download entire library"))
         self._download_all_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._download_all_btn.setStyleSheet(
-            f"QPushButton {{ {type_qss(TYPE_BODY)} color: {TEXT}; "
+            flat_buttons(f"QPushButton {{ {type_qss(TYPE_BODY)} color: {TEXT}; "
             f"background: transparent; border: 1px solid {TEXT_DIM}; "
             f"border-radius: {RADIUS_LG}px; padding: 6px 16px; }} "
-            f"QPushButton:hover {{ border-color: {TEXT}; }}"
+            f"QPushButton:hover {{ border-color: {TEXT}; }}")
         )
         self._download_all_btn.clicked.connect(self._on_download_all_clicked)
         pause_row.addWidget(self._download_all_btn)
@@ -614,10 +615,10 @@ class DownloadsView(QWidget):
         self._cancel_walk_btn = QPushButton(self.tr("Cancel library download"))
         self._cancel_walk_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._cancel_walk_btn.setStyleSheet(
-            f"QPushButton {{ {type_qss(TYPE_BODY)} color: {TEXT}; "
+            flat_buttons(f"QPushButton {{ {type_qss(TYPE_BODY)} color: {TEXT}; "
             f"background: transparent; border: 1px solid {TEXT_DIM}; "
             f"border-radius: {RADIUS_LG}px; padding: 6px 16px; }} "
-            f"QPushButton:hover {{ border-color: {TEXT}; }}"
+            f"QPushButton:hover {{ border-color: {TEXT}; }}")
         )
         self._cancel_walk_btn.clicked.connect(self._on_cancel_walk_clicked)
         self._cancel_walk_btn.setVisible(False)
@@ -631,10 +632,10 @@ class DownloadsView(QWidget):
         self._clear_all_btn = QPushButton(self.tr("Clear all downloads"))
         self._clear_all_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._clear_all_btn.setStyleSheet(
-            f"QPushButton {{ {type_qss(TYPE_BODY)} color: {TEXT}; "
+            flat_buttons(f"QPushButton {{ {type_qss(TYPE_BODY)} color: {TEXT}; "
             f"background: transparent; border: 1px solid {TEXT_DIM}; "
             f"border-radius: {RADIUS_LG}px; padding: 6px 16px; }} "
-            f"QPushButton:hover {{ border-color: {TEXT}; }}"
+            f"QPushButton:hover {{ border-color: {TEXT}; }}")
         )
         self._clear_all_btn.clicked.connect(self._on_clear_all_clicked)
 
@@ -749,10 +750,10 @@ class DownloadsView(QWidget):
         self._clear_cache_btn = QPushButton(self.tr("Refresh album art"))
         self._clear_cache_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._clear_cache_btn.setStyleSheet(
-            f"QPushButton {{ {type_qss(TYPE_BODY)} color: {TEXT}; "
+            flat_buttons(f"QPushButton {{ {type_qss(TYPE_BODY)} color: {TEXT}; "
             f"background: transparent; border: 1px solid {TEXT_DIM}; "
             f"border-radius: {RADIUS_LG}px; padding: 6px 16px; }} "
-            f"QPushButton:hover {{ border-color: {TEXT}; }}"
+            f"QPushButton:hover {{ border-color: {TEXT}; }}")
         )
         self._clear_cache_btn.clicked.connect(self._on_clear_cache)
         cache_row = QHBoxLayout()

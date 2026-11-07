@@ -59,7 +59,7 @@ Item {
                 text: qsTr("Connect to your music server")
                 color: theme.text
                 wrapMode: Text.WordWrap
-                font.pixelSize: 22
+                font.pixelSize: theme.px(22)
                 font.weight: Font.DemiBold
             }
 
@@ -83,7 +83,7 @@ Item {
                 Layout.preferredHeight: 48
                 color: theme.text
                 placeholderTextColor: theme.textFaint
-                font.pixelSize: 16
+                font.pixelSize: theme.px(16)
                 leftPadding: 16
                 background: Rectangle {
                     radius: theme.terminal ? 0 : 12
@@ -122,7 +122,7 @@ Item {
                 text: session.error
                 color: "#e57373"
                 wrapMode: Text.WordWrap
-                font.pixelSize: 14
+                font.pixelSize: theme.px(14)
             }
 
             PillButton {
@@ -164,7 +164,7 @@ Item {
                 Label {
                     Layout.alignment: Qt.AlignHCenter
                     color: theme.textDim
-                    font.pixelSize: 13
+                    font.pixelSize: theme.px(13)
                     text: qsTr("Waiting for approval…")
                 }
                 PillButton {
@@ -193,7 +193,7 @@ Item {
                 text: qsTr("The demo is a public server run by the Jellyfin / Navidrome projects.")
                 color: theme.textDim
                 wrapMode: Text.WordWrap
-                font.pixelSize: 12
+                font.pixelSize: theme.px(12)
             }
         }
     }

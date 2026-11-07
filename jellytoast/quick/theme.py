@@ -3,11 +3,12 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Property, QObject, Signal
+from PySide6.QtCore import Property, QObject, Signal, Slot
 from PySide6.QtGui import QColor
 
 from jellytoast import look as _look
 from jellytoast import ui_helpers as _u
+from jellytoast.glyphs import GLYPHS as _GLYPHS
 from jellytoast.player_state import PlayerBus
 
 
@@ -86,14 +87,25 @@ class Theme(QObject):
     terminal = Property(bool, lambda self: _look.terminal(), constant=True)
     # Corner radius for the classic parts; the terminal look is square.
     radius = Property(int, lambda self: 0 if _look.terminal() else 12, constant=True)
-    # One type scale, phone values (desktop's design_tokens scale, one step
-    # up): display 28 · title 22 · heading 18 · body 14 · caption 13 · label 12.
-    sizeDisplay = Property(int, lambda self: 28, constant=True)
-    sizeTitle = Property(int, lambda self: 22, constant=True)
-    sizeHeading = Property(int, lambda self: 18, constant=True)
+    # Classic look: one type scale, phone values (desktop's design_tokens
+    # scale, one step up): display 28 · title 22 · heading 18 · body 14 ·
+    # caption 13 · label 12. The terminal look has TWO sizes only — text (14)
+    # and small (12); hierarchy comes from weight and colour, not size.
+    sizeDisplay = Property(int, lambda self: 14 if _look.terminal() else 28, constant=True)
+    sizeTitle = Property(int, lambda self: 14 if _look.terminal() else 22, constant=True)
+    sizeHeading = Property(int, lambda self: 14 if _look.terminal() else 18, constant=True)
     sizeBody = Property(int, lambda self: 14, constant=True)
-    sizeCaption = Property(int, lambda self: 13, constant=True)
+    glyphs = Property("QVariantMap", lambda self: _GLYPHS, constant=True)
+    sizeCaption = Property(int, lambda self: 12 if _look.terminal() else 13, constant=True)
     sizeLabel = Property(int, lambda self: 12, constant=True)
+
+    @Slot(int, result=int)
+    def px(self, n: int) -> int:
+        """A literal font size, snapped to the terminal look's two sizes
+        (>= 13 → text, below → small); unchanged in the classic look."""
+        if not _look.terminal():
+            return n
+        return 14 if n >= 13 else 12
     def _surface(self) -> QColor:
         """Sheets / placeholders: the popup fill laid over the background —
         always opaque (some themes' fill is translucent glass, which let

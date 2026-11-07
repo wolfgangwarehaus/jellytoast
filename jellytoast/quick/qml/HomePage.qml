@@ -44,8 +44,7 @@ Item {
                     { kind: "favAlbums", label: qsTr("Favorites") },
                     { kind: "random", label: qsTr("Something different") }
                 ]
-                // Terminal look: each rail is a block with its name in the
-                // border (the plain heading is hidden). The block is a
+                // Terminal look: each rail is a block (the heading sits inside it). The block is a
                 // sibling of the rail's column, not a child: a child anchored
                 // to the column it sizes is a loop (Home came up blank).
                 delegate: Item {
@@ -71,19 +70,19 @@ Item {
                     x: theme.terminal ? 1 : 0
                     width: parent.width - (theme.terminal ? 2 : 0)
                     spacing: 6
-                    topPadding: theme.terminal ? 16 : 0
+                    topPadding: 0
                     bottomPadding: theme.terminal ? 10 : 0
                     LibraryModel { id: lib; kind: rail.modelData.kind }
                     Component.onCompleted: lib.reload()
 
                     Label {
-                        visible: !theme.terminal
-                        // Lined up with the tiles below it.
+                        // Lined up with the tiles below it. The terminal look
+                        // has no block labels, so the rail names itself here.
                         leftPadding: Math.round(row.centredX)
                         topPadding: 10
-                        text: rail.modelData.label
-                        color: theme.text
-                        font.pixelSize: 17
+                        text: theme.terminal ? rail.modelData.label.toLowerCase() : rail.modelData.label
+                        color: theme.terminal ? theme.textDim : theme.text
+                        font.pixelSize: theme.terminal ? theme.sizeLabel : theme.px(17)
                         font.weight: Font.DemiBold
                     }
                     ListView {
@@ -189,7 +188,7 @@ Item {
                                     text: tile.name
                                     color: theme.text
                                     elide: Text.ElideRight
-                                    font.pixelSize: 13
+                                    font.pixelSize: theme.px(13)
                                     font.weight: Font.Medium
                                 }
                                 Label {
@@ -197,7 +196,7 @@ Item {
                                     text: tile.subtitle
                                     color: theme.textDim
                                     elide: Text.ElideRight
-                                    font.pixelSize: 12
+                                    font.pixelSize: theme.px(12)
                                 }
                             }
                             TapHandler {

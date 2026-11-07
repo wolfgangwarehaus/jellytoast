@@ -48,6 +48,7 @@ from PySide6.QtWidgets import (
 )
 
 from jellytoast import disk_cache
+from jellytoast import kit as _kit
 from jellytoast import look as _look_mod
 from jellytoast.async_io import run_async
 from jellytoast.design_tokens import (
@@ -131,6 +132,14 @@ def _lyrics_caption_btn_qss() -> str:
 # semantics are identical and the rendering scaffolding now matches
 # the rest of the surfaces. Multi-disc album dividers preserved via
 # heterogeneous model rows ("track" vs "disc" entries).
+
+
+def _stamp_fav(btn, on) -> None:
+    """The heart on the cover; characters under the terminal look."""
+    if _look_mod.terminal():
+        _kit.stamp(btn, "favorite_filled" if on else "favorite_outline", accent=bool(on))
+    else:
+        btn.setIcon(accent_icon("favorite_filled") if on else icon("favorite_outline"))
 
 
 class NowPlayingPage(_PhonePlayerMixin, _LeftPaneMixin, _LyricsMixin, QWidget):
@@ -300,7 +309,10 @@ class NowPlayingPage(_PhonePlayerMixin, _LeftPaneMixin, _LyricsMixin, QWidget):
         """)
 
         root = QVBoxLayout(self)
-        root.setContentsMargins(20, 12, 20, 12)
+        from jellytoast import look as _lk
+
+        # Terminal look: the modules sit flush in the block frame's gap.
+        root.setContentsMargins(0, 0, 0, 0) if _lk.terminal() else root.setContentsMargins(20, 12, 20, 12)
         root.setSpacing(SPACE_SM)
         self._root_layout = root
         # Phone width: one pane at a time behind a Playing | Tracks switch
@@ -363,8 +375,12 @@ class NowPlayingPage(_PhonePlayerMixin, _LeftPaneMixin, _LyricsMixin, QWidget):
             # block host): art | column, and up next over lyrics over cava.
             self._hsplit.setSizes([500, 500])
             self._vsplit.setSizes([500, 300, 220])
+            for block in self._np_blocks.values():
+                block.setJoined()
             for sp in (self._hsplit, self._vsplit):
-                sp.setHandleWidth(SPACE_SM)
+                # No gap between the modules; Qt keeps a few pixels of grab
+                # area around a handle this thin.
+                sp.setHandleWidth(0)
                 sp.setStyleSheet("QSplitter::handle { background: transparent; }")
             outer.addWidget(self._hsplit, 1)
             self._left_pane.setMinimumHeight(0)
@@ -558,7 +574,12 @@ class NowPlayingPage(_PhonePlayerMixin, _LeftPaneMixin, _LyricsMixin, QWidget):
         self._sync_stepped_row()
         self._compact_tabs.setVisible(compact)
         margin = 12 if compact else 20
-        self._root_layout.setContentsMargins(margin, 12, margin, 12)
+        from jellytoast import look as _lk
+
+        if _lk.terminal():
+            self._root_layout.setContentsMargins(0, 0, 0, 0)  # blocks fill the frame
+        else:
+            self._root_layout.setContentsMargins(margin, 12, margin, 12)
         if hasattr(self, "_tracks_delegate"):
             self._tracks_delegate.set_compact(compact)
             self._right_kicker.setContentsMargins(self._tracks_delegate.text_left(), 4, 12, 0)
@@ -680,7 +701,7 @@ class NowPlayingPage(_PhonePlayerMixin, _LeftPaneMixin, _LyricsMixin, QWidget):
             margin=10,
             bordered=False,
         )
-        self._fav_cta.setIcon(icon("favorite_outline"))
+        _stamp_fav(self._fav_cta, False)
         self._fav_cta.setIconSize(QSize(16, 16))
         self._fav_cta.setToolTip(self.tr("Favorite"))
 
@@ -766,9 +787,8 @@ class NowPlayingPage(_PhonePlayerMixin, _LeftPaneMixin, _LyricsMixin, QWidget):
         # to live mode automatically on playback_started). In live mode
         # there's no Play here — the bottom transport bar already plays.
         self._play_cta = QPushButton(self.tr(" Play"))
-        self._play_cta.setIcon(icon("play"))
         self._play_cta.setIconSize(QSize(16, 16))
-        self._play_cta.setStyleSheet(button_qss(BTN_PRIMARY))
+        self._stamp_play_cta()
         self._play_cta.setCursor(Qt.CursorShape.PointingHandCursor)
         # StrongFocus so keyboard users who arrive at this page via
         # Enter-on-album-tile land here — pressing Enter again then
@@ -1152,13 +1172,10 @@ class NowPlayingPage(_PhonePlayerMixin, _LeftPaneMixin, _LyricsMixin, QWidget):
             np = get_now_playing()
             cur_fav = self._live_source_fav
             has_track = bool(np.item_id)
-        self._fav_cta.setIcon(
-            accent_icon("favorite_filled") if cur_fav else icon("favorite_outline")
-        )
+        _stamp_fav(self._fav_cta, cur_fav)
         # Play CTA — re-issue the glyph in the new tint + re-stamp the
         # accent button QSS.
-        self._play_cta.setIcon(icon("play"))
-        self._play_cta.setStyleSheet(button_qss(BTN_PRIMARY))
+        self._stamp_play_cta()
         # Metadata text — colour QSS is baked at construction, so a
         # theme switch with no track change otherwise leaves it stale.
         self._subtitle.setStyleSheet(f"color: {ink_alpha(0.62)};")
@@ -1339,9 +1356,7 @@ class NowPlayingPage(_PhonePlayerMixin, _LeftPaneMixin, _LyricsMixin, QWidget):
             cur_fav = bool((self._preview_meta.get("UserData") or {}).get("IsFavorite", False))
         else:
             cur_fav = self._live_source_fav
-        self._fav_cta.setIcon(
-            accent_icon("favorite_filled") if cur_fav else icon("favorite_outline")
-        )
+        _stamp_fav(self._fav_cta, cur_fav)
 
     @Slot(object)
     def _on_radio_state(self, state):
@@ -1414,9 +1429,7 @@ class NowPlayingPage(_PhonePlayerMixin, _LeftPaneMixin, _LyricsMixin, QWidget):
             self._live_source_fav = fav
         target = self._preview_id or live_source
         if item_id == target:
-            self._fav_cta.setIcon(
-                accent_icon("favorite_filled") if fav else icon("favorite_outline")
-            )
+            _stamp_fav(self._fav_cta, fav)
 
     # ── Updaters ────────────────────────────────────────────────────────────
 
@@ -1927,6 +1940,22 @@ class NowPlayingPage(_PhonePlayerMixin, _LeftPaneMixin, _LyricsMixin, QWidget):
         # the DownloadState lifecycle; a "removed" lifecycle event maps to it.
         self._download_cta.set_state("idle" if state == _DS.REMOVED else state, fraction)
 
+    def _stamp_play_cta(self) -> None:
+        """Classic: the filled accent button. Terminal look: just ``> play``,
+        text that goes accent on hover and keyboard focus."""
+        btn = self._play_cta
+        if not _look_mod.terminal():
+            btn.setIcon(icon("play"))
+            btn.setStyleSheet(button_qss(BTN_PRIMARY))
+            return
+        from jellytoast import ui_helpers as _u
+
+        btn.setText("> " + self.tr(" Play").strip().lower())
+        btn.setStyleSheet(
+            f"QPushButton{{background:transparent;border:0;padding:4px;color:{_u.TEXT};}}"
+            f"QPushButton:hover,QPushButton:focus{{color:{_u.ACCENT};}}"
+        )
+
     def _on_play_cta_key(self, e):
         """Down arrow on the Play CTA hops focus into the track list,
         seeding its keyboard cursor on row 0 (or the active track if
@@ -2012,9 +2041,7 @@ class NowPlayingPage(_PhonePlayerMixin, _LeftPaneMixin, _LyricsMixin, QWidget):
         # _on_favorite_toggled) reflect the change — mirrors the
         # transport bar's _toggle_favorite contract.
         self.bus.favorite_toggled.emit(target_id, new_state)
-        self._fav_cta.setIcon(
-            accent_icon("favorite_filled") if new_state else icon("favorite_outline")
-        )
+        _stamp_fav(self._fav_cta, new_state)
 
     # ── Preview mode ───────────────────────────────────────────────────
 
@@ -2209,9 +2236,7 @@ class NowPlayingPage(_PhonePlayerMixin, _LeftPaneMixin, _LyricsMixin, QWidget):
             )
         # Reflect favorited state in the heart icon.
         cur_fav = bool((meta.get("UserData") or {}).get("IsFavorite", False))
-        self._fav_cta.setIcon(
-            accent_icon("favorite_filled") if cur_fav else icon("favorite_outline")
-        )
+        _stamp_fav(self._fav_cta, cur_fav)
         self._maybe_save_preview_cache()
 
     @Slot(str, object)

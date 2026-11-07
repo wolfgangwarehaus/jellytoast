@@ -64,6 +64,8 @@ from jellytoast.ui_helpers import (
     TEXT,
     TEXT_DIM,
     TEXT_FAINT,
+    flat_buttons,
+    hover_css,
     ink_alpha,
 )
 
@@ -445,7 +447,7 @@ class PairingDialog(QDialog):
         styling cascade if the dialog inherits one (we don't here, but
         the consistency is cheap)."""
         btn = QPushButton(text)
-        btn.setStyleSheet(f"""
+        btn.setStyleSheet(flat_buttons(f"""
             QPushButton {{
                 background: {ink_alpha(0.04)};
                 color: {TEXT};
@@ -455,10 +457,10 @@ class PairingDialog(QDialog):
                 {type_qss(TYPE_BODY)}
             }}
             QPushButton:hover {{
-                background: {ink_alpha(0.08)};
+                {hover_css(ink_alpha(0.08))}
                 border-color: {ink_alpha(0.20)};
             }}
-        """)
+        """))
         return btn
 
     def _primary_button(self, text: str) -> QPushButton:
@@ -470,7 +472,7 @@ class PairingDialog(QDialog):
 
         r, g, b = _hex_to_rgb(_A)
         btn = QPushButton(text)
-        btn.setStyleSheet(f"""
+        btn.setStyleSheet(flat_buttons(f"""
             QPushButton {{
                 background: rgba({r},{g},{b},0.18);
                 color: {TEXT};
@@ -480,13 +482,13 @@ class PairingDialog(QDialog):
                 {type_qss(TYPE_BODY)}
             }}
             QPushButton:hover {{
-                background: rgba({r},{g},{b},0.30);
+                {hover_css(f"rgba({r},{g},{b},0.30)")}
                 border-color: rgba({r},{g},{b},0.85);
             }}
             QPushButton:pressed {{
                 background: rgba({r},{g},{b},0.42);
             }}
-        """)
+        """))
         return btn
 
     def paintEvent(self, e):

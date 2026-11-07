@@ -471,8 +471,7 @@ class SearchView(QWidget):
                 {type_qss(TYPE_SUBHEAD)}
             }}
             QPushButton:hover {{
-                background: {_u.ink_alpha(0.08)};
-                color: {_u.TEXT};
+                {_u.hover_css(_u.ink_alpha(0.08), _u.TEXT)}
             }}
             QPushButton:pressed {{ background: {_u.ink_alpha(0.14)}; }}
         """

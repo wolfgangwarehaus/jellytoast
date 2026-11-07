@@ -5,6 +5,7 @@ Shared UI helpers: theme, async image loader, formatting, common widgets.
 import contextlib
 import logging
 import os
+import re
 import shutil
 import subprocess
 from collections import OrderedDict
@@ -177,6 +178,69 @@ POPUP_OPAQUE_FILL = _popup_fill_opaque_on_macos(
 BODY_COLOR = _THEME.body_color
 MINI_BODY_COLOR = _THEME.mini_body_color
 DIALOG_BODY_COLOR = _THEME.dialog_body_color
+
+
+def hover_css(fill: str, color: str = "") -> str:
+    """QSS declarations for a control's ``:hover``. Classic: a lighter fill
+    (and ``color``, if given). Terminal look: the text goes accent, no box."""
+    from jellytoast import look
+
+    if look.terminal():
+        return f"color: {ACCENT};"
+    return f"background: {fill};" + (f" color: {color};" if color else "")
+
+
+def _ascii_indicators() -> str:
+    """``[x]`` / ``[ ]`` and ``(*)`` / ``( )``: dim off, accent on or hovered."""
+    from jellytoast.icons import ascii_png_path
+
+    out = []
+    for widget, on, off in (("QCheckBox", "[x]", "[ ]"), ("QRadioButton", "(*)", "( )")):
+        sel = f"{widget}::indicator"
+
+        def img(text, color):
+            return f"background:transparent;border:none;image:url({ascii_png_path(text, color, 24, 16)});"
+
+        out.append(
+            f"{sel}{{width:24px;height:16px;border-radius:0;{img(off, TEXT_DIM)}}}"
+            f"{sel}:hover{{{img(off, ACCENT)}}}"
+            f"{sel}:checked,{sel}:checked:hover{{{img(on, ACCENT)}}}"
+            f"{sel}:disabled{{{img(off, DISABLED_FG)}}}"
+            f"{sel}:checked:disabled{{{img(on, DISABLED_FG)}}}"
+        )
+    return "".join(out)
+
+
+def flat_buttons(qss: str) -> str:
+    """Terminal look: every ``QPushButton`` selector in ``qss`` becomes plain
+    text — no fill, no border, in any state — and goes accent on hover, and any
+    checkbox or radio indicators become characters. Classic: ``qss`` as it is.
+    Appended, so it beats the rules it follows."""
+    from jellytoast import look
+
+    if not look.terminal():
+        return qss
+    rules = []
+    for sel in dict.fromkeys(re.findall(r"(?:QWidget#\w+\s+)?QPushButton(?:#\w+)?", qss)):
+        rules.append(
+            f"{sel}{{background:transparent;border:1px solid transparent;border-radius:0;color:{TEXT};padding:4px 8px 4px 0;}}"
+            f"{sel}:hover,{sel}:focus,{sel}:checked{{background:transparent;border-color:transparent;color:{ACCENT};}}"
+            f"{sel}:pressed{{background:transparent;border-color:transparent;color:{ACCENT_DEEP};}}"
+            f"{sel}:disabled{{background:transparent;border-color:transparent;color:{DISABLED_FG};}}"
+        )
+    if "::indicator" in qss:
+        rules.append(_ascii_indicators())
+    return qss + "".join(rules)
+
+
+def item_hover_css(fill: str, color: str = "") -> str:
+    """``hover_css`` for list and menu items, where leaving the background out
+    under the terminal look would bring back the native highlight."""
+    from jellytoast import look
+
+    if look.terminal():
+        return f"color: {ACCENT}; background: transparent;"
+    return hover_css(fill, color)
 
 
 def body_color_tuple(surface: str = "main") -> tuple:
@@ -418,7 +482,7 @@ def _build_global_style() -> str:
     # NOT Qt's QTipLabel — the QToolTip QSS rule below is a defensive fallback
     # for any stray native tooltip and stays `background: transparent`, so the
     # global style doesn't derive a tooltip fill here.
-    return f"""
+    return flat_buttons(f"""
 * {{
     color: {TEXT};
     font-family: {font_stack};
@@ -491,7 +555,7 @@ QPushButton {{
     padding: 6px 14px;
     {type_qss(TYPE_BODY)}
 }}
-QPushButton:hover {{ background: rgba({ar},{ag},{ab},0.15); border-color: {BORDER_ACCENT}; }}
+QPushButton:hover {{ {hover_css(f"rgba({ar},{ag},{ab},0.15)")} border-color: {BORDER_ACCENT}; }}
 QPushButton:pressed {{ background: rgba({ar},{ag},{ab},0.3); }}
 QPushButton#accent {{
     background: {ACCENT_DEEP}; border: 1px solid {ACCENT}; color: white;
@@ -500,7 +564,7 @@ QPushButton#accent:hover {{ background: {ACCENT}; }}
 QPushButton#ghost {{
     background: transparent; border: none;
 }}
-QPushButton#ghost:hover {{ background: {ink_alpha(0.06)}; }}
+QPushButton#ghost:hover {{ {hover_css(ink_alpha(0.06))} }}
 QComboBox {{
     background: {ink_alpha(0.05)};
     border: 1px solid {BORDER};
@@ -525,8 +589,8 @@ QListWidget {{
 QListWidget::item {{
     padding: 8px 10px; border-radius: {RADIUS_MD}px; margin: 1px 2px;
 }}
-QListWidget::item:selected {{ background: rgba({ar},{ag},{ab},0.18); }}
-QListWidget::item:hover {{ background: {ink_alpha(0.04)}; }}
+QListWidget::item:selected {{ {item_hover_css(f"rgba({ar},{ag},{ab},0.18)")} }}
+QListWidget::item:hover {{ {item_hover_css(ink_alpha(0.04))} }}
 QTabWidget::pane {{ border: none; background: transparent; }}
 QTabBar::tab {{
     background: transparent;
@@ -558,7 +622,7 @@ QMenu {{
 QMenu::item {{
     padding: {menu_item_vpad(8)}px 24px {menu_item_vpad(8)}px 14px; border-radius: {RADIUS_SM}px;
 }}
-QMenu::item:selected {{ background: rgba({ar},{ag},{ab},0.2); }}
+QMenu::item:selected {{ {item_hover_css(f"rgba({ar},{ag},{ab},0.2)")} }}
 QMenu::separator {{
     height: 1px; background: {BORDER}; margin: 4px 8px;
 }}
@@ -571,7 +635,7 @@ QToolTip {{
     background: transparent; color: {TEXT};
     border: none; padding: 4px 8px; border-radius: {RADIUS_MD}px;
 }}
-"""
+""")
 
 
 # Initial value — rebuilt by refresh_theme() when the accent changes.
@@ -2478,6 +2542,15 @@ class CoverOverlayButton(IconButton):
     def _apply_circle_style(self):
         """(Re)build the disc QSS. Theme-aware via overlay_disc_colors()
         — ``bordered=False`` (the mini player) drops the faint rim."""
+        from jellytoast import look
+
+        if look.terminal():
+            name = self.property("_jt_icon")
+            if name:  # the kit's stamp draws the strip
+                from jellytoast import kit
+
+                kit.stamp(self, name, accent=bool(self.property("_jt_accent")))
+            return
         radius = self.width() // 2
         normal, hover = overlay_disc_colors()
         if self._bordered:
@@ -2628,7 +2701,7 @@ class EmptyState(QWidget):
             f"color: {TEXT}; {type_qss(TYPE_BODY)} font-weight: 500;"
         )
         self._sub_label.setStyleSheet(f"color: {TEXT_DIM}; {type_qss(TYPE_CAPTION)}")
-        self._action_btn.setStyleSheet(f"""
+        self._action_btn.setStyleSheet(flat_buttons(f"""
             QPushButton {{
                 background: {WASH_HOVER};
                 border: 1px solid {ink_alpha(0.10)};
@@ -2637,8 +2710,8 @@ class EmptyState(QWidget):
                 color: {TEXT};
                 font-weight: 500;
             }}
-            QPushButton:hover {{ background: {WASH_PRESSED}; }}
-        """)
+            QPushButton:hover {{ {hover_css(WASH_PRESSED)} }}
+        """))
 
     def set_state(
         self,
@@ -2787,8 +2860,7 @@ def opaque_menu(parent=None, *, menu_cls=None, blur_corner_radius: int = 4) -> "
             border-radius: {rad(4)}px;
         }}
         QMenu::item:selected {{
-            background-color: rgba({a_r},{a_g},{a_b},0.28);
-            color: {TEXT};
+            {item_hover_css(f"rgba({a_r},{a_g},{a_b},0.28)", TEXT)}
         }}
         QMenu::separator {{
             height: 1px;

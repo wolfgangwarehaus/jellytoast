@@ -28,7 +28,7 @@ ItemDelegate {
             text: row.text
             color: row.tint
             elide: Text.ElideRight
-            font.pixelSize: 16
+            font.pixelSize: theme.px(16)
         }
     }
 }

@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from jellytoast import look as _look
 from jellytoast.design_tokens import (
     RADIUS_WINDOW,
     TYPE_BODY,
@@ -50,6 +51,20 @@ from jellytoast.ui_helpers import (
     ink_alpha,
 )
 
+POPUP_SLIDER_W = 20
+
+
+def _vertical_slider() -> ScrubbableSlider:
+    """A vertical volume slider: the character column on the terminal look,
+    the classic groove otherwise."""
+    if _look.terminal():
+        from jellytoast.kit import VCharSlider
+
+        sl = VCharSlider(Qt.Orientation.Vertical)
+        sl.setFixedWidth(POPUP_SLIDER_W)
+        return sl
+    return ScrubbableSlider(Qt.Orientation.Vertical)
+
 
 class _VolumeSliderPopup(QFrame):
     """Floating vertical volume slider that sits above the volume button.
@@ -73,7 +88,7 @@ class _VolumeSliderPopup(QFrame):
     # ``height`` (the bar height) so this default only governs the
     # main now-playing bar's popup.
     POPUP_W = 36
-    POPUP_H = 101
+    POPUP_H = 141 if _look.terminal() else 101
     # Eyeball horizontal alignment for the centre top-level popup. The button
     # highlight and popup are both POPUP_W wide and centred in logical coords,
     # but a top-level lands a logical px or two right of the button on a
@@ -133,7 +148,13 @@ class _VolumeSliderPopup(QFrame):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(10, 6, 10, 6)
         layout.setSpacing(0)
-        self.slider = ScrubbableSlider(Qt.Orientation.Vertical)
+        if _look.terminal():
+            from jellytoast.kit import VCharSlider
+
+            self.slider = VCharSlider(Qt.Orientation.Vertical)
+            self.slider.setFixedWidth(POPUP_SLIDER_W)
+        else:
+            self.slider = ScrubbableSlider(Qt.Orientation.Vertical)
         self.slider.setRange(0, 100)
         self.slider.valueChanged.connect(self.value_changed.emit)
         layout.addWidget(self.slider, 0, Qt.AlignmentFlag.AlignHCenter)
@@ -376,6 +397,18 @@ class _VolumeSliderPopup(QFrame):
         self.update()
 
     def paintEvent(self, e):
+        if _look.terminal():
+            # Flat panel with a 1 px line: the popup is just another block.
+            from PySide6.QtGui import QPainter
+
+            from jellytoast import kit as _kit
+
+            p = QPainter(self)
+            p.fillRect(self.rect(), _kit.panel_fill())
+            p.setPen(_kit.line_color())
+            p.drawRect(self.rect().adjusted(0, 0, -1, -1))
+            p.end()
+            return
         if self._toplevel:
             # Draw EXACTLY like the hover tooltip's backdrop filter: the frosted
             # popup_paint_qcolor filled into the body path with
@@ -576,7 +609,7 @@ class _SpeakerColumn(QWidget):
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(0)
-        self._slider = ScrubbableSlider(Qt.Orientation.Vertical)
+        self._slider = _vertical_slider()
         self._slider.setRange(0, 100)
         self._slider.setFixedHeight(self.BAR_H)
         self._slider.setStyleSheet(_vert_speaker_slider_qss())
@@ -852,7 +885,7 @@ class _GroupVolumePopup(QFrame):
         mcl = QVBoxLayout(self._master_col)
         mcl.setContentsMargins(0, 0, 0, 0)
         mcl.setSpacing(0)
-        self._master_slider = ScrubbableSlider(Qt.Orientation.Vertical)
+        self._master_slider = _vertical_slider()
         self._master_slider.setRange(0, 100)
         self._master_slider.setFixedHeight(self.SLIDER_H)
         self._master_slider.setStyleSheet(self._master_slider_qss())
@@ -1080,6 +1113,17 @@ class _GroupVolumePopup(QFrame):
 
     # ── frosted body (top-level) ────────────────────────────────────
     def paintEvent(self, e):
+        if _look.terminal():
+            from PySide6.QtGui import QPainter
+
+            from jellytoast import kit as _kit
+
+            p = QPainter(self)
+            p.fillRect(self.rect(), _kit.panel_fill())
+            p.setPen(_kit.line_color())
+            p.drawRect(self.rect().adjusted(0, 0, -1, -1))
+            p.end()
+            return
         # Frosted body, painted exactly like _VolumeSliderPopup / the
         # hover tooltips: popup_paint_qcolor Source-filled into the
         # rounded path so the alpha REPLACES the surface pixels, with
@@ -1104,7 +1148,7 @@ class _GroupVolumePopup(QFrame):
     def _apply_blur(self):
         from jellytoast import ui_helpers as _u
 
-        if _u.popup_blur_active():
+        if _u.popup_blur_active() and not _look.terminal():
             _u.apply_elevated_blur(self, corner_radius=8)
 
     def showEvent(self, e):
@@ -1223,15 +1267,16 @@ class VolumeButton(IconButton):
         # Mute state — tracked so _reapply_theme can re-issue the right
         # glyph (volume vs volume_muted) in the new tint.
         self._muted = False
-        self.setIcon(icon("volume"))
         self.setIconSize(QSize(icon_px, icon_px))
         self.setFixedSize(size, size)
+        self._set_face()
         self.setToolTip(self.tr("Mute / unmute · scroll to adjust · hover for slider"))
         # Hover + pressed pull from the app-wide WASH tokens so every
         # highlightable surface in the bar shares one fill — button +
         # popup read as one continuous shape when the popup is open
         # over a hovered button.
-        self.setStyleSheet(f"""
+        if not _look.terminal():
+            self.setStyleSheet(f"""
             QPushButton {{ background: transparent; border: 1px solid transparent; border-radius: {radius_px}px; }}
             QPushButton:hover {{ background: {WASH_HOVER}; }}
             QPushButton:pressed {{ background: {WASH_PRESSED}; }}
@@ -1252,6 +1297,31 @@ class VolumeButton(IconButton):
         # rather than ``bit_perfect_changed`` (the raw setting flag).
         self.bus.bit_perfect_active_changed.connect(self._on_bit_perfect_active_changed)
         self._refresh_tooltip_for_bit_perfect()
+
+    def _set_face(self) -> None:
+        """The button's face: the speaker icon, or on the terminal look the
+        word ``vol 80`` / ``mute`` in characters (the width fits the widest)."""
+        silent = self._volume == 0 or self._muted
+        if not _look.terminal():
+            self.setIcon(icon("volume_muted" if silent else "volume"))
+            return
+        from PySide6.QtGui import QFontMetrics, QIcon
+
+        from jellytoast import design_tokens as dt
+        from jellytoast import ui_helpers as u
+
+        self.setIcon(QIcon())
+        font = dt.font(dt.TYPE_BODY)
+        self.setFont(font)
+        self.setText("mute" if silent else f"vol {self._volume}")
+        self.setFixedWidth(QFontMetrics(font).horizontalAdvance("vol 100") + 12)
+        self.setStyleSheet(
+            f"QPushButton{{background:transparent;color:{u.ACCENT if self._muted else u.TEXT};"
+            f"border:1px solid transparent;border-radius:0;padding:0 4px;}}"
+            f"QPushButton:hover{{color:{u.ACCENT};}}"
+            f"QPushButton:pressed{{background:{u.WASH_PRESSED};}}"
+            f"QPushButton:focus{{border:1px solid {u.ACCENT};}}"
+        )
 
     def set_cast_manager(self, cm):
         """Wire the CastManager so the popup can switch to the per-
@@ -1281,22 +1351,24 @@ class VolumeButton(IconButton):
         # Reaching zero by dragging/scrolling (not the mute button) is still
         # silence — show the muted glyph so the icon matches what the user
         # hears. _on_mute_state remains the explicit mute-toggle path.
-        self.setIcon(icon("volume_muted" if (v == 0 or self._muted) else "volume"))
+        self._set_face()
 
     @Slot(bool)
     def _on_mute_state(self, m: bool):
         self._muted = m
-        self.setIcon(icon("volume_muted" if m else "volume"))
+        self._set_face()
 
     @Slot()
     def _reapply_theme(self):
         """Re-issue the volume glyph in the fresh tint and rebuild the
         background-pill QSS on a live theme switch."""
-        self.setIcon(icon("volume_muted" if (self._volume == 0 or self._muted) else "volume"))
+        self._set_face()
         # Fresh accent — the top-level ACCENT goes stale after an accent
         # change (refresh_theme reassigns the ui_helpers global), so the
         # focus ring would otherwise paint the OLD accent. Same deliberate
         # re-import _slider_qss uses.
+        if _look.terminal():
+            return
         from jellytoast.ui_helpers import ACCENT as _ACCENT
         self.setStyleSheet(
             f"QPushButton {{ background: transparent; border: 1px solid transparent;"

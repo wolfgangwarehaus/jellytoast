@@ -36,6 +36,7 @@ from jellytoast.ui_helpers import (
     WASH_PRESSED,
     CoverOverlayButton,
     ScrubbableSlider,
+    hover_css,
     ink_alpha,
     load_image_async,
     np_art_stem,
@@ -119,7 +120,7 @@ def _icon_btn_qss() -> str:
         QPushButton {{
             background: transparent; border: none; border-radius: {rad(8)}px;
         }}
-        QPushButton:hover {{ background: {WASH_HOVER}; }}
+        QPushButton:hover {{ {hover_css(WASH_HOVER)} }}
         QPushButton:pressed {{ background: {WASH_PRESSED}; }}
     """
 
@@ -163,7 +164,7 @@ def _close_btn_qss() -> str:
         QPushButton {{
             background: {normal};
             border: none;
-            border-radius: {_CLOSE_BTN_SIZE // 2}px;
+            border-radius: {0 if _look.terminal() else _CLOSE_BTN_SIZE // 2}px;
         }}
         QPushButton:hover {{ background: {hover}; }}
     """

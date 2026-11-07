@@ -425,6 +425,10 @@ class _PhonePlayerMixin:
     def _phone_toggle_qss(active: bool) -> str:
         if not active:
             return button_qss(BTN_ICON)
+        from jellytoast import look
+
+        if look.terminal():
+            return f"QPushButton {{ background: transparent; border: none; color: {_u.ACCENT}; }}"
         return (
             f"QPushButton {{ background: {_u.ink_alpha(0.14)}; border: none; "
             f"border-radius: 22px; }}"

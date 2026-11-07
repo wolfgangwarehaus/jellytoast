@@ -57,7 +57,7 @@ Item {
         text: rail.reversed ? "Z" : "A"
         color: theme.textDim
         opacity: 0.7
-        font.pixelSize: 10
+        font.pixelSize: theme.px(10)
         font.weight: Font.DemiBold
     }
     Text {
@@ -67,7 +67,7 @@ Item {
         text: rail.reversed ? "A" : "Z"
         color: theme.textDim
         opacity: 0.7
-        font.pixelSize: 10
+        font.pixelSize: theme.px(10)
         font.weight: Font.DemiBold
     }
     // Where you are: a pill the same width as the line, inside it — under

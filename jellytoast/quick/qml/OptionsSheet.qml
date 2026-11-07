@@ -77,7 +77,7 @@ Sheet {
                 anchors.verticalCenter: parent.verticalCenter
                 text: vrow.label
                 color: theme.text
-                font.pixelSize: 16
+                font.pixelSize: theme.px(16)
             }
             Row {
                 anchors.right: parent.right
@@ -87,7 +87,7 @@ Sheet {
                     anchors.verticalCenter: parent.verticalCenter
                     text: vrow.value
                     color: theme.textDim
-                    font.pixelSize: 15
+                    font.pixelSize: theme.px(15)
                     elide: Text.ElideRight
                     width: Math.min(implicitWidth, vrow.width * 0.5)
                 }
@@ -120,7 +120,7 @@ Sheet {
                 anchors.verticalCenter: parent.verticalCenter
                 text: crow.text
                 color: crow.selected ? theme.accent : theme.text
-                font.pixelSize: 15
+                font.pixelSize: theme.px(15)
                 font.weight: crow.selected ? Font.DemiBold : Font.Normal
             }
             Icon {
@@ -218,7 +218,7 @@ Sheet {
             anchors.verticalCenter: parent.verticalCenter
             text: qsTr("View")
             color: theme.text
-            font.pixelSize: 16
+            font.pixelSize: theme.px(16)
         }
         Rectangle {  // a two-icon segmented toggle
             anchors.right: parent.right

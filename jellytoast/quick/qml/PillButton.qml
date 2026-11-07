@@ -11,16 +11,19 @@ AbstractButton {
     property bool compact: false
     // Width with the icon and full padding, whatever `compact` is — so a
     // caller can decide on compact without a binding loop.
-    readonly property real fullWidth: Math.max(96, label.implicitWidth + (iconName !== "" ? 26 : 0) + 40)
+    readonly property real fullWidth: theme.terminal
+        ? label.implicitWidth + 16
+        : Math.max(96, label.implicitWidth + (iconName !== "" ? 26 : 0) + 40)
     focusPolicy: Qt.NoFocus
     hoverEnabled: false
-    implicitWidth: compact ? Math.max(80, label.implicitWidth + 28) : fullWidth
+    implicitWidth: compact && !theme.terminal ? Math.max(80, label.implicitWidth + 28) : fullWidth
     implicitHeight: 44
 
-    // Under the terminal look this is the kit's square button: 1 px line,
-    // accent fill when `filled` (so every page's pills follow the look).
+    // Under the terminal look this is plain text, the accent when `filled`
+    // (so every page's pills follow the look).
     background: Rectangle {
-        radius: theme.terminal ? 0 : height / 2
+        visible: !theme.terminal
+        radius: height / 2
         color: root.filled ? theme.accent : "transparent"
         border.width: root.filled ? 0 : 1
         border.color: theme.terminal ? theme.line : theme.textFaint
@@ -33,7 +36,7 @@ AbstractButton {
             spacing: 8
             Icon {
                 anchors.verticalCenter: parent.verticalCenter
-                visible: root.iconName !== "" && !root.compact
+                visible: root.iconName !== "" && !root.compact && !theme.terminal
                 name: root.iconName
                 size: 18
                 tint: root.filled ? theme.onAccent : theme.text
@@ -42,7 +45,9 @@ AbstractButton {
                 id: label
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.text
-                color: root.filled ? theme.onAccent : theme.text
+                color: theme.terminal
+                    ? (!root.enabled ? theme.textFaint : (root.filled || root.pressed ? theme.accent : theme.text))
+                    : (root.filled ? theme.onAccent : theme.text)
                 font.pixelSize: theme.terminal ? theme.sizeBody : 15
                 font.weight: theme.terminal && !root.filled ? Font.Normal : Font.DemiBold
             }

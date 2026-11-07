@@ -456,6 +456,43 @@ def _svg_pix_cached(name: str, color: str, physical: int, dpr: float) -> QPixmap
     return pix
 
 
+def _qss_qcolor(css: str):
+    """A QColor from a stylesheet colour; QColor alone can't read ``rgba(...)``,
+    which many of the theme's text tokens are."""
+    from PySide6.QtGui import QColor
+
+    if css.startswith("rgba("):
+        r, g, b, a = (float(v) for v in css[5:].rstrip(")").split(","))
+        return QColor(int(r), int(g), int(b), int(round(a * 255)))
+    return QColor(css)
+
+
+@functools.lru_cache(maxsize=512)
+def _glyph_pix_cached(name: str, color: str, physical: int, dpr: float) -> QPixmap:
+    """The terminal look's icon: its characters, as big as fit the square."""
+    from PySide6.QtGui import QFont, QFontMetricsF
+
+    from jellytoast import look
+    from jellytoast.glyphs import glyph
+
+    text = glyph(name)
+    pix = QPixmap(physical, physical)
+    pix.fill(Qt.GlobalColor.transparent)
+    font = QFont(look.font_families()[0])
+    font.setPixelSize(max(1, int(physical * 0.8)))
+    wide = QFontMetricsF(font).horizontalAdvance(text)
+    if wide > physical:
+        font.setPixelSize(max(1, int(font.pixelSize() * physical / wide)))
+    p = QPainter(pix)
+    p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+    p.setFont(font)
+    p.setPen(_qss_qcolor(color))
+    p.drawText(pix.rect(), int(Qt.AlignmentFlag.AlignCenter), text)
+    p.end()
+    pix.setDevicePixelRatio(dpr)
+    return pix
+
+
 def _svg_pix(name: str, color: str, size: int = 20) -> QPixmap:
     """Render an icon as a single-color QPixmap at `size`×`size` (cached).
 
@@ -471,6 +508,10 @@ def _svg_pix(name: str, color: str, size: int = 20) -> QPixmap:
     app = QApplication.instance()
     dpr = app.devicePixelRatio() if app is not None else 1.0
     physical = max(1, int(round(size * dpr)))
+    from jellytoast import look
+
+    if look.terminal():
+        return _glyph_pix_cached(name, color, physical, dpr)
     return _svg_pix_cached(name, color, physical, dpr)
 
 
@@ -564,6 +605,47 @@ def accent_icon(name: str, size: int = 20) -> QIcon:
     return icon(name, dim=ICON_ACCENT, bright=ICON_ACCENT, size=size)
 
 
+def ascii_png_path(text: str, color: str, width: int, height: int) -> str:
+    """Characters as an image file, for a stylesheet's ``image: url(...)``: the
+    terminal look's ``[x]``, ``( )`` and dropdown arrows. A PNG for the reason
+    in ``ui_helpers._render_check_png``, at 3× so a stylesheet scales it down
+    crisply. Empty before a QGuiApplication exists, unless already on disk."""
+    import hashlib
+    from pathlib import Path
+
+    from PySide6.QtCore import QStandardPaths
+    from PySide6.QtGui import QFont, QGuiApplication, QImage
+
+    from jellytoast import look
+
+    family = look.font_families()[0]
+    h = hashlib.sha1(f"ascii|{text}|{color}|{width}|{height}|{family}".encode()).hexdigest()
+    cache_dir = (
+        Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.CacheLocation))
+        / "qss_icons"
+    )
+    path = cache_dir / f"{h}.png"
+    if path.exists():
+        return path.as_posix()
+    if QGuiApplication.instance() is None:
+        return ""
+    img = QImage(width * 3, height * 3, QImage.Format.Format_ARGB32_Premultiplied)
+    img.fill(Qt.GlobalColor.transparent)
+    font = QFont(family)
+    font.setPixelSize(13 * 3)
+    p = QPainter(img)
+    p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+    p.setFont(font)
+    p.setPen(_qss_qcolor(color))
+    p.drawText(img.rect(), int(Qt.AlignmentFlag.AlignCenter), text)
+    p.end()
+    try:
+        cache_dir.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        return ""
+    return path.as_posix() if img.save(str(path), "PNG") else ""
+
+
 def icon_svg_path(name: str, color: str = "#ffffff") -> str:
     """Materialize the named icon SVG to a cache file (with the given
     stroke color baked in) and return its absolute path. Useful when
@@ -573,6 +655,12 @@ def icon_svg_path(name: str, color: str = "#ffffff") -> str:
     calls just return the existing path."""
     if name not in _SVG:
         return ""
+    from jellytoast import look
+
+    if look.terminal():
+        from jellytoast.glyphs import glyph
+
+        return ascii_png_path(glyph(name), color, 16, 16)
     import hashlib
     from pathlib import Path
 

@@ -123,15 +123,16 @@ def selector_qss(host_selector: str = "") -> str:
     rather than set as the host's whole sheet — concatenate it with
     whatever the host already owns.
     """
+    from jellytoast import look
     from jellytoast.theme import _hex_to_rgb
-    from jellytoast.ui_helpers import ACCENT, TEXT, TEXT_FAINT, ink_alpha
+    from jellytoast.ui_helpers import ACCENT, TEXT, TEXT_FAINT, flat_buttons, ink_alpha
 
     try:
         _ar, _ag, _ab = _hex_to_rgb(ACCENT)
     except Exception:
         _ar, _ag, _ab = (255, 255, 255)
     prefix = f"{host_selector} " if host_selector else ""
-    return f"""
+    return flat_buttons(f"""
         {prefix}QPushButton#jtSelector {{
             background: {ink_alpha(0.06)};
             color: {TEXT};
@@ -143,6 +144,7 @@ def selector_qss(host_selector: str = "") -> str:
             outline: 0;
         }}
         {prefix}QPushButton#jtSelector:hover {{
+            {f"color: {ACCENT};" if look.terminal() else ""}
             border-color: rgba({_ar},{_ag},{_ab},0.65);
         }}
         {prefix}QPushButton#jtSelector:focus {{
@@ -151,7 +153,7 @@ def selector_qss(host_selector: str = "") -> str:
         {prefix}QPushButton#jtSelector:disabled {{
             color: {TEXT_FAINT};
         }}
-    """
+    """)
 
 
 class Selector(QPushButton):
@@ -290,13 +292,23 @@ class Selector(QPushButton):
         background-image approach which Qt's QSS parser can't
         position with an offset (see ``selector_qss`` docstring)."""
         super().paintEvent(e)
+        from jellytoast import look
         from jellytoast.icons import _SVG
-        from jellytoast.ui_helpers import TEXT
+        from jellytoast.ui_helpers import ACCENT, TEXT
 
         svg_template = _SVG.get("chevron_down")
         if not svg_template:
             return
-        svg_bytes = svg_template.replace("currentColor", TEXT).encode("utf-8")
+        tint = ACCENT if look.terminal() and self.underMouse() else TEXT
+        if look.terminal():  # a character, like the top bar's ``albums v``
+            p = QPainter(self)
+            p.setFont(self.font())
+            p.setPen(QColor(tint))
+            x = self.fontMetrics().horizontalAdvance(self.text() + " ")
+            p.drawText(self.rect().adjusted(x + 4, 0, 0, 0), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), "v")
+            p.end()
+            return
+        svg_bytes = svg_template.replace("currentColor", tint).encode("utf-8")
         renderer = QSvgRenderer(svg_bytes)
         if not renderer.isValid():
             return
@@ -428,6 +440,7 @@ class Selector(QPushButton):
             TEXT,
             ink_alpha,
             install_autofade_scrollbars,
+            item_hover_css,
         )
 
         try:
@@ -454,9 +467,9 @@ class Selector(QPushButton):
             QListWidget#jtSelectorList::item {{
                 color: {TEXT}; padding: 7px 14px; border-radius: {rad(6)}px;
             }}
-            QListWidget#jtSelectorList::item:hover {{ background: {ink_alpha(0.06)}; }}
+            QListWidget#jtSelectorList::item:hover {{ {item_hover_css(ink_alpha(0.06))} }}
             QListWidget#jtSelectorList::item:selected {{
-                background: rgba({_ar},{_ag},{_ab},0.28); color: {TEXT};
+                {item_hover_css(f"rgba({_ar},{_ag},{_ab},0.28)", TEXT)}
             }}
             """
         )

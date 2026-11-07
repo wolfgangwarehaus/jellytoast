@@ -72,7 +72,7 @@ Item {
         anchors.bottom: parent.bottom
         text: root.fmt(root.shown)
         color: theme.textDim
-        font.pixelSize: 12
+        font.pixelSize: theme.px(12)
         font.features: { "tnum": 1 }
     }
     Text {
@@ -80,7 +80,7 @@ Item {
         anchors.bottom: parent.bottom
         text: root.fmt(root.duration)
         color: theme.textDim
-        font.pixelSize: 12
+        font.pixelSize: theme.px(12)
         font.features: { "tnum": 1 }
     }
 }

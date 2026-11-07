@@ -378,6 +378,13 @@ The mini player follows (glyph buttons, a character meter, a square body).
 Left: the `[ ]` buttons on the desktop settings dialog; a drag-handle look
 for the splitters (they're invisible 8 px gaps now).
 
+**Joined blocks (august, 2026-11-07: "kind of unique to jellytoast").** No
+floating gaps on the desktop: the docked blocks touch, run to the window
+edges, and neighbours share one 1 px light line (`TitledPanel.setJoined`: each
+draws right + bottom, plus left + top only at the window edge). The Now Playing
+splitters have zero-width handles, and Qt keeps a small grab area. Popped-out
+blocks keep a whole outline.
+
 **Then: 0.3.0.**
 
 ## 7. Open

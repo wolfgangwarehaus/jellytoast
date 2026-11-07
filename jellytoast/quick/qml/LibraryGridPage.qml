@@ -155,7 +155,7 @@ Item {
                     text: cell.name
                     color: theme.text
                     elide: page.titleElide
-                    font.pixelSize: 14
+                    font.pixelSize: theme.px(14)
                     font.weight: theme.terminal ? Font.Normal : Font.Medium
                 }
                 Label {
@@ -164,7 +164,7 @@ Item {
                     text: page.kind === "artistAlbums" ? cell.year : cell.subtitle
                     color: theme.textDim
                     elide: Text.ElideRight
-                    font.pixelSize: 12
+                    font.pixelSize: theme.px(12)
                 }
             }
 
@@ -319,7 +319,7 @@ Item {
                         text: lrow.name
                         color: theme.text
                         elide: page.titleElide
-                        font.pixelSize: 15
+                        font.pixelSize: theme.px(15)
                         font.weight: Font.Medium
                     }
                     Label {
@@ -327,7 +327,7 @@ Item {
                         text: [lrow.subtitle, lrow.year].filter(s => s).join(" · ")
                         color: theme.textDim
                         elide: Text.ElideRight
-                        font.pixelSize: 12
+                        font.pixelSize: theme.px(12)
                     }
                 }
             }

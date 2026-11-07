@@ -20,10 +20,10 @@ just call setIcon again) keep working with zero call-site churn.
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QSize, Qt
-from PySide6.QtGui import QIcon, QPainter
+from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QPushButton
 
-from jellytoast import platform_compat
+from jellytoast import look, platform_compat
 
 # Touch sizing on a phone shell (Plasma Mobile): every icon button is at
 # least a 48 px finger target (Kirigami / Material guidance) with a glyph to
@@ -46,6 +46,18 @@ def touch_icon_size(size: QSize) -> QSize:
     return size
 
 
+def _accent_tinted(pm: QPixmap) -> QPixmap:
+    """The terminal look's hover: the icon in the accent, no box behind it."""
+    from jellytoast.ui_helpers import ACCENT
+
+    out = QPixmap(pm)
+    p = QPainter(out)
+    p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceIn)
+    p.fillRect(out.rect(), QColor(ACCENT))
+    p.end()
+    return out
+
+
 class IconButton(QPushButton):
     # Off for hover-revealed overlays (a heart on a cover): touch never
     # shows them, and a 48 px disc would swamp a tile.
@@ -63,6 +75,7 @@ class IconButton(QPushButton):
         # bars — is uniform; a styled focus ring belongs with a real
         # keyboard-nav pass, not on these.
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover)  # repaint for the hover tint
 
     def setIcon(self, icon: QIcon) -> None:  # noqa: N802 — Qt override
         # Capture the icon and paint it ourselves (snapped). Deliberately NOT
@@ -109,6 +122,8 @@ class IconButton(QPushButton):
             else:
                 mode = QIcon.Mode.Normal
             pm = ic.pixmap(s, dpr, mode, QIcon.State.Off)
+            if mode is QIcon.Mode.Active and look.terminal():
+                pm = _accent_tinted(pm)
             # Painter built only when there's an icon to draw — the no-icon
             # path (text-only / pre-setIcon) stays painter-free (pre-#99).
             p = QPainter(self)

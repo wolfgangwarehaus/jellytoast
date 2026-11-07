@@ -52,7 +52,7 @@ Item {
                 leftPadding: 8
                 text: theme.terminal ? "▸ " + gRow.name : gRow.name
                 color: theme.text
-                font.pixelSize: 16
+                font.pixelSize: theme.px(16)
                 verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight
             }

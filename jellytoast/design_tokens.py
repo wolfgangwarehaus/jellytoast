@@ -103,15 +103,16 @@ def _make_type_tokens() -> "tuple[TypeTier, ...]":
     from jellytoast import look
 
     if look.terminal():
-        # The redesign's scale (docs/redesign/PLAN.md §2): major second from
-        # a 13 px body, nothing heavier than semibold — mono at 700 smears.
+        # The terminal look has two sizes: text (13) and small (11). Hierarchy
+        # comes from weight and colour, never size — mono at 700 smears, so
+        # nothing is heavier than semibold.
         return (
-            TypeTier("display", size_px=_fs(26), weight=600),
-            TypeTier("title", size_px=_fs(20), weight=600),
-            TypeTier("heading", size_px=_fs(16), weight=500),
-            TypeTier("subhead", size_px=_fs(14), weight=500),
+            TypeTier("display", size_px=_fs(13), weight=600),
+            TypeTier("title", size_px=_fs(13), weight=600),
+            TypeTier("heading", size_px=_fs(13), weight=600),
+            TypeTier("subhead", size_px=_fs(13), weight=500),
             TypeTier("body", size_px=_fs(13), weight=400),
-            TypeTier("caption", size_px=_fs(12), weight=400),
+            TypeTier("caption", size_px=_fs(11), weight=400),
             TypeTier("tiny", size_px=_fs(11), weight=400),
             TypeTier("micro", size_px=_fs(11), weight=500, letter_spacing_em=0.10, uppercase=True),
         )
@@ -358,6 +359,17 @@ DANGER_DEEP = "#b91c1c"
 
 
 def button_qss(tier: ButtonTier) -> str:
+    """The tier's QSS; under the terminal look every tier is plain text."""
+    from jellytoast import look
+    from jellytoast.ui_helpers import flat_buttons
+
+    qss = flat_buttons(_tier_qss(tier))
+    if tier.name == "destructive" and look.terminal():  # keeps its warning colour
+        qss += f"QPushButton{{color:{DANGER};}}"
+    return qss
+
+
+def _tier_qss(tier: ButtonTier) -> str:
     """
     Render the full QSS block for a button tier, pulling colors from the
     active theme. Apply via `btn.setStyleSheet(button_qss(BTN_PRIMARY))`.
@@ -377,6 +389,11 @@ def button_qss(tier: ButtonTier) -> str:
         # height (a primary came out at 34 beside 32 px plain buttons).
         f"min-height: {tier.height_px - 2 * tier.pad_y - 2}px;"
     )
+
+    def _hover(fill: str) -> str:
+        from jellytoast import look
+
+        return f"color: {t.accent};" if look.terminal() else f"background: {fill};"
 
     if tier.name == "primary":
         return f"""
@@ -401,7 +418,7 @@ def button_qss(tier: ButtonTier) -> str:
             {geom} {type_block}
         }}
         QPushButton:hover {{
-            background: {ink_alpha(0.08)}; border-color: {t.border_accent};
+            {_hover(ink_alpha(0.08))} border-color: {t.border_accent};
         }}
         QPushButton:pressed {{ background: {ink_alpha(0.12)}; }}
         QPushButton:disabled {{ color: {t.text_faint}; }}
@@ -413,7 +430,7 @@ def button_qss(tier: ButtonTier) -> str:
             background: transparent; color: {t.text}; border: none;
             {geom} {type_block}
         }}
-        QPushButton:hover {{ background: {ink_alpha(0.06)}; }}
+        QPushButton:hover {{ {_hover(ink_alpha(0.06))} }}
         QPushButton:pressed {{ background: {ink_alpha(0.10)}; }}
         QPushButton:disabled {{ color: {t.text_faint}; }}
         """
@@ -427,7 +444,7 @@ def button_qss(tier: ButtonTier) -> str:
             background: transparent; color: {t.text}; border: none;
             {geom} {type_block}
         }}
-        QPushButton:hover {{ background: {t.wash_hover}; }}
+        QPushButton:hover {{ {_hover(t.wash_hover)} }}
         QPushButton:pressed {{ background: {t.wash_pressed}; }}
         QPushButton:disabled {{ color: {t.disabled_fg}; }}
         """

@@ -127,7 +127,7 @@ class TrayController(QObject):
                 padding: 4px;
             }}
             QMenu::item {{ padding: 7px 22px 7px 14px; border-radius: {rad(4)}px; }}
-            QMenu::item:selected {{ background: rgba({ar},{ag},{ab},0.25); }}
+            QMenu::item:selected {{ {_u.item_hover_css(f"rgba({ar},{ag},{ab},0.25)")} }}
             QMenu::item:disabled {{ color: {_u.TEXT_FAINT}; }}
             QMenu::separator {{ height: 1px; background: {_u.BORDER}; margin: 4px 8px; }}
         """

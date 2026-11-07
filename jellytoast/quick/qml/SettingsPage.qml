@@ -18,7 +18,7 @@ Item {
         Layout.topMargin: 18
         leftPadding: 24
         color: theme.textDim
-        font.pixelSize: 12
+        font.pixelSize: theme.px(12)
         font.weight: Font.DemiBold
         font.letterSpacing: 1
     }
@@ -36,11 +36,11 @@ Item {
         hoverEnabled: false
         background: Rectangle { color: theme.text; opacity: choice.pressed ? 0.08 : 0 }
         contentItem: RowLayout {
-            Label { text: choice.label; color: theme.text; font.pixelSize: 16; Layout.fillWidth: true; leftPadding: 4 }
+            Label { text: choice.label; color: theme.text; font.pixelSize: theme.px(16); Layout.fillWidth: true; leftPadding: 4 }
             Label {
                 text: (choice.options.find(o => o.value === choice.value) || { label: choice.value }).label
                 color: theme.textDim
-                font.pixelSize: 15
+                font.pixelSize: theme.px(15)
             }
             Icon { name: "chevron_down"; tint: theme.textDim; size: 16 }
         }
@@ -94,7 +94,7 @@ Item {
                 leftPadding: 24; rightPadding: 24; topPadding: 8
                 text: session.username
                 color: theme.text
-                font.pixelSize: 17
+                font.pixelSize: theme.px(17)
                 font.weight: Font.Medium
                 elide: Text.ElideRight
             }
@@ -103,7 +103,7 @@ Item {
                 leftPadding: 24; rightPadding: 24; bottomPadding: 12
                 text: (session.serverKind === "subsonic" ? "Navidrome / Subsonic" : "Jellyfin") + " · " + session.serverUrl
                 color: theme.textDim
-                font.pixelSize: 13
+                font.pixelSize: theme.px(13)
                 elide: Text.ElideMiddle
             }
             PillButton {
@@ -129,7 +129,7 @@ Item {
                 text: qsTr("Takes effect next time jellytoast starts.")
                 wrapMode: Text.Wrap
                 color: theme.textDim
-                font.pixelSize: 12
+                font.pixelSize: theme.px(12)
             }
             ChoiceRow {
                 objectName: "asciiArtRow"
@@ -168,7 +168,7 @@ Item {
                     Layout.fillWidth: true
                     text: qsTr("Accent")
                     color: theme.text
-                    font.pixelSize: 16
+                    font.pixelSize: theme.px(16)
                 }
                 Repeater {
                     model: prefs.accentPresets
@@ -242,7 +242,7 @@ Item {
                 leftPadding: 24; rightPadding: 24
                 text: qsTr("Takes effect next time jellytoast starts.")
                 color: theme.textDim
-                font.pixelSize: 12
+                font.pixelSize: theme.px(12)
             }
 
             Heading { text: qsTr("SOUND") }
@@ -253,7 +253,7 @@ Item {
                 wrapMode: Text.WordWrap
                 text: qsTr("Bit-perfect playback is on, so the equalizer and crossfade are off.")
                 color: theme.textDim
-                font.pixelSize: 12
+                font.pixelSize: theme.px(12)
             }
             SwitchRow {
                 objectName: "eqSwitch"
@@ -304,7 +304,7 @@ Item {
                                 return f >= 1000 ? (f / 1000) + "k" : String(f)
                             }
                             color: theme.textDim
-                            font.pixelSize: 10
+                            font.pixelSize: theme.px(10)
                         }
                     }
                 }
@@ -334,7 +334,7 @@ Item {
                 Label {
                     text: qsTr("%1 s").arg(xf.value.toFixed(1))
                     color: theme.textDim
-                    font.pixelSize: 14
+                    font.pixelSize: theme.px(14)
                     font.features: { "tnum": 1 }
                 }
             }
@@ -356,14 +356,14 @@ Item {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 1
-                    Label { Layout.fillWidth: true; text: "Last.fm"; color: theme.text; font.pixelSize: 16 }
+                    Label { Layout.fillWidth: true; text: "Last.fm"; color: theme.text; font.pixelSize: theme.px(16) }
                     Label {
                         Layout.fillWidth: true
                         visible: text !== ""
                         text: scrobbling.lastfmConnected ? qsTr("Connected as %1").arg(scrobbling.lastfmUser)
                                                          : scrobbling.lastfmStatus
                         color: theme.textDim
-                        font.pixelSize: 12
+                        font.pixelSize: theme.px(12)
                         wrapMode: Text.WordWrap
                     }
                 }
@@ -383,7 +383,7 @@ Item {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 1
-                    Label { Layout.fillWidth: true; text: "ListenBrainz"; color: theme.text; font.pixelSize: 16 }
+                    Label { Layout.fillWidth: true; text: "ListenBrainz"; color: theme.text; font.pixelSize: theme.px(16) }
                     Label {
                         Layout.fillWidth: true
                         visible: text !== ""
@@ -391,7 +391,7 @@ Item {
                               ? qsTr("Connected as %1").arg(scrobbling.listenbrainzUser)
                               : scrobbling.listenbrainzStatus
                         color: theme.textDim
-                        font.pixelSize: 12
+                        font.pixelSize: theme.px(12)
                         wrapMode: Text.WordWrap
                     }
                 }
@@ -415,7 +415,7 @@ Item {
                     placeholderText: qsTr("User token (listenbrainz.org/settings)")
                     placeholderTextColor: theme.textFaint
                     color: theme.text
-                    font.pixelSize: 14
+                    font.pixelSize: theme.px(14)
                     leftPadding: 12
                     echoMode: TextInput.PasswordEchoOnEdit
                     inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
@@ -468,7 +468,7 @@ Item {
                 wrapMode: Text.WordWrap
                 text: qsTr("This is the phone interface. You can go back to the classic one any time.")
                 color: theme.textDim
-                font.pixelSize: 13
+                font.pixelSize: theme.px(13)
             }
             PillButton {
                 objectName: "classicUiButton"
@@ -488,7 +488,7 @@ Item {
                 text: "jellytoast " + prefs.version()
                 wrapMode: Text.Wrap
                 color: theme.textDim
-                font.pixelSize: 14
+                font.pixelSize: theme.px(14)
             }
         }
     }

@@ -184,7 +184,10 @@ class Prefs(QObject):
 
     # ── album art drawn in characters (jellytoast.ascii_art) ──
     def _ascii_art_styles(self):
-        from jellytoast.ascii_art import STYLES
+        try:
+            from jellytoast.ascii_art import STYLES
+        except ImportError:  # numpy is optional (AUR optdepends): no character art without it
+            STYLES = ()
 
         return [{"label": self.tr("Real covers"), "value": ""}] + [
             {"label": s, "value": s} for s in STYLES

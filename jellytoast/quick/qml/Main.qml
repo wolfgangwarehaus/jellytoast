@@ -94,20 +94,20 @@ ApplicationWindow {
     }
 
     // ── the terminal look's chrome (JT_LOOK=terminal) ──
-    // The prompt bar's path: ~/section, ~/section/page.
+    // The prompt bar's path: section, section/page.
     readonly property string termPath: {
         var sec = win.sections.find(s => s.key === win.section)
-        var base = "~/" + (sec ? sec.label.toLowerCase() : win.section)
+        var base = sec ? sec.label.toLowerCase() : win.section
         if (!session.signedIn)
-            return "~"
+            return ""
         if (nowPlaying.shown)
-            return "~/" + qsTr("now playing")
+            return qsTr("now playing")
         if (win.onSearchPage)
-            return "~/" + qsTr("search")
+            return qsTr("search")
         var cur = stack.currentItem
         // Settings is its own place, wherever it was opened from.
         if (cur && cur.objectName === "settingsPage")
-            return "~/" + qsTr("settings")
+            return qsTr("settings")
         // Album / playlist pages carry their name on `album`, not `title`.
         var leaf = cur ? (cur.title || (cur.album && cur.album.name) || "") : ""
         if (stack.depth > 1 && leaf)
@@ -197,6 +197,7 @@ ApplicationWindow {
                     path: win.termPath
                     onEdited: text => win.termSearch(text)
                     onSubmitted: text => win.termSearch(text)
+                    onPathClicked: { nowPlaying.close(); sectionSheet.open() }
                     leading: [
                         IconButton {
                             objectName: "termBack"
@@ -209,6 +210,16 @@ ApplicationWindow {
                             onClicked: win.back()
                         }
                     ]
+                    IconButton {
+                        objectName: "termSettings"
+                        implicitWidth: 40
+                        implicitHeight: 40
+                        iconName: "settings"
+                        iconSize: 18
+                        tint: theme.textDim
+                        visible: session.signedIn && !(stack.currentItem && stack.currentItem.objectName === "settingsPage")
+                        onClicked: { nowPlaying.close(); stack.push(settingsPage) }
+                    }
                     IconButton {
                         objectName: "termMore"
                         implicitWidth: 40
@@ -268,7 +279,7 @@ ApplicationWindow {
                         Label {
                             text: stack.currentItem ? stack.currentItem.title : ""
                             color: theme.text
-                            font.pixelSize: 18
+                            font.pixelSize: theme.px(18)
                             font.weight: Font.DemiBold
                         }
                         Icon {
@@ -288,7 +299,7 @@ ApplicationWindow {
                 text: stack.currentItem ? stack.currentItem.title : ""
                 color: theme.text
                 elide: Text.ElideRight
-                font.pixelSize: 18
+                font.pixelSize: theme.px(18)
                 font.weight: Font.DemiBold
             }
             IconButton {
@@ -326,7 +337,7 @@ ApplicationWindow {
                 anchors.centerIn: parent
                 text: qsTr("Offline — showing your downloads")
                 color: theme.textDim
-                font.pixelSize: 12
+                font.pixelSize: theme.px(12)
             }
         }
 
@@ -345,7 +356,7 @@ ApplicationWindow {
             anchors.fill: parent
             z: 0
             readonly property real insetTop: topArea.height
-            readonly property real insetBottom: theme.terminal ? bottomArea.height + 12 : (mini.visible ? mini.height : 0)
+            readonly property real insetBottom: theme.terminal ? (bottomArea.height > 0 ? bottomArea.height + 12 : 0) : (mini.visible ? mini.height : 0)
             clip: true
             Component.onCompleted: {
                 if (session.signedIn)
@@ -400,16 +411,16 @@ ApplicationWindow {
             onOpenCast: castSheet.open()
         }
 
-        // Terminal look: the mini block and the tab strip run the app from
-        // the bottom (PLAN.md §1.4). The pane under them is the ground the
+        // Terminal look: the mini block is the bottom bar (nav + settings live
+        // in the prompt bar up top). The pane under them is the ground the
         // pages scroll beneath (frosted glass when that's on, else solid).
         FrostedPane {
             objectName: "bottomFrost"
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            height: theme.terminal ? bottomArea.height + 12 : 0
-            visible: theme.terminal
+            height: theme.terminal && bottomArea.height > 0 ? bottomArea.height + 12 : 0
+            visible: theme.terminal && bottomArea.height > 0
             z: 1
             behind: theme.terminal ? stack : null
             tintOpacity: 0.5
@@ -430,30 +441,8 @@ ApplicationWindow {
                 width: parent.width
                 active: theme.terminal && player.hasTrack && !nowPlaying.shown
                 visible: active
-                height: active ? 66 : 0
+                height: active ? 92 : 0
                 sourceComponent: TerminalMini { onOpen: nowPlaying.open() }
-            }
-            Loader {
-                objectName: "termTabs"
-                width: parent.width
-                active: theme.terminal && session.signedIn
-                visible: active
-                height: active ? 44 : 0
-                sourceComponent: TerminalTabs {
-                    section: win.section
-                    sectionLabel: { var s = win.sections.find(x => x.key === win.section); return s ? s.label.toLowerCase() : "" }
-                    searching: win.onSearchPage
-                    playingShown: nowPlaying.shown
-                    offline: prefs.offlineMode
-                    onHome: { nowPlaying.close(); win.showSection("home") }
-                    onLibrary: { nowPlaying.close(); sectionSheet.open() }
-                    onPlaying: nowPlaying.shown ? nowPlaying.close() : nowPlaying.open()
-                    onSearch: { nowPlaying.close(); win.openSearch() }
-                    onMore: {
-                        var lib = stack.currentItem && stack.currentItem.lib ? stack.currentItem.lib : null
-                        optionsSheet.show(lib, stack.currentItem && stack.currentItem.title ? stack.currentItem.title : "")
-                    }
-                }
             }
         }
     }
@@ -626,7 +615,7 @@ ApplicationWindow {
             id: toastLabel
             anchors.centerIn: parent
             color: theme.background
-            font.pixelSize: 14
+            font.pixelSize: theme.px(14)
             font.weight: Font.Medium
         }
         Timer { id: toastTimer; interval: 1800; onTriggered: toast.opacity = 0 }

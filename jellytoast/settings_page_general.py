@@ -315,6 +315,25 @@ class _GeneralPageMixin:
 
             v.addSpacing(12)
 
+        # ── Libraries ─────────────────────────────────────────────────
+        # Which of the server's music libraries are loaded (it used to be a
+        # dropdown on the top bar). Only a server with 2+ shows the section.
+        from jellytoast import library_selection as _ls
+
+        libs = _ls.available_libraries()
+        if len(libs) >= 2:
+            v.addWidget(self._section_header(QCoreApplication.translate("SettingsDialog", "LIBRARIES")))
+            chosen = set(_ls.selected_ids())
+            self._library_checks: dict[str, WrapCheckBox] = {}
+            for lib in libs:
+                lid = str(lib.get("Id") or "")
+                cb = WrapCheckBox(str(lib.get("Name") or lid))
+                cb.setChecked(not chosen or lid in chosen)  # none chosen = all
+                cb.toggled.connect(lambda _on, _l=lid: self._on_library_check(_l))
+                v.addWidget(cb)
+                self._library_checks[lid] = cb
+            v.addSpacing(12)
+
         # ── Home page ─────────────────────────────────────────────────
         # The view jellytoast lands on at launch. Section header alone
         # labels what the combo does, so no inline label needed.
@@ -442,6 +461,22 @@ class _GeneralPageMixin:
 
         v.addStretch(1)
         return page
+
+    def _on_library_check(self, _lid: str) -> None:
+        """A library box flipped: persist the new set (the host reloads the
+        browse surfaces off ``libraries_changed``); all ticked = all."""
+        from jellytoast import library_selection as _ls
+
+        ids = [lid for lid, cb in self._library_checks.items() if cb.isChecked()]
+        if not ids:  # at least one library stays on
+            cb = self._library_checks[_lid]
+            cb.blockSignals(True)
+            cb.setChecked(True)
+            cb.blockSignals(False)
+            return
+        if _ls.set_selected_ids(ids):
+            self.s.flush()
+            PlayerBus.get().libraries_changed.emit()
 
     def _on_copy_diagnostics(self):
         """Put the support report on the clipboard and say so in the note line

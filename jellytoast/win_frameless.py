@@ -4,7 +4,7 @@ Background — the left/top-edge resize jitter
 ---------------------------------------------
 The frameless main window (``FramelessWindowHint``; see jellytoast/app.py) used
 to drive edge/corner resize through Qt's ``startSystemResize`` (via
-``_ResizeEdgeFilter``). On Windows that runs Qt's *software* resize loop, which
+``ResizeEdgeFilter``). On Windows that runs Qt's *software* resize loop, which
 on the TOP and LEFT edges moves the window origin a frame before the content
 repaint catches up — the classic "content trails the origin" jitter
 (QTBUG-40578; framelesshelper #29; Qt Forum "Window resizing on top & left
@@ -320,7 +320,7 @@ def _nccalcsize(window, hwnd: int, wparam, lparam: int) -> tuple[bool, int]:
 
 def _hittest(window, hwnd: int, lparam: int) -> tuple[bool, int]:
     # No resize borders on a maximized / fullscreen window — the whole surface
-    # is client (matches _ResizeEdgeFilter's bail-out on Linux).
+    # is client (matches ResizeEdgeFilter's bail-out on Linux).
     if window.isMaximized() or window.isFullScreen():
         return True, _HTCLIENT
     # lParam packs the cursor's screen position as two signed 16-bit words
@@ -332,7 +332,7 @@ def _hittest(window, hwnd: int, lparam: int) -> tuple[bool, int]:
         return False, 0
     left, top, right, bottom = wr
     bt = _border_thickness(hwnd)
-    corner = bt * 2  # fatter diagonal grab, mirroring _ResizeEdgeFilter.CORNER
+    corner = bt * 2  # fatter diagonal grab, mirroring ResizeEdgeFilter.CORNER
     near_l = x < left + bt
     near_r = x >= right - bt
     near_t = y < top + bt

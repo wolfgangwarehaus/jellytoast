@@ -138,7 +138,7 @@ Item {
                         text: srow.name
                         color: srow.playing ? theme.accent : theme.text
                         elide: Text.ElideRight
-                        font.pixelSize: 15
+                        font.pixelSize: theme.px(15)
                         font.weight: Font.Medium
                     }
                     Label {
@@ -147,14 +147,14 @@ Item {
                         text: srow.subtitle
                         color: theme.textDim
                         elide: Text.ElideRight
-                        font.pixelSize: 12
+                        font.pixelSize: theme.px(12)
                     }
                 }
                 Label {
                     visible: srow.playing
                     text: "● " + qsTr("LIVE")
                     color: theme.accent
-                    font.pixelSize: 11
+                    font.pixelSize: theme.px(11)
                     font.weight: Font.Bold
                 }
             }
@@ -172,7 +172,7 @@ Item {
             text: stationSheet.name
             color: theme.text
             elide: Text.ElideRight
-            font.pixelSize: 17
+            font.pixelSize: theme.px(17)
             font.weight: Font.DemiBold
             bottomPadding: 4
         }
@@ -206,7 +206,7 @@ Item {
                 SheetHeading {
                     visible: index === 0 || popularSheet.items[index - 1].category !== modelData.category
                     text: modelData.category.toUpperCase()
-                    font.pixelSize: 11
+                    font.pixelSize: theme.px(11)
                 }
                 SheetRow {
                     iconName: modelData.added ? "check" : "volume"

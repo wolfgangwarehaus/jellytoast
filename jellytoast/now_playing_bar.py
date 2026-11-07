@@ -220,9 +220,10 @@ class NowPlayingBar(QWidget):
             b.setToolTip(tooltip)
             b.setStyleSheet(icon_btn_style)
             if _look.terminal():
-                b.setMinimumWidth(size)
-                b.setMaximumWidth(16777215)
                 _kit.stamp(b, name)
+                # Wide enough for the word (``mini``, ``cast``); stamp set the font.
+                need = b.fontMetrics().horizontalAdvance(b.text()) + 14
+                b.setFixedWidth(max(size, need))
             return b
 
         # Two views share the bar: this full transport, and (phone width on
@@ -266,7 +267,7 @@ class NowPlayingBar(QWidget):
         self.thumb.setStyleSheet("background: transparent;")
         self._cover_orig: QPixmap | None = None
         self.fav_btn = CoverOverlayButton(self.thumb, size=26, margin=6, bordered=False)
-        self.fav_btn.setIcon(icon("favorite_outline"))
+        _kit.stamp(self.fav_btn, "favorite_outline")
         self.fav_btn.setIconSize(QSize(14, 14))
         self.fav_btn.setToolTip(self.tr("Favorite"))
         self.fav_btn.clicked.connect(self._toggle_favorite)
@@ -530,6 +531,11 @@ class NowPlayingBar(QWidget):
         # streaming_info intentionally NOT added — it's a floating child
         # of self, positioned in _position_streaming_info so it can extend
         # past the center column's width.
+        if _look.terminal():
+            # The transport sits on the panel's centre line (level with the
+            # mini / cast buttons): the quality line above and the seek row
+            # below are mirrors of each other around it.
+            center.addSpacing(max(16, prog_row.sizeHint().height()) + center.spacing())
         center.addLayout(trans_row)
         center.addLayout(prog_row)
         center.addStretch(1)
@@ -1002,10 +1008,10 @@ class NowPlayingBar(QWidget):
             QPushButton {{
                 background: transparent; border: 1px solid transparent; border-radius: {rad(8)}px;
             }}
-            QPushButton:hover {{ background: {_u.WASH_HOVER}; }}
+            QPushButton:hover {{ {_u.hover_css(_u.WASH_HOVER)} }}
             QPushButton:pressed {{ background: {_u.WASH_PRESSED}; }}
             QPushButton:focus {{
-                background: {_u.WASH_HOVER}; border-color: {_u.ACCENT}; outline: none;
+                {_u.hover_css(_u.WASH_HOVER)} border-color: {_u.ACCENT}; outline: none;
             }}
         """
 
@@ -1017,9 +1023,7 @@ class NowPlayingBar(QWidget):
         np = get_now_playing()
 
         # 1. Accent-state icons — favorite / shuffle / repeat / sleep.
-        self.fav_btn.setIcon(
-            accent_icon("favorite_filled") if np.is_favorite else icon("favorite_outline")
-        )
+        _kit.stamp(self.fav_btn, "favorite_filled" if np.is_favorite else "favorite_outline", accent=bool(np.is_favorite))
         on = self.shuffle_btn.isChecked()
         _kit.stamp(self.shuffle_btn, "shuffle", accent=bool(on))
         if self._repeat_state == "off":
@@ -1603,7 +1607,7 @@ class NowPlayingBar(QWidget):
 
     def _set_favorite(self, fav: bool):
         # Filled accent-colored heart when favorited; outline otherwise.
-        self.fav_btn.setIcon(accent_icon("favorite_filled") if fav else icon("favorite_outline"))
+        _kit.stamp(self.fav_btn, "favorite_filled" if fav else "favorite_outline", accent=bool(fav))
 
     @Slot(str, bool)
     def _on_favorite_toggled(self, item_id: str, fav: bool):
@@ -1752,6 +1756,12 @@ class NowPlayingBar(QWidget):
                 break
         if bar_w < self._COMPACT_WIDTH:
             right_inset = 8
+        if _look.terminal():
+            # Narrower side clusters: the seek row gets about the width of the
+            # quality line above it, so the two read as a pair around the
+            # transport.
+            cluster_w = min(cluster_w, 300)
+            right_inset = min(right_inset, 24)
         self._apply_compact(bar_w)
         # Clamp so the two (equal, lockstep) clusters plus the center's real
         # minimum never exceed the bar. A fixed cluster wider than that
@@ -1878,10 +1888,18 @@ class NowPlayingBar(QWidget):
         # Top inset chosen to sit roughly where the line read before
         # this widget left the center VBox — visually still "above the
         # transport row", but free to overflow horizontally.
-        info.setGeometry((bar_w - w) // 2, 4, w, h)
+        y = 4
+        if _look.terminal() and self.play_btn.isVisible() and self.seek_bar.isVisible():
+            # Mirror the seek row about the transport's centre line.
+            mid = self.play_btn.mapTo(self, self.play_btn.rect().center()).y()
+            seek = self.seek_bar.mapTo(self, self.seek_bar.rect().center()).y()
+            y = max(2, 2 * mid - seek - h // 2)
+        info.setGeometry((bar_w - w) // 2, y, w, h)
         info.raise_()
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
         self._apply_responsive_layout(self.width())
         self._position_streaming_info()
+        if _look.terminal():
+            QTimer.singleShot(0, self._position_streaming_info)

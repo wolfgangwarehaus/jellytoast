@@ -80,7 +80,7 @@ Item {
                 Label {
                     anchors.right: parent.right; anchors.rightMargin: 20
                     anchors.verticalCenter: parent.verticalCenter
-                    text: qsTr("Remove"); color: "white"; font.pixelSize: 14; font.weight: Font.DemiBold
+                    text: qsTr("Remove"); color: "white"; font.pixelSize: theme.px(14); font.weight: Font.DemiBold
                 }
             }
             swipe.onCompleted: queue.remove(index)
@@ -95,7 +95,7 @@ Item {
                         text: qrow.name
                         color: qrow.current ? theme.accent : theme.text
                         elide: Text.ElideRight
-                        font.pixelSize: 15
+                        font.pixelSize: theme.px(15)
                         font.weight: qrow.current ? Font.DemiBold : Font.Normal
                     }
                     Label {
@@ -103,7 +103,7 @@ Item {
                         text: qrow.artist
                         color: theme.textDim
                         elide: Text.ElideRight
-                        font.pixelSize: 12
+                        font.pixelSize: theme.px(12)
                     }
                 }
                 Icon {

@@ -239,8 +239,12 @@ class TestPhoneScale:
 
     @pytest.fixture
     def env(self, monkeypatch):
+        # setenv first: delenv alone records nothing for an unset variable, so
+        # the 1.75 these tests export would outlive them and scale a QApplication
+        # created later (every window comes up 1.75× for the rest of the run).
         for var in ("QT_SCALE_FACTOR", "JT_PHONE_SCALE"):
-            monkeypatch.delenv(var, raising=False)
+            monkeypatch.setenv(var, "")
+            monkeypatch.delenv(var)
         return monkeypatch
 
     def _run(self, env, mobile):

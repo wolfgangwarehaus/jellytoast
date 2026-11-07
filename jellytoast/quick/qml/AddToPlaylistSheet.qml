@@ -24,7 +24,7 @@ Sheet {
         text: sheet.item.name || ""
         color: theme.text
         elide: Text.ElideRight
-        font.pixelSize: 17
+        font.pixelSize: theme.px(17)
         font.weight: Font.DemiBold
         bottomPadding: 4
     }
@@ -51,7 +51,7 @@ Sheet {
             placeholderText: qsTr("Playlist name")
             placeholderTextColor: theme.textFaint
             color: theme.text
-            font.pixelSize: 16
+            font.pixelSize: theme.px(16)
             leftPadding: 14
             background: Rectangle { radius: 12; color: theme.background }
             onAccepted: createButton.clicked()
@@ -91,7 +91,7 @@ Sheet {
                 anchors.verticalCenter: parent.verticalCenter
                 text: modelData.count
                 color: theme.textDim
-                font.pixelSize: 13
+                font.pixelSize: theme.px(13)
             }
         }
     }

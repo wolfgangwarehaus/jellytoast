@@ -31,7 +31,17 @@ import os
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from jellytoast import look as _look
 from jellytoast.platform_compat import IS_MACOS, IS_WINDOWS
+
+# The terminal look is flat mono text on flat blocks, so the classic glass
+# alpha (172 dark / 140 light) barely reads as frosted. Go clearly glassier
+# there; the Glass-opacity slider still overrides.
+_TERM = _look.terminal()
+_GLASS_DARK = 104 if _TERM else 172
+_GLASS_DARK_DIALOG = 132 if _TERM else 172
+_GLASS_LIGHT = 96 if _TERM else 140
+_GLASS_LIGHT_DIALOG = 124 if _TERM else 140
 
 if TYPE_CHECKING:
     from PySide6.QtGui import QColor
@@ -425,9 +435,9 @@ FROSTED_DARK = Theme(
     # shares ONE fill so the whole UI reads as one cohesive sheet of
     # glass. Legibility comes from the compositor blur behind it, not
     # from stacking up opacity.
-    body_color=(18, 18, 18, 172),
-    mini_body_color=(18, 18, 18, 172),
-    dialog_body_color=(18, 18, 18, 172),
+    body_color=(18, 18, 18, _GLASS_DARK),
+    mini_body_color=(18, 18, 18, _GLASS_DARK),
+    dialog_body_color=(18, 18, 18, _GLASS_DARK_DIALOG),
     blur=True,  # frosted glass = blurred glass
     # No verified blur → paint ~92% instead of ~67% so the dark frosted
     # body never goes see-through. Still a hair translucent at the edges,
@@ -557,9 +567,9 @@ FROSTED_LIGHT = Theme(
     # wallpaper toward white faster than a dark fill darkens it, so
     # light frosted needs to be more see-through to let the same
     # amount of desktop colour read through.
-    body_color=(244, 244, 246, 140),
-    mini_body_color=(244, 244, 246, 140),
-    dialog_body_color=(244, 244, 246, 140),
+    body_color=(244, 244, 246, _GLASS_LIGHT),
+    mini_body_color=(244, 244, 246, _GLASS_LIGHT),
+    dialog_body_color=(244, 244, 246, _GLASS_LIGHT_DIALOG),
     blur=True,  # frosted glass = blurred glass
     # Light frosted is more see-through than dark (alpha 140), so its
     # no-blur fallback needs to climb higher to stay legible as a panel.

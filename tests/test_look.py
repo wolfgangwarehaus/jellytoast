@@ -24,7 +24,9 @@ def test_terminal_look_is_square_with_its_own_scale(monkeypatch):
     monkeypatch.setenv("JT_LOOK", "terminal")
     assert dt._load_square_corners() is True
     tiers = {t.name: t for t in dt._make_type_tokens()}
-    assert tiers["display"].size_px == 26 and tiers["display"].weight == 600
+    # Two sizes only: text 13, small 11.
+    assert {t.size_px for t in tiers.values()} == {13, 11}
+    assert tiers["display"].weight == 600
     assert tiers["body"].size_px == 13 and tiers["label" if "label" in tiers else "micro"].uppercase
     monkeypatch.delenv("JT_LOOK")
     classic = {t.name: t for t in dt._make_type_tokens()}
@@ -186,8 +188,11 @@ def test_desktop_chrome_lays_the_window_out_as_blocks(qapp, monkeypatch, isolate
     assert win.calls == [("tab", "Songs"), ("nav", "home")]
     win.content_stack.setCurrentWidget(win.songs)
     assert chrome.content.title() == ""  # no labels on the blocks (august)
-    assert chrome._prompt_path == "songs" and "~/" in chrome.prompt.text()
+    assert chrome._prompt_path == "songs"  # the path itself sits in the top bar's picker
     assert chrome.rows["Songs"].active and not chrome.rows["Albums"].active
+    from jellytoast import ui_helpers as u
+
+    assert f"background:transparent;color:{u.ACCENT}" in chrome.rows["Songs"].styleSheet()  # no box
     win.bus.playback_paused.emit()
     assert chrome._playback_state == "PAUSE"
     win.bus.playback_stopped.emit()
@@ -399,3 +404,146 @@ def test_the_look_is_a_setting_the_env_overrides(monkeypatch, isolated_settings)
     get_settings().look = "nonsense"
     assert get_settings().look == "classic"
     look.reset_cache()
+
+
+def test_terminal_top_bar_is_just_the_section_and_a_v(qapp, isolated_settings, monkeypatch):
+    """No divider, no ``❯ ~/`` (august, 2026-11-07): back · fwd · home · albums v."""
+    from jellytoast import look
+    from jellytoast.top_bar import JtTopBar
+
+    monkeypatch.setattr(look, "terminal", lambda: True)
+    bar = JtTopBar()
+    try:
+        bar.show()
+        qapp.processEvents()
+        assert not bar._separator.isVisible()
+        bar._separator.setVisible(True)  # compact mode toggles it
+        assert not bar._separator.isVisible()
+        fm = bar.view_btn.fontMetrics()
+        assert bar.view_btn.sizeHint().width() == fm.horizontalAdvance("albums v") + 2 * bar.view_btn._PAD
+    finally:
+        bar.deleteLater()
+
+
+def test_hover_is_accent_text_not_a_box(qapp, monkeypatch):
+    """Terminal look: everything hovers the same way (august, 2026-11-07)."""
+    from jellytoast import look
+    from jellytoast import ui_helpers as u
+
+    monkeypatch.setattr(look, "terminal", lambda: False)
+    assert u.hover_css("#123") == "background: #123;"
+    assert u.item_hover_css("#123", "#fff") == "background: #123; color: #fff;"
+
+    monkeypatch.setattr(look, "terminal", lambda: True)
+    assert u.hover_css("#123", "#fff") == f"color: {u.ACCENT};"
+    assert u.item_hover_css("#123") == f"color: {u.ACCENT}; background: transparent;"
+    assert "#123" not in u.hover_css("#123")
+
+
+def _rendered(widget, hovered):
+    from PySide6.QtCore import Qt
+
+    widget.setAttribute(Qt.WidgetAttribute.WA_UnderMouse, hovered)
+    widget.style().unpolish(widget)
+    widget.style().polish(widget)
+    return widget.grab().toImage()
+
+
+def test_section_picker_hovers_with_accent_text_and_no_fill(qapp, isolated_settings, monkeypatch):
+    from PySide6.QtGui import QColor
+
+    from jellytoast import look
+    from jellytoast import ui_helpers as u
+    from jellytoast.top_bar import _PromptButton
+
+    monkeypatch.setattr(look, "terminal", lambda: True)
+    btn = _PromptButton("Albums")
+    btn.resize(btn.sizeHint().width(), 34)
+    img = _rendered(btn, True)
+    colors = {img.pixelColor(x, y).name() for x in range(img.width()) for y in range(img.height())}
+    assert QColor(u.ACCENT).name() in colors
+    corner = img.pixelColor(0, 0)
+    assert corner == _rendered(btn, False).pixelColor(0, 0)  # no box
+
+
+def test_tile_play_overlay_is_text_sized_to_its_label(qapp, monkeypatch):
+    from PySide6.QtCore import QRect
+    from PySide6.QtGui import QFontMetrics
+
+    from jellytoast import library_grid as lg
+    from jellytoast import look
+
+    d = lg._TileDelegate("album")
+    cell = QRect(0, 0, 200, 260)
+    monkeypatch.setattr(look, "terminal", lambda: False)
+    assert d.overlay_rect_for(cell).width() == d.OVERLAY_SIZE
+
+    monkeypatch.setattr(look, "terminal", lambda: True)
+    assert lg._tile_play_label() == "> play"
+    term = d.overlay_rect_for(cell)
+    assert term.width() >= QFontMetrics(lg._tile_play_font()).horizontalAdvance("> play")
+    assert term.height() < d.OVERLAY_SIZE
+
+
+def test_album_play_is_plain_text_under_the_terminal_look(qapp, monkeypatch):
+    from types import SimpleNamespace
+
+    from PySide6.QtWidgets import QPushButton
+
+    from jellytoast import look
+    from jellytoast import now_playing_page as npp
+
+    monkeypatch.setattr(look, "terminal", lambda: True)
+    btn = QPushButton(" Play")
+    page = SimpleNamespace(_play_cta=btn, tr=lambda s: s)
+    npp.NowPlayingPage._stamp_play_cta(page)
+    assert btn.text() == "> play"
+    assert btn.icon().isNull()
+    assert "background:transparent" in btn.styleSheet()
+    assert "border:0" in btn.styleSheet()
+
+
+def test_flat_buttons_are_plain_text_in_every_state(qapp, monkeypatch):
+    from jellytoast import look
+    from jellytoast import ui_helpers as u
+
+    qss = "QPushButton#ghost { background: red; border: 1px solid red; }"
+    monkeypatch.setattr(look, "terminal", lambda: False)
+    assert u.flat_buttons(qss) == qss
+
+    monkeypatch.setattr(look, "terminal", lambda: True)
+    flat = u.flat_buttons(qss)
+    assert flat.startswith(qss)
+    tail = flat[len(qss) :]
+    assert "QPushButton#ghost:hover" in tail and "QPushButton#ghost:pressed" in tail
+    assert "red" not in tail and "background:transparent" in tail
+
+
+def test_terminal_icons_and_indicators_are_characters(qapp, monkeypatch, tmp_path):
+    from PySide6.QtCore import QStandardPaths
+
+    from jellytoast import icons, look
+    from jellytoast import ui_helpers as u
+    from jellytoast.glyphs import glyph
+
+    assert glyph("info") == "?" and glyph("chevron_down") == "v"
+    QStandardPaths.setTestModeEnabled(True)
+    monkeypatch.setattr(look, "terminal", lambda: True)
+    pix = icons._svg_pix("info", "#ffffff", 16)
+    assert not pix.isNull() and pix.toImage().pixelColor(8, 8).isValid()
+    arrow = icons.icon_svg_path("chevron_down", "#ffffff")
+    assert arrow.endswith(".png")
+
+    flat = u.flat_buttons("QCheckBox::indicator { width: 16px; }")
+    assert "QCheckBox::indicator:checked" in flat and "QRadioButton::indicator" in flat
+    assert ".png" in flat
+    QStandardPaths.setTestModeEnabled(False)
+
+
+def test_ascii_icons_read_rgba_theme_colours(qapp):
+    """``rgba(...)`` text tokens came out black on the unchecked ``[ ]``."""
+    from jellytoast import icons
+
+    c = icons._qss_qcolor("rgba(255,255,255,0.5)")
+    assert (c.red(), c.green(), c.blue()) == (255, 255, 255) and 120 <= c.alpha() <= 135
+    assert icons._qss_qcolor("#967de1").name() == "#967de1"

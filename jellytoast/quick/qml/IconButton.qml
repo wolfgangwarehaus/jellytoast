@@ -14,6 +14,7 @@ AbstractButton {
     hoverEnabled: false
 
     background: Rectangle {
+        visible: !theme.terminal
         radius: width / 2
         color: theme.text
         opacity: root.pressed ? 0.12 : 0
@@ -23,7 +24,7 @@ AbstractButton {
         Icon {
             anchors.centerIn: parent
             name: root.iconName
-            tint: root.tint
+            tint: theme.terminal && root.pressed ? theme.accent : root.tint
             size: root.iconSize
             opacity: root.enabled ? 1 : 0.35
         }

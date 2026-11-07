@@ -46,7 +46,7 @@ SwipeDelegate {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 8
             Icon { name: "queue"; tint: theme.onAccent; size: 20; anchors.verticalCenter: parent.verticalCenter }
-            Label { text: qsTr("Add to queue"); color: theme.onAccent; font.pixelSize: 14; font.weight: Font.DemiBold }
+            Label { text: qsTr("Add to queue"); color: theme.onAccent; font.pixelSize: theme.px(14); font.weight: Font.DemiBold }
         }
     }
     swipe.onCompleted: {
@@ -75,7 +75,7 @@ SwipeDelegate {
                 // Zero-padded under the look: `01` lines up like a tracker.
                 text: row.number > 0 ? (theme.terminal ? ("0" + row.number).slice(-2) : row.number) : ""
                 color: theme.textDim
-                font.pixelSize: 13
+                font.pixelSize: theme.px(13)
                 font.features: { "tnum": 1 }
             }
             Icon {
@@ -94,7 +94,7 @@ SwipeDelegate {
                 text: row.title
                 color: row.current ? theme.accent : theme.text
                 elide: Text.ElideRight
-                font.pixelSize: 15
+                font.pixelSize: theme.px(15)
             }
             Label {
                 Layout.fillWidth: true
@@ -102,14 +102,14 @@ SwipeDelegate {
                 text: row.subtitle
                 color: theme.textDim
                 elide: Text.ElideRight
-                font.pixelSize: 12
+                font.pixelSize: theme.px(12)
             }
         }
         Label {
             visible: row.length !== ""
             text: row.length
             color: theme.textDim
-            font.pixelSize: 13
+            font.pixelSize: theme.px(13)
             font.features: { "tnum": 1 }
         }
     }

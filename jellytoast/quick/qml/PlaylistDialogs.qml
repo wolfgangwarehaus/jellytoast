@@ -33,7 +33,7 @@ Item {
             objectName: "renameField"
             width: renameDialog.availableWidth
             color: theme.text
-            font.pixelSize: 16
+            font.pixelSize: theme.px(16)
             onAccepted: renameDialog.accept()
         }
         onAccepted: playlists.rename(item.id, renameField.text)

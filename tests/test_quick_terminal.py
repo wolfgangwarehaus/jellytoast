@@ -1,5 +1,5 @@
 """The terminal look on the phone (docs/redesign/PLAN.md phase 1): the
-prompt bar, the tab strip and the mini block replace the classic chrome
+prompt bar and the mini block replace the classic chrome
 under JT_LOOK=terminal, and the classic chrome is untouched without it."""
 
 from __future__ import annotations
@@ -18,44 +18,41 @@ def term(monkeypatch, request):
 def test_classic_chrome_stays_without_the_switch(quick):
     assert quick.find("topBar") is not None
     assert quick.find("promptBar") is None
-    assert quick.find("termTabs", visible=False) is None or not quick.find("termTabs", visible=False).isVisible()
 
 
-def test_prompt_bar_and_tabs_replace_the_top_bar(term):
+def test_prompt_bar_replaces_the_top_bar_and_there_is_no_tab_strip(term):
     assert term.eval("theme.terminal") is True
     assert term.find("promptBar") is not None
     assert term.find("topBar") is None  # hidden, not just empty
-    for name in ("tabHome", "tabLibrary", "tabPlaying", "tabSearch", "tabMore"):
-        assert term.find(name) is not None, name
-    # The library tab names the section; the prompt's path says where we are.
-    assert term.get("tabLibrary").property("text") == "albums"
-    assert term.eval("win.termPath") == "~/albums"
+    for name in ("tabHome", "tabLibrary", "tabPlaying", "tabSearch", "tabMore", "termTabs"):
+        assert term.find(name, visible=False) is None, name
+    # The prompt's path says where we are, and carries nav + settings.
+    assert term.eval("win.termPath") == "albums"
+    assert term.find("promptPath") is not None and term.find("termSettings") is not None
     assert term.find("miniPlayer") is None  # the classic bar is off
 
 
-def test_tabs_drive_the_app(term):
-    term.tap("tabHome")
+def test_prompt_bar_drives_nav_and_settings(term):
+    term.tap("promptPath")
+    term.wait_for("sectionSheet")
+    term.tap("section_home")
     term.wait_idle()
     assert term.eval("win.section") == "home"
-    assert term.get("tabHome").property("lit") is True
-    assert term.eval("win.termPath") == "~/home"
-    term.tap("tabLibrary")
-    term.wait_for("sectionSheet")
-    term.tap("section_album")
+    assert term.eval("win.termPath") == "home"
+    term.tap("termSettings")
     term.wait_idle()
-    assert term.eval("win.section") == "album"
-    assert term.get("tabLibrary").property("lit") is True
+    assert term.eval("win.termPath") == "settings"
+    assert term.find("termSettings") is None  # already there
 
 
 def test_prompt_field_searches(term):
-    term.tap("tabSearch")
-    term.wait_idle()
-    assert term.eval("win.onSearchPage") is True
-    assert term.get("tabSearch").property("lit") is True
-    assert term.find("searchField") is None  # the page's own field is hidden
     field = term.get("promptField")
+    term.tap("promptField")
     assert field.property("activeFocus") is True
     term.type("Album 00")
+    term.wait_idle()
+    assert term.eval("win.onSearchPage") is True
+    assert term.find("searchField") is None  # the page's own field is hidden
     term.wait_until(lambda: term.eval("stack.currentItem.query") == "Album 00")
     term.wait_for("text:Album 001")
 
@@ -66,7 +63,7 @@ def test_back_appears_on_a_sub_page_and_path_follows(term):
     term.wait_for("trackList")
     term.wait_idle()
     assert term.find("termBack") is not None
-    assert term.eval("win.termPath") == "~/albums/album 001"
+    assert term.eval("win.termPath") == "albums/album 001"
     term.tap("termBack")
     term.wait_idle()
     assert term.state()["depth"] == 1
@@ -79,47 +76,40 @@ def _wait(term, cond, what, timeout=6):
     try:
         term.wait_until(cond, timeout)
     except RigError:
-        tab = term.find("tabPlaying", visible=False)
         raise AssertionError(
             f"{what}: shown={term.eval('nowPlaying.shown')} npY={term.eval('nowPlaying.y')} "
             f"npH={term.eval('nowPlaying.height')} bottom={term.eval('bottomArea.height')} "
-            f"miniVisible={term.find('termMini') is not None} tabPt={term.point('tabPlaying') if tab else None} "
-            f"tabEnabled={tab.property('enabled') if tab else None} depth={term.state()['depth']}"
+            f"miniVisible={term.find('termMini') is not None} depth={term.state()['depth']}"
         ) from None
 
 
-def test_mini_block_and_play_tab(term):
+def test_mini_block_opens_now_playing(term):
     assert term.find("termMini", visible=False) is not None
     assert not term.find("termMini", visible=False).isVisible()
-    assert term.get("tabPlaying").property("text") == "—"
     term.fake_now_playing("Song", "Someone", position_ms=30_000, duration_ms=120_000)
     term.wait_for("termMiniPlay")
-    assert term.get("tabPlaying").property("text") in ("PLAY", "PAUSE")
     meter = term.get("termMiniMeter")
     assert meter.property("lit") == int(0.25 * meter.property("cells") + 0.5)  # 30 s of 120 s (JS rounds half up)
     # The pages keep clear of the bottom chrome.
-    assert term.eval("stack.insetBottom") >= 66 + 44
-    term.wait_still("tabPlaying")  # the strip settles once the mini block is in
-    term.tap("tabPlaying")
-    _wait(term, lambda: term.state()["nowPlaying"], "PLAY tab did not open Now Playing")
-    assert term.get("tabPlaying").property("lit") is True
-    assert term.eval("win.termPath") == "~/now playing"
-    # Now Playing sits between the prompt bar and the tabs: both stay
-    # reachable, the mini block folds away.
+    assert term.eval("stack.insetBottom") >= 66
+    term.wait_still("termMini")
+    term.tap("termMini")
+    _wait(term, lambda: term.state()["nowPlaying"], "the mini block did not open Now Playing")
+    assert term.eval("win.termPath") == "now playing"
+    # The mini block folds away while Now Playing is up; back closes it.
     _wait(term, lambda: term.find("termMini") is None, "mini block still up")
-    assert term.find("tabPlaying") is not None and term.find("termBack") is not None
-    term.wait_still("tabPlaying")
-    term.tap("tabPlaying")
-    _wait(term, lambda: not term.state()["nowPlaying"], "PLAY tab did not close Now Playing")
+    assert term.find("termBack") is not None
+    term.tap("termBack")
+    _wait(term, lambda: not term.state()["nowPlaying"], "back did not close Now Playing")
     term.wait_for("termMiniPlay")
 
 
 def test_now_playing_is_the_block_layout(term):
     term.fake_now_playing("Song", "Someone", album="An Album", position_ms=30_000, duration_ms=120_000)
     term.wait_for("termMiniPlay")
-    term.wait_still("tabPlaying")
-    term.tap("tabPlaying")
-    _wait(term, lambda: term.state()["nowPlaying"], "PLAY tab did not open Now Playing")
+    term.wait_still("termMini")
+    term.tap("termMini")
+    _wait(term, lambda: term.state()["nowPlaying"], "the mini block did not open Now Playing")
     term.wait_for("termNpPanel")
     # The classic layout never loads under the look.
     assert term.find("npCover", visible=False) is None
@@ -159,7 +149,7 @@ def test_library_pages_are_blocks(term):
     assert term.find("termPlayAll") is not None and term.find("playAll") is None
     term.tap("termBack")
     term.wait_idle()
-    term.tap("tabHome")
+    term.eval("win.showSection('home')")
     term.wait_idle()
     term.wait_for("rail_panel_latest")
     assert term.get("rail_panel_latest").property("title") == "recently added"
@@ -176,7 +166,7 @@ def test_other_pages_sit_in_titled_blocks(term, section, frame, title):
     term.wait_idle()
     term.wait_for(frame)
     assert term.get(frame).property("title").startswith(title)
-    assert term.eval("win.termPath") == "~/" + title
+    assert term.eval("win.termPath") == title
 
 
 def test_frosted_glass_makes_the_blocks_translucent(term):
@@ -185,7 +175,10 @@ def test_frosted_glass_makes_the_blocks_translucent(term):
     term.eval("prefs.setFrosted(true)")
     term.wait_until(lambda: term.get("libraryPanel").property("fill").alphaF() < 1.0)
     assert abs(term.get("libraryPanel").property("fill").alphaF() - 0.72) < 0.02
-    # The chrome rides the frosted panes top and bottom.
+    # The chrome rides the frosted panes top and bottom (the bottom one
+    # only exists while the mini block does).
+    term.fake_now_playing("Song", "Someone", position_ms=30_000, duration_ms=120_000)
+    term.wait_for("bottomFrost")
     assert term.get("topFrost").property("live") is True
     assert term.get("bottomFrost").property("live") is True
     term.eval("prefs.setFrosted(false)")
@@ -195,9 +188,9 @@ def test_frosted_glass_makes_the_blocks_translucent(term):
 def test_now_playing_blocks_can_be_reordered_or_hidden(term):
     term.fake_now_playing("Song", "Someone", position_ms=30_000, duration_ms=120_000)
     term.wait_for("termMiniPlay")
-    term.wait_still("tabPlaying")
-    term.tap("tabPlaying")
-    _wait(term, lambda: term.state()["nowPlaying"], "PLAY tab did not open Now Playing")
+    term.wait_still("termMini")
+    term.tap("termMini")
+    _wait(term, lambda: term.state()["nowPlaying"], "the mini block did not open Now Playing")
     term.wait_for("termNpBelow")
     player, below = term.get("termNpPanel"), term.get("termNpBelow")
     assert player.y() < below.y()

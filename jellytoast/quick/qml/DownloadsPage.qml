@@ -40,7 +40,7 @@ Item {
             Layout.fillWidth: true
             text: dl.count > 0 && dl.storageUsed ? qsTr("%1 on this device").arg(dl.storageUsed) : ""
             color: theme.textDim
-            font.pixelSize: 13
+            font.pixelSize: theme.px(13)
         }
         PillButton {
             objectName: "pauseDownloads"
@@ -114,7 +114,7 @@ Item {
                 Label {
                     anchors.right: parent.right; anchors.rightMargin: 20
                     anchors.verticalCenter: parent.verticalCenter
-                    text: qsTr("Remove download"); color: "white"; font.pixelSize: 14; font.weight: Font.DemiBold
+                    text: qsTr("Remove download"); color: "white"; font.pixelSize: theme.px(14); font.weight: Font.DemiBold
                 }
             }
             swipe.onCompleted: dl.remove(drow.index)
@@ -135,7 +135,7 @@ Item {
                         text: drow.name
                         color: theme.text
                         elide: Text.ElideRight
-                        font.pixelSize: 15
+                        font.pixelSize: theme.px(15)
                     }
                     Label {
                         Layout.fillWidth: true
@@ -144,7 +144,7 @@ Item {
                                                       : [drow.subtitle, drow.size].filter(s => s).join(" · ")
                         color: drow.state === "failed" ? "#e57373" : theme.textDim
                         elide: Text.ElideRight
-                        font.pixelSize: 12
+                        font.pixelSize: theme.px(12)
                     }
                     Rectangle {  // progress while it downloads
                         Layout.fillWidth: true

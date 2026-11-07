@@ -208,13 +208,14 @@ class TestSettingsDialog:
         try:
             assert not dlg.nav.isHidden()
             assert not hasattr(dlg, "_section_picker")
-            assert dlg.minimumWidth() == dlg.maximumWidth()  # fixed desktop size
+            assert dlg.minimumWidth() < dlg.maximumWidth()  # can be resized
         finally:
             dlg.deleteLater()
 
-    def test_compact_uses_a_section_dropdown(self, qapp, isolated_settings):
+    def test_compact_uses_a_section_dropdown(self, qapp, isolated_settings, monkeypatch):
         from jellytoast.settings_dialog import SettingsDialog
 
+        monkeypatch.setattr("jellytoast.platform_compat.is_mobile_shell", lambda: True)
         responsive._current = responsive.COMPACT
         dlg = SettingsDialog()
         try:

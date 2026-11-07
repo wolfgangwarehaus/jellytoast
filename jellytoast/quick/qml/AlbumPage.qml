@@ -70,7 +70,7 @@ Item {
                 wrapMode: Text.WordWrap
                 maximumLineCount: 2
                 elide: Text.ElideRight
-                font.pixelSize: 20
+                font.pixelSize: theme.px(20)
                 font.weight: Font.DemiBold
             }
             // Artist (tap → their page; back comes back here) · year · size.
@@ -100,7 +100,7 @@ Item {
                         text: page.album.artist || ""
                         color: artistLink.linked ? theme.accent : theme.textDim
                         elide: Text.ElideRight
-                        font.pixelSize: 13
+                        font.pixelSize: theme.px(13)
                         opacity: artistLink.pressed ? 0.6 : 1
                     }
                     background: null
@@ -110,7 +110,7 @@ Item {
                           + [page.album.year, (tracks ? tracks.summary : "")].filter(s => s).join(" · ")
                     color: theme.textDim
                     elide: Text.ElideRight
-                    font.pixelSize: 13
+                    font.pixelSize: theme.px(13)
                     Layout.fillWidth: false
                 }
                 Item { Layout.fillWidth: true }
