@@ -295,15 +295,17 @@ class BlockHost(QObject):
                 act.triggered.connect(lambda _c=False, n=name, w=where: self.move(n, w))
                 move.addAction(act)
         menu.addSeparator()
-        self._fill_all(menu)
+        self.fill_menu(menu)
         menu.popup(pos)
 
     def menu_all(self, pos, parent: QWidget | None = None) -> None:
         menu = opaque_menu(parent)
-        self._fill_all(menu)
+        self.fill_menu(menu)
         menu.popup(pos)
 
-    def _fill_all(self, menu) -> None:
+    def fill_menu(self, menu) -> None:
+        """Every block (checkable: shown / hidden), the presets, Reset layout —
+        the strip menu and the tray share it."""
         for name, slot in self._slots.items():
             act = QAction(name, menu)
             act.setCheckable(True)

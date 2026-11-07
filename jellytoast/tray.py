@@ -49,6 +49,12 @@ class TrayController(QObject):
         except Exception:
             pass
 
+    def _fill_blocks_menu(self):
+        self.blocks_menu.clear()
+        chrome = getattr(self.main, "_terminal_chrome", None)
+        if chrome is not None:
+            chrome.blocks.fill_menu(self.blocks_menu)
+
     def _build_menu_actions(self):
         # Every QAction must have a parent passed to its constructor; if it's
         # only held by a local variable, the Python wrapper gets garbage-
@@ -89,6 +95,14 @@ class TrayController(QObject):
         self.open_action = QAction(self.tr("🎬  Open jellytoast"), self.menu)
         self.open_action.triggered.connect(lambda: self.bus.open_main_window.emit())
         self.menu.addAction(self.open_action)
+        # The terminal look's blocks (docs/redesign/PLAN.md phase 3): shown,
+        # hidden or reset from the tray too — a floated block is easy to lose
+        # behind other windows. Filled when opened, so it reflects the current
+        # arrangement.
+        chrome = getattr(self.main, "_terminal_chrome", None)
+        if chrome is not None:
+            self.blocks_menu = self.menu.addMenu(self.tr("Blocks"))
+            self.blocks_menu.aboutToShow.connect(self._fill_blocks_menu)
 
         self.menu.addSeparator()
 
