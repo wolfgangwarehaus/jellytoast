@@ -317,8 +317,20 @@ class NowPlayingPage(_PhonePlayerMixin, _LeftPaneMixin, _LyricsMixin, QWidget):
         # more horizontal room, so longer track titles stop truncating.
         self._left_pane = self._build_left_pane()
         self._right_pane = self._build_right_pane()
-        outer.addWidget(self._left_pane, 1)
-        outer.addWidget(self._right_pane, 1)
+        from jellytoast import look as _look
+
+        if _look.terminal():
+            # The terminal look (docs/redesign/PLAN.md): each pane in a
+            # titled block; the blocks follow the panes' compact hiding.
+            from jellytoast.kit import wrap_in_block
+
+            self._left_block = wrap_in_block(self._left_pane, "now playing")
+            self._right_block = wrap_in_block(self._right_pane, "up next")
+            outer.addWidget(self._left_block, 1)
+            outer.addWidget(self._right_block, 1)
+        else:
+            outer.addWidget(self._left_pane, 1)
+            outer.addWidget(self._right_pane, 1)
         self._outer = outer
         # Phone: one-surface player (np_phone); hidden until it applies.
         outer.addWidget(self._build_phone_pane(), 1)

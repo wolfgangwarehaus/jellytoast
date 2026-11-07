@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
     QHBoxLayout,
+    QLabel,
     QLineEdit,
     QPlainTextEdit,
     QPushButton,
@@ -108,6 +109,16 @@ class TerminalChrome(QObject):
         self.top_frame.body.setContentsMargins(1, 1, 1, 1)
         self.top_frame.body.addWidget(win.top_bar)
         layout.addWidget(self.top_frame)
+        # The prompt line: `❯ ~/section` ahead of the library title in the
+        # bar's left cluster (the bar's own controls stay where they are).
+        self.prompt = QLabel("")
+        self.prompt.setFont(dt.font(dt.TYPE_BODY))
+        self.prompt.setTextFormat(Qt.TextFormat.RichText)
+        self.prompt.setStyleSheet("background: transparent; padding: 0 6px 0 2px;")
+        bar_left = win.top_bar.title_label.parentWidget().layout() if hasattr(win.top_bar, "title_label") else None
+        if bar_left is not None:
+            bar_left.insertWidget(bar_left.indexOf(win.top_bar.title_label), self.prompt)
+        self._set_prompt("albums")
 
         # Middle: nav block | content block.
         middle = QHBoxLayout()
@@ -182,8 +193,17 @@ class TerminalChrome(QObject):
         for lbl, row in self.rows.items():
             row.setActive(lbl == label)
         title = label.lower() if label else "library"
-        self.content.setTitle(title)
+        # The Now Playing page brings its own blocks: the frame stays bare.
+        self.content.setTitle("" if on_np else title)
         self.strip.set(crumb="~/" + title)
+        self._set_prompt(title)
+
+    def _set_prompt(self, path: str) -> None:
+        self.prompt.setText(
+            f'<span style="color:{u.ACCENT}">❯</span> '
+            f'<span style="color:{u.TEXT_DIM}">~/</span><span style="color:{u.TEXT}">{path}</span>'
+        )
+        self._prompt_path = path
 
     def _playback(self, state: str) -> None:
         self.strip.set(playback=state)
@@ -206,6 +226,7 @@ class TerminalChrome(QObject):
         for row in self.rows.values():
             row.restyle()
         self.facts.restyle()
+        self._set_prompt(getattr(self, "_prompt_path", "albums"))
         for w in (self.top_frame, self.nav, self.content, self.np_frame, self.strip):
             w.update()
 

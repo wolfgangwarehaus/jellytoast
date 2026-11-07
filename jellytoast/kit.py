@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Callable, Iterable
 
-from PySide6.QtCore import QRect, QRectF, Qt, Signal
+from PySide6.QtCore import QEvent, QObject, QRect, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFontMetrics, QPainter, QPen
 from PySide6.QtWidgets import (
     QFrame,
@@ -277,6 +277,33 @@ class BlockMeter(QWidget):
             p.setBrush(fill if i < lit else track)
             p.drawRect(QRectF(i * (cell + gap), 0, cell, self.height()))
         p.end()
+
+
+class _FollowVisibility(QObject):
+    """Keeps a block shown / hidden with the pane inside it (a page that
+    hides a pane for a narrow layout must take the block with it)."""
+
+    def __init__(self, block: QWidget, pane: QWidget):
+        super().__init__(block)
+        self.block = block
+        pane.installEventFilter(self)
+
+    def eventFilter(self, obj, event):  # noqa: N802
+        if event.type() in (QEvent.Type.Hide, QEvent.Type.HideToParent):
+            self.block.setVisible(False)
+        elif event.type() in (QEvent.Type.Show, QEvent.Type.ShowToParent):
+            self.block.setVisible(True)
+        return False
+
+
+def wrap_in_block(pane: QWidget, title: str, *, margins: tuple[int, int, int, int] = (8, 18, 8, 8)) -> TitledPanel:
+    """A pane the page already built, inside a titled block that follows
+    the pane's visibility. The caller swaps the block into the layout."""
+    block = TitledPanel(title)
+    block.body.setContentsMargins(*margins)
+    block.body.addWidget(pane)
+    _FollowVisibility(block, pane)
+    return block
 
 
 class BlockSlider(u.ScrubbableSlider):
