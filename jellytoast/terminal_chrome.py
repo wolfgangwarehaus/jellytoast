@@ -15,7 +15,17 @@ from __future__ import annotations
 from urllib.parse import urlsplit
 
 from PySide6.QtCore import QEvent, QObject, Qt, QTime, QTimer
-from PySide6.QtWidgets import QHBoxLayout, QPushButton, QWidget
+from PySide6.QtWidgets import (
+    QAbstractSpinBox,
+    QApplication,
+    QComboBox,
+    QHBoxLayout,
+    QLineEdit,
+    QPlainTextEdit,
+    QPushButton,
+    QTextEdit,
+    QWidget,
+)
 
 from jellytoast import design_tokens as dt
 from jellytoast import kit
@@ -38,6 +48,13 @@ SECTIONS: tuple[tuple[str, str, str], ...] = (
 # Below this window width the nav block folds away (the top bar's dropdown
 # still reaches every section).
 NAV_FOLD_WIDTH = 900
+
+# The g-key chords the nav rows promise: `g` then one of these. `/` is
+# search. Both only outside text fields, and only while no popup is up.
+CHORDS: dict[str, str] = {hint.split()[-1]: label for _key, hint, label in SECTIONS}
+CHORD_WINDOW_MS = 1500
+
+_TEXT_WIDGETS = (QLineEdit, QTextEdit, QPlainTextEdit, QAbstractSpinBox, QComboBox)
 
 
 class NavRow(QPushButton):
@@ -133,13 +150,21 @@ class TerminalChrome(QObject):
         bus.playback_stopped.connect(lambda: self._playback(""))
         bus.cast_started.connect(lambda name: self._playback(f"CAST {name}"))
         bus.cast_stopped.connect(lambda: self._playback("PLAY"))
-        bus.offline_mode_changed.connect(lambda off: self.strip.set(mode="OFF" if off else "NOR"))
+        self._mode = "NOR"  # what the strip shows when no chord is pending
+        bus.offline_mode_changed.connect(self._offline)
         bus.theme_changed.connect(self._restyle)
         self._clock = QTimer(self)
         self._clock.setInterval(30_000)
         self._clock.timeout.connect(lambda: self.strip.set(readout=self._readout()))
         self._clock.start()
+        # Key chords: `g` arms for a moment (the strip reads `g…`), the next
+        # letter picks the section; `/` is search. App-level, like Space.
+        self._chord = QTimer(self)
+        self._chord.setSingleShot(True)
+        self._chord.setInterval(CHORD_WINDOW_MS)
+        self._chord.timeout.connect(self._disarm)
         win.installEventFilter(self)
+        QApplication.instance().installEventFilter(self)
         self._fold(win.width())
 
     # ── wiring ──
@@ -187,9 +212,49 @@ class TerminalChrome(QObject):
     def _fold(self, width: int) -> None:
         self.nav.setVisible(width >= NAV_FOLD_WIDTH)
 
+    def _offline(self, off: bool) -> None:
+        self._mode = "OFF" if off else "NOR"
+        if not self._chord.isActive():
+            self.strip.set(mode=self._mode)
+
+    def _disarm(self) -> None:
+        self._chord.stop()
+        self.strip.set(mode=self._mode)
+
+    def _typing(self) -> bool:
+        """A text field (or a popup) has the keys: the chords stand down."""
+        if QApplication.activePopupWidget() is not None:
+            return True
+        focused = QApplication.focusWidget()
+        if focused is None or focused.window() is not self.win:
+            return focused is not None
+        return isinstance(focused, _TEXT_WIDGETS)
+
+    def _key(self, event) -> bool:
+        """True when the chord filter consumed the key."""
+        if event.modifiers() & ~Qt.KeyboardModifier.ShiftModifier or self._typing():
+            return False
+        text = event.text()
+        if self._chord.isActive():
+            self._disarm()
+            label = CHORDS.get(text)
+            if label is not None:
+                self._go(label)
+            return label is not None
+        if text == "g":
+            self._chord.start()
+            self.strip.set(mode="g…")
+            return True
+        if text == "/":
+            self.win._on_nav_requested("search")
+            return True
+        return False
+
     def eventFilter(self, obj, event):  # noqa: N802
         if obj is self.win and event.type() == QEvent.Type.Resize:
             self._fold(event.size().width())
+        elif event.type() == QEvent.Type.KeyPress and self.win.isActiveWindow():
+            return self._key(event)
         return False
 
 

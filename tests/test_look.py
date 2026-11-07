@@ -203,3 +203,62 @@ def test_desktop_chrome_lays_the_window_out_as_blocks(qapp, monkeypatch, isolate
     assert not chrome.nav.isVisible()
     win.close()
     win.deleteLater()
+
+
+def test_desktop_chrome_key_chords(qapp, monkeypatch, isolated_settings):
+    """`g` then a letter picks a section, `/` is search; neither fires while
+    a text field has focus."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QLineEdit, QStackedWidget, QVBoxLayout, QWidget
+
+    from jellytoast import terminal_chrome
+    from jellytoast.player_state import PlayerBus
+
+    monkeypatch.setenv("JT_LOOK", "terminal")
+
+    class Win(QWidget):
+        def __init__(self):
+            super().__init__()
+            self._chrome_layout = QVBoxLayout(self)
+            self.top_bar = QWidget()
+            self.content_stack = QStackedWidget()
+            self.content_stack.addWidget(QWidget())
+            self.np_bar = QWidget()
+            self.field = QLineEdit(self)
+            for w in (self.top_bar, self.content_stack, self.np_bar, self.field):
+                self._chrome_layout.addWidget(w)
+            self.np_page = None
+            self.bus = PlayerBus.get()
+            self.calls = []
+
+        def _tab_for_surface(self, w):
+            return "Albums"
+
+        def _on_tab_requested(self, idx, label):
+            self.calls.append(("tab", label))
+
+        def _on_nav_requested(self, action):
+            self.calls.append(("nav", action))
+
+    win = Win()
+    win.resize(1280, 800)
+    chrome = terminal_chrome.install(win)
+    win.show()
+    qapp.setActiveWindow(win)
+    win.content_stack.setFocus()
+    qapp.processEvents()
+    QTest.keyClick(win.content_stack, Qt.Key.Key_G)
+    assert chrome.strip.mode == "g…"
+    QTest.keyClick(win.content_stack, Qt.Key.Key_S)
+    assert win.calls == [("tab", "Songs")] and chrome.strip.mode == "NOR"
+    QTest.keyClick(win.content_stack, Qt.Key.Key_Slash)
+    assert win.calls[-1] == ("nav", "search")
+    # Typing in a field is left alone.
+    win.field.setFocus()
+    qapp.processEvents()
+    QTest.keyClick(win.field, Qt.Key.Key_G)
+    QTest.keyClick(win.field, Qt.Key.Key_A)
+    assert win.field.text() == "ga" and len(win.calls) == 2
+    win.close()
+    win.deleteLater()
