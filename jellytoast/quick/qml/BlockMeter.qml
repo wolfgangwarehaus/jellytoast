@@ -11,21 +11,39 @@ Item {
     property bool interactive: false
     signal picked(real frac)
 
-    implicitHeight: 10
-    readonly property int lit: Math.round(Math.min(1, Math.max(0, value)) * segments)
+    implicitHeight: theme.terminal ? 18 : 10
+    // Terminal look: one character per cell, as many as fit.
+    readonly property int cells: theme.terminal ? Math.max(1, Math.floor(width / Math.max(1, probe.contentWidth))) : segments
+    readonly property int lit: Math.round(Math.min(1, Math.max(0, value)) * cells)
     readonly property real cell: segments > 0 ? (width - (segments - 1) * 2) / segments : 0
 
+    Text { id: probe; visible: false; text: "·"; font.pixelSize: theme.sizeBody }
     Row {
+        visible: !theme.terminal
         anchors.fill: parent
         spacing: 2
         Repeater {
-            model: root.segments
+            model: theme.terminal ? 0 : root.segments
             Rectangle {
                 required property int index
                 width: root.cell
                 height: root.height
                 color: index < root.lit ? root.fill : root.track
             }
+        }
+    }
+    Row {
+        visible: theme.terminal
+        anchors.verticalCenter: parent.verticalCenter
+        Text {
+            text: "x".repeat(Math.max(0, root.lit - 1)) + (root.lit > 0 ? ">" : "")
+            color: root.fill
+            font.pixelSize: theme.sizeBody
+        }
+        Text {
+            text: "·".repeat(Math.max(0, root.cells - root.lit))
+            color: theme.textFaint
+            font.pixelSize: theme.sizeBody
         }
     }
     MouseArea {

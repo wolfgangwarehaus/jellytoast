@@ -20,6 +20,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from jellytoast import kit as _kit
+from jellytoast import look as _look
 from jellytoast.icon_button import IconButton
 from jellytoast.icons import accent_icon, icon
 
@@ -217,6 +219,10 @@ class NowPlayingBar(QWidget):
             b.setFixedSize(size, size)
             b.setToolTip(tooltip)
             b.setStyleSheet(icon_btn_style)
+            if _look.terminal():
+                b.setMinimumWidth(size)
+                b.setMaximumWidth(16777215)
+                _kit.stamp(b, name)
             return b
 
         # Two views share the bar: this full transport, and (phone width on
@@ -468,8 +474,6 @@ class NowPlayingBar(QWidget):
         # ScrubbableSlider gives click-to-jump in addition to drag-to-
         # scrub; sliderPressed/Released still fire so the existing
         # _is_seeking gate keeps working.
-        from jellytoast import look as _look
-
         if _look.terminal():
             # The terminal look's seek is a block meter (same slider underneath).
             from jellytoast.kit import BlockSlider
@@ -702,6 +706,14 @@ class NowPlayingBar(QWidget):
     _SLEEP_PRESETS = (15, 30, 45, 60, 90)
 
     def _set_play_icon(self, ic) -> None:
+        if _look.terminal():
+            # ``ic`` was built from the state; read the state back instead.
+            np = get_now_playing()
+            name = "pause" if (np.item_id and not np.is_paused) else "play"
+            for b in (self.play_btn, getattr(self, "mini_play_btn", None)):
+                if b is not None:
+                    _kit.stamp(b, name)
+            return
         self.play_btn.setIcon(ic)
         mini = getattr(self, "mini_play_btn", None)
         if mini is not None:
@@ -1009,13 +1021,13 @@ class NowPlayingBar(QWidget):
             accent_icon("favorite_filled") if np.is_favorite else icon("favorite_outline")
         )
         on = self.shuffle_btn.isChecked()
-        self.shuffle_btn.setIcon(accent_icon("shuffle") if on else icon("shuffle"))
+        _kit.stamp(self.shuffle_btn, "shuffle", accent=bool(on))
         if self._repeat_state == "off":
-            self.repeat_btn.setIcon(icon("repeat"))
+            _kit.stamp(self.repeat_btn, "repeat")
         elif self._repeat_state == "all":
-            self.repeat_btn.setIcon(accent_icon("repeat"))
+            _kit.stamp(self.repeat_btn, "repeat", accent=True)
         else:
-            self.repeat_btn.setIcon(accent_icon("repeat_one"))
+            _kit.stamp(self.repeat_btn, "repeat_one", accent=True)
         self.sleep_btn.setIcon(
             accent_icon("moon") if self._sleep_deadline is not None else icon("moon")
         )
@@ -1034,7 +1046,7 @@ class NowPlayingBar(QWidget):
             name = b.property("_jt_icon")
             if not name or b in _accent_state:
                 continue
-            b.setIcon(icon(name))
+            _kit.stamp(b, name)
         # Play / pause glyph reflects playback state.
         self._set_play_icon(
             icon("pause") if (np.item_id and not np.is_paused) else icon("play")
@@ -1507,16 +1519,16 @@ class NowPlayingBar(QWidget):
         self._repeat_state = order[(idx + 1) % 3]
         # off=outline, all=accent-tinted repeat, one=accent-tinted repeat-one
         if self._repeat_state == "off":
-            self.repeat_btn.setIcon(icon("repeat"))
+            _kit.stamp(self.repeat_btn, "repeat")
         elif self._repeat_state == "all":
-            self.repeat_btn.setIcon(accent_icon("repeat"))
+            _kit.stamp(self.repeat_btn, "repeat", accent=True)
         else:
-            self.repeat_btn.setIcon(accent_icon("repeat_one"))
+            _kit.stamp(self.repeat_btn, "repeat_one", accent=True)
         self.repeat_btn.setChecked(self._repeat_state != "off")
         self.bus.repeat_changed.emit(self._repeat_state)
 
     def _on_shuffle_toggled(self, on: bool):
-        self.shuffle_btn.setIcon(accent_icon("shuffle") if on else icon("shuffle"))
+        _kit.stamp(self.shuffle_btn, "shuffle", accent=bool(on))
         self.bus.shuffle_changed.emit(on)
 
     @Slot(str)
@@ -1529,11 +1541,11 @@ class NowPlayingBar(QWidget):
             return
         self._repeat_state = mode
         if mode == "off":
-            self.repeat_btn.setIcon(icon("repeat"))
+            _kit.stamp(self.repeat_btn, "repeat")
         elif mode == "all":
-            self.repeat_btn.setIcon(accent_icon("repeat"))
+            _kit.stamp(self.repeat_btn, "repeat", accent=True)
         else:
-            self.repeat_btn.setIcon(accent_icon("repeat_one"))
+            _kit.stamp(self.repeat_btn, "repeat_one", accent=True)
         self.repeat_btn.setChecked(mode != "off")
 
     @Slot(bool)
@@ -1545,7 +1557,7 @@ class NowPlayingBar(QWidget):
         self.shuffle_btn.blockSignals(True)
         self.shuffle_btn.setChecked(on)
         self.shuffle_btn.blockSignals(False)
-        self.shuffle_btn.setIcon(accent_icon("shuffle") if on else icon("shuffle"))
+        _kit.stamp(self.shuffle_btn, "shuffle", accent=bool(on))
 
     def set_cast_manager(self, cm):
         """Forward the CastManager to the volume button so its popup can

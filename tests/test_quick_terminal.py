@@ -95,7 +95,8 @@ def test_mini_block_and_play_tab(term):
     term.fake_now_playing("Song", "Someone", position_ms=30_000, duration_ms=120_000)
     term.wait_for("termMiniPlay")
     assert term.get("tabPlaying").property("text") in ("PLAY", "PAUSE")
-    assert term.get("termMiniMeter").property("lit") == 12  # 30 s of 120 s over 48 cells
+    meter = term.get("termMiniMeter")
+    assert meter.property("lit") == int(0.25 * meter.property("cells") + 0.5)  # 30 s of 120 s (JS rounds half up)
     # The pages keep clear of the bottom chrome.
     assert term.eval("stack.insetBottom") >= 66 + 44
     term.wait_still("tabPlaying")  # the strip settles once the mini block is in
@@ -123,7 +124,8 @@ def test_now_playing_is_the_block_layout(term):
     # The classic layout never loads under the look.
     assert term.find("npCover", visible=False) is None
     assert term.find("seekBar", visible=False) is None
-    assert term.get("termNpSeek").property("lit") == 10  # a quarter of 40 cells
+    seek = term.get("termNpSeek")
+    assert seek.property("lit") == int(0.25 * seek.property("cells") + 0.5)  # a quarter
     assert term.get("termNpBelow").property("title") == "up next"
     assert term.eval("nowPlaying.surface") == "queue"
     term.tap("termNpLyrics")
@@ -204,7 +206,7 @@ def test_now_playing_blocks_can_be_reordered_or_hidden(term):
     term.eval("prefs.setNpBlocks('hidden')")
     term.wait_until(lambda: term.find("termNpBelow") is None)
     # The long-press sheet lists the three choices.
-    term.long_press("termNpPanel")
+    term.long_press("termNpFacts")  # the block, clear of its buttons
     term.wait_for("npBlockSheet")
     term.tap("npBlocks_below")
     term.wait_until(lambda: term.find("termNpBelow") is not None)

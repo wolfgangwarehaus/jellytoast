@@ -12,13 +12,14 @@ Panel {
     property real insetTop: 0
     property real insetBottom: 0
     // Where a view inside should start / stop (its anchor margins)…
-    readonly property real contentTop: theme.terminal ? insetTop + 8 + 12 : 0
+    readonly property real contentTop: theme.terminal ? insetTop + 8 + 4 : 0
     readonly property real contentBottom: theme.terminal ? insetBottom + 8 + 1 : 0
     readonly property real contentSide: theme.terminal ? 9 : 0
     // …and the view's own top / bottom margins (the chrome insets, classic).
     readonly property real listTop: theme.terminal ? 4 : insetTop
     readonly property real listBottom: theme.terminal ? 4 : insetBottom
 
+    titled: false  // the prompt line already says where you are
     visible: theme.terminal
     anchors.fill: parent
     anchors.topMargin: insetTop + 8

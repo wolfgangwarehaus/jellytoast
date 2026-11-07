@@ -12,6 +12,7 @@ developer-facing history lives in [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
      should stand alone: the Store "What's new" shows just the title (+ first
      sentence in --detail mode). -->
 
+- Terminal look, second pass: the window chrome is drawn in characters — `< > ~ cfg` in the top bar, `[ > play ]` buttons, `rnd |< || >| rpt` transport, `xxxx>····` progress meters; no labels on the blocks and no status bar (the prompt line carries the path and a pending `g…` chord). Now Playing is four modules — art + info (bigger art), up next, lyrics, cava — in resizable splitters; each can move to the other column, float or hide. The mini player follows.
 - Album art can be drawn in characters: Settings → Display → Album art, six styles (shape, tint, ramp, braille, block, palette), in the theme's colours. Live on the phone; the desktop picks it up on the next start.
 - **A new look: Terminal.** Settings → Display → Look. Blocks with their
   names set into the border, a monospace face (JetBrains Mono, bundled),

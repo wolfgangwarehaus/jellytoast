@@ -1,12 +1,13 @@
 """The desktop window's chrome as blocks, under the terminal look
 (docs/redesign/PLAN.md phase 2).
 
-``install(win)`` re-lays the main window: the top bar in a frame, a *nav*
-block on the left (the library sections with their key hints), the content
-stack in a block titled with the section on screen, the transport in a
-*now playing* block, and a status strip along the bottom (``NOR`` ·
-``PLAY`` · the path · server and clock). Every widget the window already
-owns is reused: this is layout and three small widgets, not a new window.
+``install(win)`` re-lays the main window: the top bar in a frame (its
+controls in characters, a ``❯ ~/section`` prompt), a *nav* block on the
+left (the library sections with their key hints, the server facts), the
+content stack in a block, the transport in a block. No labels on the
+blocks and no status strip (august, 2026-11-07): the prompt carries the
+path, a pending ``g…`` chord and ``off``. Every widget the window already
+owns is reused: this is layout and a few small widgets, not a new window.
 Off the look nothing here runs.
 """
 
@@ -14,7 +15,7 @@ from __future__ import annotations
 
 from urllib.parse import urlsplit
 
-from PySide6.QtCore import QEvent, QObject, Qt, QTime, QTimer
+from PySide6.QtCore import QEvent, QObject, Qt, QTimer
 from PySide6.QtWidgets import (
     QAbstractSpinBox,
     QApplication,
@@ -123,9 +124,9 @@ class TerminalChrome(QObject):
         # Middle: nav block | content block.
         middle = QHBoxLayout()
         middle.setSpacing(dt.SPACE_SM)
-        self.nav = kit.TitledPanel("nav")
+        self.nav = kit.TitledPanel("")
         self.nav.setFixedWidth(200)
-        self.nav.body.setContentsMargins(dt.SPACE_SM, dt.SPACE_LG + 2, dt.SPACE_SM, dt.SPACE_SM)
+        self.nav.body.setContentsMargins(dt.SPACE_SM, dt.SPACE_MD, dt.SPACE_SM, dt.SPACE_SM)
         self.nav.body.setSpacing(2)
         self.rows: dict[str, NavRow] = {}
         for key, hint, label in SECTIONS:
@@ -138,34 +139,35 @@ class TerminalChrome(QObject):
         self.nav.body.addWidget(self.facts)
         middle.addWidget(self.nav)
 
-        self.content = kit.TitledPanel("albums")
-        self.content.body.setContentsMargins(1, 12, 1, 1)
+        self.content = kit.TitledPanel("")
+        self.content.body.setContentsMargins(1, 1, 1, 1)
         self.content.body.addWidget(win.content_stack)
         middle.addWidget(self.content, 1)
         layout.addLayout(middle, 1)
 
-        # Bottom: the transport in its block, then the strip.
-        self.np_frame = kit.TitledPanel("transport")
-        self.np_frame.body.setContentsMargins(1, 10, 1, 1)
+        # Bottom: the transport in its block.
+        self.np_frame = kit.TitledPanel("")
+        self.np_frame.body.setContentsMargins(1, 1, 1, 1)
         self.np_frame.body.addWidget(win.np_bar)
         layout.addWidget(self.np_frame)
-        self.strip = kit.StatusStrip()
-        self.strip.set(mode="NOR", playback="", crumb="~/albums", readout=self._readout())
-        layout.addWidget(self.strip)
 
         # Blocks: nav and transport can float, hide and come back (the
-        # content block stays; the strip is where hidden ones are found).
-        from jellytoast.blocks import BlockHost, StripMenuFilter
+        # content block stays; right-click the top frame, or the tray's
+        # Blocks menu, for hidden ones and the presets).
+        from jellytoast.blocks import BlockHost
 
         self.blocks = BlockHost(self)
         self.middle = middle
         self.blocks.add("nav", self.nav, middle, 0,
                         positions={"left": lambda: 0, "right": lambda: middle.count()})
         self.blocks.add("transport", self.np_frame, layout, layout.indexOf(self.np_frame),
-                        positions={"bottom": lambda: layout.indexOf(self.strip), "top": lambda: 1})
-        StripMenuFilter(self.blocks, self.strip)
+                        positions={"bottom": lambda: layout.count(), "top": lambda: 1})
+        self.top_frame.context_requested.connect(lambda pos: self.blocks.menu_all(pos, self.top_frame))
         self.blocks.changed.connect(self._after_blocks_changed)
         self.blocks.restore()
+        # The bars' controls in characters (kit.stamp); again after a theme
+        # change, which re-issues their icons.
+        self._ascii_bars()
 
         win.content_stack.currentChanged.connect(self._sync_section)
         bus = win.bus
@@ -178,10 +180,6 @@ class TerminalChrome(QObject):
         self._mode = "NOR"  # what the strip shows when no chord is pending
         bus.offline_mode_changed.connect(self._offline)
         bus.theme_changed.connect(self._restyle)
-        self._clock = QTimer(self)
-        self._clock.setInterval(30_000)
-        self._clock.timeout.connect(lambda: self.strip.set(readout=self._readout()))
-        self._clock.start()
         # Key chords: `g` arms for a moment (the strip reads `g…`), the next
         # letter picks the section; `/` is search. App-level, like Space.
         self._chord = QTimer(self)
@@ -203,30 +201,57 @@ class TerminalChrome(QObject):
         win = self.win
         current = win.content_stack.currentWidget()
         on_np = getattr(win, "np_page", None) is not None and current is win.np_page
-        if on_np and hasattr(win.np_page, "_left_block"):
-            # The page is built lazily: its blocks join the host when it first shows.
-            outer = win.np_page._outer
-            sides = {"left": lambda: 0, "right": lambda: 1}
-            self.blocks.add("now playing", win.np_page._left_block, outer, 0, 1, positions=sides)
-            self.blocks.add("up next", win.np_page._right_block, outer, 1, 1, positions=sides)
+        if on_np and hasattr(win.np_page, "_np_blocks"):
+            # The page is built lazily: its blocks join the host when it first
+            # shows. Modules: now playing (art + info), up next, lyrics, cava —
+            # the first in the left column, the rest stacked on the right;
+            # each can move to the other column, float or hide.
+            page = win.np_page
+            hs, vs = page._hsplit, page._vsplit
+            # Home first: the three column blocks live on the right.
+            sides = {"right": (vs, lambda: vs.count()), "left": (hs, lambda: 0)}
+            if "now playing" not in self.blocks.names():
+                self.blocks.add("now playing", page._np_blocks["now playing"], hs, 0, 1,
+                                positions={"left": (hs, lambda: 0), "right": (vs, lambda: 0)})
+                for name in ("up next", "lyrics", "cava"):
+                    self.blocks.add(name, page._np_blocks[name], vs, vs.indexOf(page._np_blocks[name]), 1,
+                                    positions=sides)
+                self.blocks.bind_splitter("np", hs)
+                self.blocks.bind_splitter("np-right", vs)
         label = "Now playing" if on_np else (win._tab_for_surface(current) or "")
         for lbl, row in self.rows.items():
             row.setActive(lbl == label)
         title = label.lower() if label else "library"
-        # The Now Playing page brings its own blocks: the frame stays bare.
-        self.content.setTitle("" if on_np else title)
-        self.strip.set(crumb="~/" + title)
         self._set_prompt(title)
 
-    def _set_prompt(self, path: str) -> None:
+    def _set_prompt(self, path: str, note: str = "") -> None:
+        """``❯ ~/path``, plus a note in the accent (a pending chord, ``off``)."""
+        tail = f' <span style="color:{u.ACCENT}">{note}</span>' if note else ""
         self.prompt.setText(
             f'<span style="color:{u.ACCENT}">❯</span> '
-            f'<span style="color:{u.TEXT_DIM}">~/</span><span style="color:{u.TEXT}">{path}</span>'
+            f'<span style="color:{u.TEXT_DIM}">~/</span><span style="color:{u.TEXT}">{path}</span>{tail}'
         )
         self._prompt_path = path
+        self._prompt_note = note
+
+    @property
+    def mode(self) -> str:
+        """What the prompt notes: ``NOR`` (nothing), ``g…`` (a chord pending), ``OFF``."""
+        note = getattr(self, "_prompt_note", "")
+        return "NOR" if not note else ("OFF" if note == "off" else note)
 
     def _playback(self, state: str) -> None:
-        self.strip.set(playback=state)
+        self._playback_state = state  # the transport shows it; kept for the tray
+
+    def _ascii_bars(self) -> None:
+        """Every icon button on the top bar and the transport in characters."""
+        from PySide6.QtWidgets import QPushButton
+
+        for bar in (self.win.top_bar, self.win.np_bar):
+            for b in bar.findChildren(QPushButton):
+                name = b.property("_jt_icon")
+                if name:
+                    kit.stamp(b, name, accent=bool(b.isCheckable() and b.isChecked()))
 
     def _after_blocks_changed(self) -> None:
         """Both Now Playing blocks floating (the *Rice* arrangement) leaves
@@ -255,18 +280,14 @@ class TerminalChrome(QObject):
         kind = "navidrome" if (s.provider_kind or "") == "subsonic" else "jellyfin"
         return [("srv", host), ("via", kind), ("user", s.username or "—")]
 
-    def _readout(self) -> str:
-        from jellytoast.settings import get_settings
-
-        host = urlsplit(get_settings().server_url or "").hostname or "—"
-        return f"{host}  ·  {QTime.currentTime().toString('HH:mm')}"
-
     def _restyle(self) -> None:
         for row in self.rows.values():
             row.restyle()
         self.facts.restyle()
-        self._set_prompt(getattr(self, "_prompt_path", "albums"))
-        for w in (self.top_frame, self.nav, self.content, self.np_frame, self.strip):
+        self._set_prompt(getattr(self, "_prompt_path", "albums"), getattr(self, "_prompt_note", ""))
+        # The bars re-issue their icons on a theme change; after them, ours.
+        QTimer.singleShot(0, self._ascii_bars)
+        for w in (self.top_frame, self.nav, self.content, self.np_frame):
             w.update()
 
     def _fold(self, width: int) -> None:
@@ -275,11 +296,15 @@ class TerminalChrome(QObject):
     def _offline(self, off: bool) -> None:
         self._mode = "OFF" if off else "NOR"
         if not self._chord.isActive():
-            self.strip.set(mode=self._mode)
+            self._note()
+
+    def _note(self, note: str = "") -> None:
+        """The prompt's trailing note: the chord when pending, else offline."""
+        self._set_prompt(getattr(self, "_prompt_path", "albums"), note or ("off" if self._mode == "OFF" else ""))
 
     def _disarm(self) -> None:
         self._chord.stop()
-        self.strip.set(mode=self._mode)
+        self._note()
 
     def _typing(self) -> bool:
         """A text field (or a popup) has the keys: the chords stand down."""
@@ -303,7 +328,7 @@ class TerminalChrome(QObject):
             return label is not None
         if text == "g":
             self._chord.start()
-            self.strip.set(mode="g…")
+            self._note("g…")
             return True
         if text == "/":
             self.win._on_nav_requested("search")

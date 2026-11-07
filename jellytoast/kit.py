@@ -12,7 +12,7 @@ from __future__ import annotations
 from typing import Callable, Iterable
 
 from PySide6.QtCore import QEvent, QObject, QRect, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QFontMetrics, QPainter, QPen
+from PySide6.QtGui import QColor, QFontMetrics, QIcon, QPainter, QPen
 from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
@@ -84,7 +84,7 @@ class TitledPanel(QFrame):
         self.inner.setStyleSheet("QWidget#jtBlockInner { background: transparent; }")
         outer.addWidget(self.inner)
         self.body = QVBoxLayout(self.inner)
-        self.body.setContentsMargins(dt.SPACE_MD, dt.SPACE_LG + 2, dt.SPACE_MD, dt.SPACE_MD)
+        self.body.setContentsMargins(dt.SPACE_MD, dt.SPACE_LG + 2 if title else dt.SPACE_MD, dt.SPACE_MD, dt.SPACE_MD)
         self.body.setSpacing(dt.SPACE_SM)
         self.setFont(dt.font(dt.TYPE_TINY))
 
@@ -141,9 +141,58 @@ class TitledPanel(QFrame):
         p.end()
 
 
+# The terminal look draws its controls in characters: every icon an app
+# button carries has a glyph here (``stamp`` swaps one for the other).
+GLYPHS: dict[str, str] = {
+    "play": ">", "pause": "||", "prev": "|<", "next": ">|",
+    "shuffle": "rnd", "repeat": "rpt", "repeat_one": "rp1",
+    "back": "<", "forward": ">", "home": "~", "settings": "cfg",
+    "search": "/", "more_vert": "...", "more": "...",
+    "win_minimize": "_", "win_maximize": "[]", "win_close": "x",
+    "sort": "srt", "grid": "grd", "list": "lst", "view_grid": "grd", "view_list": "lst",
+    "favorite_outline": "<3", "favorite_filled": "<3", "download": "dl", "downloaded": "ok",
+    "cast": "cast", "moon": "zz", "miniplayer": "mini", "volume": "vol", "volume_muted": "mute",
+    "lyrics": "lyr", "queue": "q", "close": "x", "add": "+", "check": "ok", "chevron_down": "v",
+    "view_tall": "^", "view_flat": "v",
+}
+
+
+def glyph(name: str) -> str:
+    """The characters that stand for icon ``name`` (the name itself when
+    nothing is mapped — better than a blank button)."""
+    return GLYPHS.get(name, name[:4])
+
+
+def stamp(btn: QPushButton, name: str, *, accent: bool = False, size: int = 18) -> None:
+    """Give ``btn`` icon ``name``: the app's icon off the look, its glyph
+    in characters on it (``accent`` lights it in the accent colour). Every
+    place that sets an icon on a control goes through here, so a live
+    theme change re-stamps the same way."""
+    from jellytoast import look
+
+    btn.setProperty("_jt_icon", name)
+    if not look.terminal():
+        btn.setIcon(icons.accent_icon(name) if accent else icons.icon(name))
+        return
+    btn.setIcon(QIcon())
+    btn.setText(glyph(name))
+    btn.setFont(dt.font(dt.TYPE_BODY))
+    fg = u.ACCENT if accent else u.TEXT
+    btn.setStyleSheet(
+        f"QPushButton{{background:transparent;color:{fg};border:1px solid transparent;"
+        f"border-radius:0;padding:0 4px;}}"
+        f"QPushButton:hover{{color:{u.ACCENT};}}"
+        f"QPushButton:pressed{{background:{u.WASH_PRESSED};}}"
+        f"QPushButton:focus{{border:1px solid {u.ACCENT};}}"
+        f"QPushButton:checked{{color:{u.ACCENT};}}"
+    )
+
+
 class SquareButton(QPushButton):
     """The kit's button: square, bordered; ``filled`` = the accent tier,
-    ``ghost`` = no border. 32 px tall on the desktop."""
+    ``ghost`` = no border. 32 px tall on the desktop. Under the terminal
+    look it reads as text in brackets — ``[ play ]`` — no border, the
+    filled tier in the accent."""
 
     def __init__(
         self,
@@ -165,6 +214,11 @@ class SquareButton(QPushButton):
         self.restyle()
 
     def restyle(self) -> None:
+        from jellytoast import look
+
+        if look.terminal():
+            self._restyle_ascii()
+            return
         if self._icon_name:
             ink = u.TEXT if not self.filled else self._on_accent()
             self.setIcon(icons.icon(self._icon_name, ink, ink, 18))
@@ -182,6 +236,32 @@ class SquareButton(QPushButton):
             f"QPushButton:pressed{{background:{u.ACCENT_DEEP if self.filled else u.WASH_PRESSED};}}"
             f"QPushButton:focus{{border:1px solid {u.ACCENT};}}"
         )
+
+    def _restyle_ascii(self) -> None:
+        self.setIcon(QIcon())
+        label = self._label if hasattr(self, "_label") else self.text()
+        self._label = label
+        inner = glyph(self._icon_name) if self._icon_name else label
+        if self._icon_name and label:
+            inner = f"{glyph(self._icon_name)} {label}"
+        QPushButton.setText(self, f"[ {inner} ]" if inner else "")
+        fg = u.ACCENT if self.filled else (u.TEXT_DIM if self.ghost else u.TEXT)
+        weight = "font-weight:600;" if self.filled else ""
+        self.setStyleSheet(
+            f"QPushButton{{background:transparent;color:{fg};border:1px solid transparent;"
+            f"border-radius:0;padding:0 4px;{weight}}}"
+            f"QPushButton:hover{{color:{u.ACCENT};}}"
+            f"QPushButton:pressed{{background:{u.WASH_PRESSED};}}"
+            f"QPushButton:focus{{border:1px solid {u.ACCENT};}}"
+        )
+
+    def setText(self, text: str) -> None:  # noqa: N802
+        self._label = text
+        super().setText(text)
+        from jellytoast import look
+
+        if look.terminal():
+            self._restyle_ascii()
 
     @staticmethod
     def _on_accent() -> str:
@@ -266,7 +346,7 @@ class BlockMeter(QWidget):
         self.segments = max(1, segments)
         self._fill = fill or (lambda: u.ACCENT)
         self.interactive = interactive
-        self.setFixedHeight(10)
+        self.setFixedHeight(16)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         if interactive:
             self.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -295,6 +375,9 @@ class BlockMeter(QWidget):
 
     def paintEvent(self, event):  # noqa: N802
         p = QPainter(self)
+        if paint_char_meter(p, self.rect(), self._value, self._fill()):
+            p.end()
+            return
         gap = 2
         w = self.width()
         cell = (w - (self.segments - 1) * gap) / self.segments
@@ -306,6 +389,36 @@ class BlockMeter(QWidget):
             p.setBrush(fill if i < lit else track)
             p.drawRect(QRectF(i * (cell + gap), 0, cell, self.height()))
         p.end()
+
+
+MeterChars = tuple[str, str, str]
+METER_CHARS: MeterChars = ("x", ">", "·")  # played, head, to come
+
+
+def paint_char_meter(p: QPainter, rect: QRect, value: float, fill_css: str) -> bool:
+    """The terminal look's meter: a run of ``x`` for what's played, ``>``
+    at the head, ``·`` for what's left, one character per cell. False off
+    the look (the caller paints its blocks)."""
+    from jellytoast import look
+
+    if not look.terminal():
+        return False
+    font = dt.font(dt.TYPE_BODY)
+    p.setFont(font)
+    fm = QFontMetrics(font)
+    adv = max(1, fm.horizontalAdvance(METER_CHARS[2]))
+    n = max(1, rect.width() // adv)
+    v = min(1.0, max(0.0, float(value)))
+    lit = round(v * n)
+    done, head, rest = METER_CHARS
+    text_done = done * max(0, lit - 1) + (head if lit > 0 else "")
+    text_rest = rest * (n - lit)
+    flags = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+    p.setPen(_qc(fill_css))
+    p.drawText(rect, flags, text_done)
+    p.setPen(line_color().lighter(140))
+    p.drawText(QRect(rect.x() + lit * adv, rect.y(), rect.width() - lit * adv, rect.height()), flags, text_rest)
+    return True
 
 
 class _FollowVisibility(QObject):
@@ -355,12 +468,15 @@ class BlockSlider(u.ScrubbableSlider):
         super().__init__(*args, **kwargs)
         self.segments = max(1, segments)
         self._fill = fill or (lambda: u.ACCENT)
-        self.setFixedHeight(12)
+        self.setFixedHeight(16)
 
     def paintEvent(self, event):  # noqa: N802
         p = QPainter(self)
         span = max(1, self.maximum() - self.minimum())
         frac = (self.sliderPosition() - self.minimum()) / span
+        if paint_char_meter(p, self.rect(), frac, self._fill()):
+            p.end()
+            return
         gap = 2
         cell = (self.width() - (self.segments - 1) * gap) / self.segments
         lit = round(frac * self.segments)
@@ -503,6 +619,54 @@ class FetchBlock(QWidget):
         for kl, vl in self._labels:
             kl.setStyleSheet(f"color:{u.SECOND};background:transparent;")
             vl.setStyleSheet(f"color:{u.TEXT};background:transparent;")
+
+
+class CavaView(QWidget):
+    """The Now Playing *cava* module: ``CavaBars`` fed by the player's
+    FFT bands (``PlayerBus.visualizer_bands_changed``). The engine — an
+    in-process decode of the stream, ~12 %/core — runs only while the view
+    is on screen, so a hidden or floated-then-closed block costs nothing."""
+
+    def __init__(self, parent: QWidget | None = None):
+        super().__init__(parent)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        self.bars = CavaBars([0.0] * 32)
+        self.bars.gap = 2
+        lay.addWidget(self.bars)
+        self._engine = None
+        self._shown: list[float] = [0.0] * 32
+        from jellytoast.player_state import PlayerBus
+
+        PlayerBus.get().visualizer_bands_changed.connect(self._on_bands)
+
+    def _on_bands(self, bands) -> None:
+        if not bands or not self.isVisible():
+            return
+        n = len(self._shown)
+        raw = [min(1.0, max(0.0, float(v))) for v in bands[:n]] + [0.0] * max(0, n - len(bands))
+        # Quick rise, slow fall: what makes cava read as alive.
+        self._shown = [max(r, s * 0.82) for r, s in zip(raw, self._shown, strict=True)]
+        self.bars.setLevels(self._shown)
+
+    def showEvent(self, e):  # noqa: N802
+        super().showEvent(e)
+        if self._engine is None:
+            try:
+                from jellytoast.visualizer import VisualizerEngine
+
+                self._engine = VisualizerEngine(parent=self)
+            except Exception:
+                self._engine = False  # no audio tap here (tests, no numpy)
+        if self._engine:
+            self._engine.start()
+
+    def hideEvent(self, e):  # noqa: N802
+        super().hideEvent(e)
+        if self._engine:
+            self._engine.stop()
+            self._shown = [0.0] * len(self._shown)
+            self.bars.setLevels(self._shown)
 
 
 class CavaBars(QWidget):

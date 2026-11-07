@@ -9,6 +9,9 @@ import QtQuick.Controls
 Item {
     id: root
     property string title: ""
+    // Off: the frame draws no label even with a title set (page frames and
+    // the Now Playing modules; a home rail keeps its name).
+    property bool titled: true
     property int padding: 12
     // Glass (Settings → Frosted glass) under the look: the fill lets the
     // backdrop through; the title keeps a solid base so the border line
@@ -31,11 +34,11 @@ Item {
         id: body
         anchors.fill: parent
         anchors.margins: root.padding
-        anchors.topMargin: root.padding + (root.title !== "" ? 6 : 0)
+        anchors.topMargin: root.padding + (root.title !== "" && root.titled ? 6 : 0)
     }
     Label {
         objectName: "panelTitle"
-        visible: root.title !== ""
+        visible: root.title !== "" && root.titled
         anchors.horizontalCenter: parent.horizontalCenter
         y: -Math.round(height / 2)
         text: theme.terminal ? "┤ " + root.title + " ├" : root.title

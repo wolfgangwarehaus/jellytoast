@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 
 from PySide6.QtCore import QEvent, QObject, QPoint, QRect, Qt, Signal
 from PySide6.QtGui import QAction
-from PySide6.QtWidgets import QBoxLayout, QSizeGrip, QWidget
+from PySide6.QtWidgets import QBoxLayout, QSizeGrip, QSplitter, QWidget
 
 from jellytoast import kit
 from jellytoast.ui_helpers import opaque_menu
@@ -84,20 +84,48 @@ class FloatingBlock(kit.TitledPanel):
         super().closeEvent(e)
 
 
+def _remove(holder, w: QWidget) -> None:
+    """Take ``w`` out of a box layout or a splitter (a splitter has no
+    removeWidget: reparenting is how a widget leaves one)."""
+    if isinstance(holder, QSplitter):
+        if w.parent() is holder:
+            w.setParent(None)
+    else:
+        holder.removeWidget(w)
+
+
+def _insert(holder, index: int, w: QWidget, stretch: int = 0) -> None:
+    if isinstance(holder, QSplitter):
+        holder.insertWidget(min(index, holder.count()), w)
+        if stretch:
+            holder.setStretchFactor(holder.indexOf(w), stretch)
+    else:
+        holder.insertWidget(min(index, holder.count()), w, stretch)
+
+
 @dataclass
 class _Slot:
     name: str
     block: kit.TitledPanel
-    layout: QBoxLayout
+    layout: QBoxLayout | QSplitter
     index: int
     stretch: int
     state: str = DOCKED
     window: FloatingBlock | None = None
     geom: list[int] = field(default_factory=list)
     # Named places the block can dock at → the layout index to insert at
-    # (computed when moving, since neighbours shift). The first is home.
+    # (computed when moving, since neighbours shift), or ``(holder, index
+    # callable)`` for a place in another layout / splitter. The first is home.
     positions: dict = field(default_factory=dict)
     pos: str = ""
+
+    def where(self, pos: str):
+        """``(holder, index)`` for a named position."""
+        target = self.positions[pos]
+        if isinstance(target, tuple):
+            holder, at = target
+            return holder, int(at())
+        return self.layout, int(target())
 
 
 class BlockHost(QObject):
@@ -149,9 +177,10 @@ class BlockHost(QObject):
             return
         if slot.state != DOCKED:
             self.dock(name)
-        slot.layout.removeWidget(slot.block)
-        target = int(slot.positions[pos]())
-        slot.layout.insertWidget(min(target, slot.layout.count()), slot.block, slot.stretch)
+        holder, target = slot.where(pos)
+        _remove(slot.layout, slot.block)
+        _insert(holder, target, slot.block, slot.stretch)
+        slot.layout = holder
         slot.pos = pos
         self._save()
 
@@ -172,7 +201,7 @@ class BlockHost(QObject):
         if slot.state == HIDDEN:
             slot.block.setVisible(True)
         inner = self._take_out(slot)
-        win = FloatingBlock(slot.block.title(), inner)
+        win = FloatingBlock(slot.block.title() or name, inner)
         win.dock_requested.connect(lambda n=name: self.dock(n))
         if len(slot.geom) == 4:
             win.setGeometry(QRect(*slot.geom))
@@ -225,8 +254,21 @@ class BlockHost(QObject):
         slot.block.put_inner(inner)
         slot.block.setVisible(True)
 
+    # ── splitters: a block's size in a row / column persists too ──
+    def bind_splitter(self, key: str, splitter: QSplitter) -> None:
+        """Remember ``splitter``'s sizes under ``key`` (``"_split:<key>"`` in
+        the saved layout) and put the saved sizes back now."""
+        from jellytoast.settings import get_settings
+
+        self._splitters = getattr(self, "_splitters", {})
+        self._splitters[key] = splitter
+        saved = (get_settings().block_layout or {}).get(f"_split:{key}")
+        if isinstance(saved, list) and len(saved) == splitter.count() and all(isinstance(v, int) for v in saved):
+            splitter.setSizes(saved)
+        splitter.splitterMoved.connect(lambda *_a: self._save(quiet=True))
+
     # ── persistence ──
-    def _save(self) -> None:
+    def _save(self, quiet: bool = False) -> None:
         from jellytoast.settings import get_settings
 
         layout = {}
@@ -235,8 +277,11 @@ class BlockHost(QObject):
             if slot.state == FLOATING and slot.window is not None:
                 geom = list(slot.window.geometry().getRect())
             layout[name] = {"state": slot.state, "geom": geom, "pos": slot.pos}
+        for key, sp in getattr(self, "_splitters", {}).items():
+            layout[f"_split:{key}"] = [int(v) for v in sp.sizes()]
         get_settings().block_layout = layout
-        self.changed.emit()
+        if not quiet:
+            self.changed.emit()
 
     def restore(self) -> None:
         self._restored = True

@@ -380,6 +380,7 @@ class JtTopBar(QWidget):
         self.search_btn.setFixedSize(34, 34)
         self.search_btn.setToolTip(self.tr("Search"))
         self.search_btn.setStyleSheet(self._search_btn_qss())
+        self.search_btn.setProperty("_jt_icon", "search")
         self.search_btn.clicked.connect(lambda: self.nav_requested.emit("search"))
         right_layout.addWidget(self.search_btn)
 
@@ -899,7 +900,9 @@ class JtTopBar(QWidget):
         self._view_mode = "list" if self._view_mode == "grid" else "grid"
         # The visible icon reflects the *current* mode (Apple Music
         # convention), not what clicking will switch to.
-        self.view_mode_btn.setIcon(icon(self._view_mode))
+        from jellytoast import kit as _kit
+
+        _kit.stamp(self.view_mode_btn, self._view_mode)
         self.view_mode_changed.emit(self._view_mode)
 
     @staticmethod
@@ -1109,6 +1112,15 @@ class JtTopBar(QWidget):
         # can re-issue the icon in the new tint on theme_changed.
         b.setProperty("_jt_icon", name)
         self._icon_buttons.append(b)
+        from jellytoast import look as _look
+
+        if _look.terminal():
+            # The terminal look: the glyph in characters, as wide as it needs.
+            from jellytoast import kit as _kit
+
+            b.setMinimumSize(34, 34)
+            b.setMaximumSize(16777215, 34)
+            _kit.stamp(b, name)
         return b
 
     @staticmethod
@@ -1205,15 +1217,17 @@ class JtTopBar(QWidget):
         # Icon buttons — back / fwd / home / settings / shuffle / view
         # mode / sort. Re-stamp the pill QSS and re-issue the glyph in
         # the new tint (the QIcon is baked at construction).
+        from jellytoast import kit as _kit
+
         for b in self._icon_buttons:
             b.setStyleSheet(self._icon_btn_qss())
             name = b.property("_jt_icon")
             if name:
-                b.setIcon(icon(name))
+                _kit.stamp(b, name)
         # view_mode_btn's glyph is state-driven (list / grid) — re-issue
         # from the current mode rather than the construction-time tag.
         if hasattr(self, "view_mode_btn"):
-            self.view_mode_btn.setIcon(icon(self._view_mode))
+            _kit.stamp(self.view_mode_btn, self._view_mode)
         # View dropdown + search button — bespoke QSS + their own icons.
         if hasattr(self, "view_btn"):
             self.view_btn.setStyleSheet(self._view_btn_qss())

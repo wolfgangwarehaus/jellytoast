@@ -48,6 +48,7 @@ from PySide6.QtWidgets import (
 )
 
 from jellytoast import disk_cache
+from jellytoast import look as _look_mod
 from jellytoast.async_io import run_async
 from jellytoast.design_tokens import (
     BTN_ICON,
@@ -320,14 +321,53 @@ class NowPlayingPage(_PhonePlayerMixin, _LeftPaneMixin, _LyricsMixin, QWidget):
         from jellytoast import look as _look
 
         if _look.terminal():
-            # The terminal look (docs/redesign/PLAN.md): each pane in a
-            # titled block; the blocks follow the panes' compact hiding.
-            from jellytoast.kit import wrap_in_block
+            # The terminal look (docs/redesign/PLAN.md): the page is four
+            # modules — now playing (art + info), up next, lyrics, cava —
+            # each a block; art + info on the left, the rest stacked on the
+            # right, with splitters between them so they can be resized.
+            # terminal_chrome registers them with the block host (move,
+            # float, hide, presets). The lyrics scroll leaves the left pane
+            # for its own block; the visualizer is kit.CavaView.
+            from PySide6.QtWidgets import QSplitter
 
-            self._left_block = wrap_in_block(self._left_pane, "now playing")
-            self._right_block = wrap_in_block(self._right_pane, "up next")
-            outer.addWidget(self._left_block, 1)
-            outer.addWidget(self._right_block, 1)
+            from jellytoast import kit
+
+            self._left_v.removeWidget(self._lyrics_scroll)
+            lyrics_block = kit.wrap_in_block(self._lyrics_scroll, "", margins=(4, 8, 4, 8))
+            self._cava = kit.CavaView()
+            cava_block = kit.TitledPanel("")
+            cava_block.body.setContentsMargins(8, 8, 8, 8)
+            cava_block.body.addWidget(self._cava)
+            self._np_blocks = {
+                "now playing": kit.wrap_in_block(self._left_pane, "", margins=(12, 12, 12, 12)),
+                "up next": kit.wrap_in_block(self._right_pane, "", margins=(8, 10, 8, 8)),
+                "lyrics": lyrics_block,
+                "cava": cava_block,
+            }
+            self._left_block = self._np_blocks["now playing"]
+            self._right_block = self._np_blocks["up next"]
+            self._vsplit = QSplitter(Qt.Orientation.Vertical)
+            self._vsplit.setChildrenCollapsible(False)
+            for name in ("up next", "lyrics", "cava"):
+                self._vsplit.addWidget(self._np_blocks[name])
+            self._vsplit.setStretchFactor(0, 3)
+            self._vsplit.setStretchFactor(1, 2)
+            self._vsplit.setStretchFactor(2, 1)
+            self._hsplit = QSplitter(Qt.Orientation.Horizontal)
+            self._hsplit.setChildrenCollapsible(False)
+            self._hsplit.addWidget(self._left_block)
+            self._hsplit.addWidget(self._vsplit)
+            self._hsplit.setStretchFactor(0, 1)
+            self._hsplit.setStretchFactor(1, 1)
+            # First-run proportions (the saved sizes come back through the
+            # block host): art | column, and up next over lyrics over cava.
+            self._hsplit.setSizes([500, 500])
+            self._vsplit.setSizes([500, 300, 220])
+            for sp in (self._hsplit, self._vsplit):
+                sp.setHandleWidth(SPACE_SM)
+                sp.setStyleSheet("QSplitter::handle { background: transparent; }")
+            outer.addWidget(self._hsplit, 1)
+            self._left_pane.setMinimumHeight(0)
         else:
             outer.addWidget(self._left_pane, 1)
             outer.addWidget(self._right_pane, 1)
@@ -546,7 +586,14 @@ class NowPlayingPage(_PhonePlayerMixin, _LeftPaneMixin, _LyricsMixin, QWidget):
             self._phone_apply_surface()
             return
         side = type(self).COVER_SIZE
-        if getattr(self, "_is_compact", False):
+        if hasattr(self, "_hsplit") and not getattr(self, "_is_compact", False):
+            # Terminal look: the art fills its block (august: bigger art),
+            # within what the block's height leaves for the info below.
+            block = self._left_block
+            avail_w = block.width() - 2 * 12 - 2 * 20
+            avail_h = block.height() - 2 * 12 - 170
+            side = max(side, min(560, avail_w, avail_h))
+        elif getattr(self, "_is_compact", False):
             sharing = self._lyrics_scroll.isVisibleTo(self._left_pane) or (
                 self._visualizer_widget is not None
                 and self._visualizer_widget.isVisibleTo(self._left_pane)
@@ -614,11 +661,12 @@ class NowPlayingPage(_PhonePlayerMixin, _LeftPaneMixin, _LyricsMixin, QWidget):
         # means there's no visible frame around it on a fractional-DPR
         # screen where the pixmap can fall a hair short of COVER_SIZE.
         self._cover.setStyleSheet("background: transparent;")
-        shadow = QGraphicsDropShadowEffect(self._cover)
-        shadow.setBlurRadius(32)
-        shadow.setColor(QColor(0, 0, 0, 115))  # ≈ rgba(0,0,0,0.45)
-        shadow.setOffset(0, 12)
-        self._cover.setGraphicsEffect(shadow)
+        if not _look_mod.terminal():  # the terminal look: flat, square art
+            shadow = QGraphicsDropShadowEffect(self._cover)
+            shadow.setBlurRadius(32)
+            shadow.setColor(QColor(0, 0, 0, 115))  # ≈ rgba(0,0,0,0.45)
+            shadow.setOffset(0, 12)
+            self._cover.setGraphicsEffect(shadow)
 
         # Heart + download are hover-revealed corner overlays on the
         # cover itself — BR is the favorite heart, BL is the download
@@ -1064,7 +1112,7 @@ class NowPlayingPage(_PhonePlayerMixin, _LeftPaneMixin, _LyricsMixin, QWidget):
             if self._preview_meta:
                 dpr = dpr_bucket(screen_dpr(self))
                 target_phys = max(self.COVER_SIZE, int(round(self.COVER_SIZE * dpr)))
-                radius_phys = int(round(12 * dpr))
+                radius_phys = int(round((0 if _look_mod.terminal() else 12) * dpr))
                 server_px = max(512, target_phys)
                 cover_url = self.api.get_image_url(self._preview_id, "Primary", server_px)
                 if cover_url:
@@ -1155,7 +1203,7 @@ class NowPlayingPage(_PhonePlayerMixin, _LeftPaneMixin, _LyricsMixin, QWidget):
         # Wayland fractional-scale jitter.
         dpr = dpr_bucket(screen_dpr(self))
         target_phys = max(self.COVER_SIZE, int(round(self.COVER_SIZE * dpr)))
-        radius_phys = int(round(12 * dpr))
+        radius_phys = int(round((0 if _look_mod.terminal() else 12) * dpr))
         server_px = max(512, target_phys)
         url = self.api.get_image_url(image_id, "Primary", server_px)
         if not url:
@@ -1340,7 +1388,7 @@ class NowPlayingPage(_PhonePlayerMixin, _LeftPaneMixin, _LyricsMixin, QWidget):
             return
         dpr = dpr_bucket(screen_dpr(self))
         target_phys = max(self.COVER_SIZE, int(round(self.COVER_SIZE * dpr)))
-        radius_phys = int(round(12 * dpr))
+        radius_phys = int(round((0 if _look_mod.terminal() else 12) * dpr))
         load_image_async(
             f"radio:{url}|nppage",
             url,
@@ -1414,7 +1462,7 @@ class NowPlayingPage(_PhonePlayerMixin, _LeftPaneMixin, _LyricsMixin, QWidget):
             # stays larger than the physical render target.
             dpr = dpr_bucket(screen_dpr(self))
             target_phys = max(self.COVER_SIZE, int(round(self.COVER_SIZE * dpr)))
-            radius_phys = int(round(12 * dpr))
+            radius_phys = int(round((0 if _look_mod.terminal() else 12) * dpr))
             server_px = max(512, target_phys)
             url = self.api.get_image_url(image_id, "Primary", server_px)
             load_image_async(
@@ -2145,7 +2193,7 @@ class NowPlayingPage(_PhonePlayerMixin, _LeftPaneMixin, _LyricsMixin, QWidget):
         # same album.
         dpr = dpr_bucket(screen_dpr(self))
         target_phys = max(self.COVER_SIZE, int(round(self.COVER_SIZE * dpr)))
-        radius_phys = int(round(12 * dpr))
+        radius_phys = int(round((0 if _look_mod.terminal() else 12) * dpr))
         server_px = max(512, target_phys)
         cover_url = self.api.get_image_url(item_id, "Primary", server_px)
         if cover_url:

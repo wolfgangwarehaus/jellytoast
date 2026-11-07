@@ -358,6 +358,26 @@ ASCII album art engine (other session's prototype) is in as a setting.
 Rig-only oddity, unverified in a real window: `SettingsDialog.show_page`
 selects the nav row but the lazy page build didn't follow offscreen.
 
+## 6f. august's notes round (2026-11-07)
+
+From the first live look at the desktop: "more terminal". Done on both UIs:
+top bar and every icon button in characters (`kit.GLYPHS`, `kit.stamp`:
+one path for icon-or-glyph, so a theme change re-stamps the same way);
+`SquareButton` as `[ > play ]`; meters as `xxxx>····` (`kit.paint_char_meter`,
+`BlockMeter.qml`); block labels off (`TitledPanel("")`, `Panel.titled`) —
+home rails keep theirs; the desktop status strip is gone (the prompt notes
+`g…` / `off`; the blocks menu is the top frame's right-click and the tray).
+Now Playing on the desktop is four modules in splitters (`_hsplit` art+info |
+`_vsplit` up next / lyrics / cava), registered with the block host with
+`right` / `left` positions; splitter sizes persist as `_split:<key>` in the
+block layout; `kit.CavaView` runs the FFT engine only while shown; the art
+grows with its block, square and flat. Lyrics / visualizer toggles are off
+under the look (they're blocks).
+
+The mini player follows (glyph buttons, a character meter, a square body).
+Left: the `[ ]` buttons on the desktop settings dialog; a drag-handle look
+for the splitters (they're invisible 8 px gaps now).
+
 **Then: 0.3.0.**
 
 ## 7. Open

@@ -20,6 +20,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from jellytoast import kit as _kit
+from jellytoast import look as _look
 from jellytoast.design_tokens import RADIUS_WINDOW, TYPE_CAPTION, TYPE_TINY, rad, type_qss
 from jellytoast.icon_button import IconButton
 from jellytoast.icons import accent_icon, icon
@@ -50,7 +52,7 @@ QWIDGETSIZE_MAX = 16777215
 # Window-body corner radius — matched to the host OS (see RADIUS_WINDOW).
 # Also rounds the mini player's left-edge album art so its corners sit
 # flush with the body.
-BODY_RADIUS = RADIUS_WINDOW
+BODY_RADIUS = RADIUS_WINDOW  # 0 under the terminal look (design_tokens.rad)
 
 
 def _round_all_corners(pix: QPixmap, radius: int) -> QPixmap:
@@ -189,6 +191,11 @@ def _icon_button(
     btn.setIconSize(QSize(isz, isz))
     btn.setFixedSize(size, size)
     btn.setStyleSheet(_icon_btn_qss())
+    if _look.terminal():
+        # The terminal look: the glyph in characters, as wide as it needs.
+        btn.setMinimumSize(size, size)
+        btn.setMaximumSize(16777215, size)
+        _kit.stamp(btn, name, accent=accent)
     return btn
 
 
@@ -261,7 +268,7 @@ class _CompactBar(QWidget):
         # so any surface (bar / mini compact / mini expanded /
         # now-playing page) reflects the current state.
         self.fav_btn = CoverOverlayButton(self.thumb, size=24, margin=6, bordered=False)
-        self.fav_btn.setIcon(icon("favorite_outline"))
+        _kit.stamp(self.fav_btn, "favorite_outline")
         self.fav_btn.setIconSize(QSize(13, 13))
         self.fav_btn.setToolTip(self.tr("Favorite"))
         self.fav_btn.clicked.connect(self._toggle_favorite)
@@ -315,8 +322,8 @@ class _CompactBar(QWidget):
         progress_row = QHBoxLayout()
         progress_row.setContentsMargins(0, 0, 0, 0)
         progress_row.setSpacing(0)
-        self.progress = ScrubbableSlider(Qt.Orientation.Horizontal)
-        self.progress.setFixedHeight(2)
+        self.progress = _kit.BlockSlider(Qt.Orientation.Horizontal) if _look.terminal() else ScrubbableSlider(Qt.Orientation.Horizontal)
+        self.progress.setFixedHeight(16 if _look.terminal() else 2)
         self.progress.setRange(0, 1000)
         self.progress.setStyleSheet(_panel_progress_qss())
         self.progress.sliderMoved.connect(self._on_seek)
@@ -423,7 +430,7 @@ class _CompactBar(QWidget):
         np = get_now_playing()
         if np.item_id != item_id:
             return
-        self.fav_btn.setIcon(accent_icon("favorite_filled") if fav else icon("favorite_outline"))
+        _kit.stamp(self.fav_btn, "favorite_filled" if fav else "favorite_outline", accent=bool(fav))
 
 
 # ── Expanded mode ────────────────────────────────────────────────────────────
@@ -469,7 +476,7 @@ class _ExpandedPanel(QWidget):
         # cover is much larger and the user has more room to land
         # precisely.
         self.fav_btn = CoverOverlayButton(self.cover, size=28, margin=10, bordered=False)
-        self.fav_btn.setIcon(icon("favorite_outline"))
+        _kit.stamp(self.fav_btn, "favorite_outline")
         self.fav_btn.setIconSize(QSize(16, 16))
         self.fav_btn.setToolTip(self.tr("Favorite"))
         self.fav_btn.clicked.connect(self._toggle_favorite)
@@ -516,8 +523,8 @@ class _ExpandedPanel(QWidget):
         progress_row = QHBoxLayout()
         progress_row.setContentsMargins(0, 0, 0, 0)
         progress_row.setSpacing(0)
-        self.progress = ScrubbableSlider(Qt.Orientation.Horizontal)
-        self.progress.setFixedHeight(2)
+        self.progress = _kit.BlockSlider(Qt.Orientation.Horizontal) if _look.terminal() else ScrubbableSlider(Qt.Orientation.Horizontal)
+        self.progress.setFixedHeight(16 if _look.terminal() else 2)
         self.progress.setRange(0, 1000)
         self.progress.setStyleSheet(_panel_progress_qss())
         self.progress.sliderMoved.connect(self._on_seek)
@@ -614,7 +621,7 @@ class _ExpandedPanel(QWidget):
         np = get_now_playing()
         if np.item_id != item_id:
             return
-        self.fav_btn.setIcon(accent_icon("favorite_filled") if fav else icon("favorite_outline"))
+        _kit.stamp(self.fav_btn, "favorite_filled" if fav else "favorite_outline", accent=bool(fav))
 
 
 # ── The mini player itself ──────────────────────────────────────────────────
@@ -805,7 +812,7 @@ class FloatingMiniPlayer(QWidget):
         co_layout.setContentsMargins(0, 0, 0, 0)
         co_layout.setSpacing(0)
         self.close_btn = IconButton()
-        self.close_btn.setIcon(icon("win_close"))
+        _kit.stamp(self.close_btn, "win_close")
         self.close_btn.setIconSize(QSize(12, 12))
         self.close_btn.setFixedSize(_CLOSE_BTN_SIZE, _CLOSE_BTN_SIZE)
         # Tagged so _reapply_theme re-issues the glyph in the new tint.
@@ -1230,7 +1237,7 @@ class FloatingMiniPlayer(QWidget):
             self.setFixedSize(*self.COMPACT_SIZE)
             self.stack.setCurrentIndex(0)
             # Compact now → the toggle grows to the tall album view.
-            self.toggle_btn.setIcon(icon("view_tall"))
+            _kit.stamp(self.toggle_btn, "view_tall")
             # Track the current glyph so _reapply_theme's restamp loop
             # re-issues the RIGHT mode icon on a live theme switch
             # (without this the property stays stale and the glyph flips).
@@ -1256,7 +1263,7 @@ class FloatingMiniPlayer(QWidget):
             self.resize(w, w + self.EXPANDED_BOTTOM_DELTA)
             self.stack.setCurrentIndex(1)
             # Expanded now → the toggle collapses to the flat bar.
-            self.toggle_btn.setIcon(icon("view_flat"))
+            _kit.stamp(self.toggle_btn, "view_flat")
             self.toggle_btn.setProperty("_jt_icon", "view_flat")
             # Expanded: circular disc — the X floats over the cover.
             self.close_btn.setStyleSheet(_close_btn_qss())
@@ -1460,19 +1467,16 @@ class FloatingMiniPlayer(QWidget):
             if not name or btn in state_btns:
                 continue
             accent = bool(btn.property("_jt_icon_accent"))
-            btn.setIcon(accent_icon(name) if accent else icon(name))
+            _kit.stamp(btn, name, accent=accent)
 
         # 3. Play + favorite — state-driven glyphs, re-issued in tint.
         #    Play shows accent only in the never-played-yet state.
         for panel in (self.compact, self.expanded):
             if not playing:
-                panel.play_btn.setIcon(accent_icon("play"))
+                _kit.stamp(panel.play_btn, "play", accent=True)
             else:
-                panel.play_btn.setIcon(icon("play" if np.is_paused else "pause"))
-            panel.fav_btn.setIcon(
-                accent_icon("favorite_filled") if np.is_favorite
-                else icon("favorite_outline")
-            )
+                _kit.stamp(panel.play_btn, "play" if np.is_paused else "pause")
+            _kit.stamp(panel.fav_btn, "favorite_filled" if np.is_favorite else "favorite_outline", accent=bool(np.is_favorite))
 
         # 4. Close button — rebuild its QSS for the current mode
         #    (expanded = theme-aware disc; compact = plain pill).
@@ -1545,12 +1549,10 @@ class FloatingMiniPlayer(QWidget):
             # State-aware: _on_started can be replayed for the same track on
             # a cache-clear / dpr-change while paused, so an unconditional
             # "pause" glyph would lie about the state (mirrors _reapply_theme).
-            panel.play_btn.setIcon(icon("play" if np.is_paused else "pause"))
+            _kit.stamp(panel.play_btn, "play" if np.is_paused else "pause")
             # Seed the heart icon state for the new track. The
             # favorite_toggled bus signal handles subsequent flips.
-            panel.fav_btn.setIcon(
-                accent_icon("favorite_filled") if np.is_favorite else icon("favorite_outline")
-            )
+            _kit.stamp(panel.fav_btn, "favorite_filled" if np.is_favorite else "favorite_outline", accent=bool(np.is_favorite))
 
         image_id = np.image_id or np.item_id
         if image_id and not self._is_radio:
@@ -1586,7 +1588,7 @@ class FloatingMiniPlayer(QWidget):
         until the user presses play."""
         self._on_started(np)
         for panel in (self.compact, self.expanded):
-            panel.play_btn.setIcon(icon("play"))
+            _kit.stamp(panel.play_btn, "play")
         self._on_duration(np.duration)
         self._on_position(np.position)
 
@@ -1603,7 +1605,7 @@ class FloatingMiniPlayer(QWidget):
             panel.title.setStyleSheet(f"color: {IDLE_TEXT}; {type_qss(TYPE_CAPTION)} font-weight: 500;")
             panel.artist.setText("")
             panel.album.setText("")
-            panel.play_btn.setIcon(icon("play"))
+            _kit.stamp(panel.play_btn, "play")
             panel.progress.setValue(0)
             # Revert the cover to the placeholder so the "nothing
             # playing" state reads consistently across cover + title.

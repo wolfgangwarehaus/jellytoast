@@ -64,6 +64,7 @@ Item {
             id: playerPanel
             objectName: "termNpPanel"
             title: player.live ? qsTr("live") : qsTr("now playing")
+            titled: false
             Layout.row: root.landscape ? 0 : (grid.belowFirst ? 1 : 0)
             Layout.column: root.landscape ? (grid.belowFirst ? 1 : 0) : 0
             Layout.fillWidth: true
@@ -235,6 +236,7 @@ Item {
         Panel {
             objectName: "termNpBelow"
             title: root.host.surface === "lyrics" ? qsTr("lyrics") : qsTr("up next")
+            titled: false
             visible: prefs.npBlocks !== "hidden"
             Layout.row: root.landscape ? 0 : (grid.belowFirst ? 0 : 1)
             Layout.column: root.landscape ? (grid.belowFirst ? 0 : 1) : 0

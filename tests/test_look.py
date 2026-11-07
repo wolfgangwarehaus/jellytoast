@@ -185,16 +185,16 @@ def test_desktop_chrome_lays_the_window_out_as_blocks(qapp, monkeypatch, isolate
     chrome.rows["home"].click()
     assert win.calls == [("tab", "Songs"), ("nav", "home")]
     win.content_stack.setCurrentWidget(win.songs)
-    assert chrome.content.title() == "songs"
-    assert chrome.strip.crumb == "~/songs"
+    assert chrome.content.title() == ""  # no labels on the blocks (august)
+    assert chrome._prompt_path == "songs" and "~/" in chrome.prompt.text()
     assert chrome.rows["Songs"].active and not chrome.rows["Albums"].active
     win.bus.playback_paused.emit()
-    assert chrome.strip.playback == "PAUSE"
+    assert chrome._playback_state == "PAUSE"
     win.bus.playback_stopped.emit()
-    assert chrome.strip.playback == ""
+    assert chrome._playback_state == ""
     win.bus.offline_mode_changed.emit(True)
-    assert chrome.strip.mode == "OFF"
-    assert chrome.np_frame.title() == "transport"
+    assert chrome.mode == "OFF" and "off" in chrome.prompt.text()
+    assert not hasattr(chrome, "strip")
     win.show()
     qapp.processEvents()
     assert chrome.nav.isVisible()
@@ -249,9 +249,9 @@ def test_desktop_chrome_key_chords(qapp, monkeypatch, isolated_settings):
     win.content_stack.setFocus()
     qapp.processEvents()
     QTest.keyClick(win.content_stack, Qt.Key.Key_G)
-    assert chrome.strip.mode == "g…"
+    assert chrome.mode == "g…"
     QTest.keyClick(win.content_stack, Qt.Key.Key_S)
-    assert win.calls == [("tab", "Songs")] and chrome.strip.mode == "NOR"
+    assert win.calls == [("tab", "Songs")] and chrome.mode == "NOR"
     QTest.keyClick(win.content_stack, Qt.Key.Key_Slash)
     assert win.calls[-1] == ("nav", "search")
     # Typing in a field is left alone.
