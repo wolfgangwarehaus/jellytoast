@@ -97,12 +97,19 @@ class BlockHost(QObject):
     def __init__(self, parent: QObject | None = None):
         super().__init__(parent)
         self._slots: dict[str, _Slot] = {}
+        self._restored = False
 
     # ── registry ──
     def add(self, name: str, block: kit.TitledPanel, layout: QBoxLayout, index: int, stretch: int = 0) -> None:
+        """Register a block. One registered after ``restore`` ran (the Now
+        Playing page's, built lazily) gets its saved state at once."""
+        if name in self._slots:
+            return
         slot = _Slot(name, block, layout, index, stretch)
         self._slots[name] = slot
         block.context_requested.connect(lambda pos, n=name: self.menu_for(n, pos))
+        if self._restored:
+            self._apply_saved(name)
 
     def names(self) -> list[str]:
         return list(self._slots)
@@ -191,21 +198,40 @@ class BlockHost(QObject):
         self.changed.emit()
 
     def restore(self) -> None:
+        self._restored = True
+        for name in list(self._slots):
+            self._apply_saved(name)
+
+    def _apply_saved(self, name: str) -> None:
         from jellytoast.settings import get_settings
 
         saved = get_settings().block_layout
-        for name, slot in self._slots.items():
-            entry = saved.get(name) if isinstance(saved, dict) else None
-            if not isinstance(entry, dict):
-                continue
-            geom = entry.get("geom")
-            if isinstance(geom, list) and len(geom) == 4:
-                slot.geom = [int(v) for v in geom]
-            state = entry.get("state")
-            if state == HIDDEN:
-                self.hide(name)
-            elif state == FLOATING:
-                self.float(name)
+        entry = saved.get(name) if isinstance(saved, dict) else None
+        if not isinstance(entry, dict):
+            return
+        slot = self._slots[name]
+        geom = entry.get("geom")
+        if isinstance(geom, list) and len(geom) == 4:
+            slot.geom = [int(v) for v in geom]
+        state = entry.get("state")
+        if state == HIDDEN:
+            self.hide(name)
+        elif state == FLOATING:
+            self.float(name)
+
+    # ── presets ──
+    # Named arrangements (PLAN.md §5 phase 3): what's docked, hidden, floating.
+    PRESETS: dict[str, dict[str, str]] = {
+        "Everything": {},
+        "Just music": {"nav": HIDDEN},
+        "Rice": {"nav": HIDDEN, "now playing": FLOATING, "up next": FLOATING},
+    }
+
+    def apply_preset(self, name: str) -> None:
+        wanted = self.PRESETS.get(name, {})
+        for block in self._slots:
+            state = wanted.get(block, DOCKED)
+            {DOCKED: self.dock, HIDDEN: self.hide, FLOATING: self.float}[state](block)
 
     # ── menus ──
     def menu_for(self, name: str, pos) -> None:
@@ -233,6 +259,9 @@ class BlockHost(QObject):
             act.triggered.connect(lambda on, n=name: self.dock(n) if on else self.hide(n))
             menu.addAction(act)
         menu.addSeparator()
+        presets = menu.addMenu(self.tr("Presets"))
+        for preset in self.PRESETS:
+            presets.addAction(QAction(preset, presets, triggered=lambda _c=False, p=preset: self.apply_preset(p)))
         menu.addAction(QAction(self.tr("Reset layout"), menu, triggered=self.reset))
 
 

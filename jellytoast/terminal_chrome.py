@@ -199,6 +199,11 @@ class TerminalChrome(QObject):
         win = self.win
         current = win.content_stack.currentWidget()
         on_np = getattr(win, "np_page", None) is not None and current is win.np_page
+        if on_np and hasattr(win.np_page, "_left_block"):
+            # The page is built lazily: its blocks join the host when it first shows.
+            outer = win.np_page._outer
+            self.blocks.add("now playing", win.np_page._left_block, outer, 0, 1)
+            self.blocks.add("up next", win.np_page._right_block, outer, 1, 1)
         label = "Now playing" if on_np else (win._tab_for_surface(current) or "")
         for lbl, row in self.rows.items():
             row.setActive(lbl == label)

@@ -303,7 +303,20 @@ code of their own. Measured (desktop, offscreen): widgets + look 1016 ms /
 Left for later in phase 2 (polish, not structure): an inline search field
 in the prompt line; the artist page header; grid tile hover states.
 
-**Next: phase 3, blocks.**
+## 6d. Phase 3 — status (2026-11-06, started)
+
+Done: `jellytoast/blocks.py` — dock / hide / float for the desktop's `nav`
+and `transport` blocks (float = a frameless stay-on-top `FloatingBlock`,
+draggable, double-click or close to dock), block menus on right-click
+(frame → that block; status strip → all blocks + Reset layout),
+`settings.block_layout` persisted and restored. `TitledPanel` carries its
+content in one inner widget so a block moves whole.
+
+Next in phase 3: the Now Playing page's blocks registered when the page
+is built (so they float too); layout presets in the strip menu
+(*Everything* · *Just music* · *Rice*); the 12-column arrange mode with
+handles; the tray's show / hide of floats; phone show / hide + reorder of
+the Now Playing blocks.
 
 ## 7. Open
 

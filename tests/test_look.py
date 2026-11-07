@@ -311,3 +311,38 @@ def test_blocks_float_hide_dock_and_persist(qapp, monkeypatch, isolated_settings
     host2.reset()
     assert other.isVisible() and get_settings().block_layout == {}
     host_w.close()
+
+
+def test_block_presets_and_late_registration(qapp, monkeypatch, isolated_settings):
+    from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
+
+    from jellytoast import kit
+    from jellytoast.blocks import DOCKED, FLOATING, HIDDEN, BlockHost
+    from jellytoast.settings import get_settings
+
+    monkeypatch.setenv("JT_LOOK", "terminal")
+    host_w = QWidget()
+    lay = QVBoxLayout(host_w)
+    blocks = {}
+    for name in ("nav", "transport", "now playing", "up next"):
+        b = kit.TitledPanel(name)
+        b.body.addWidget(QLabel(name))
+        lay.addWidget(b)
+        blocks[name] = b
+    host_w.show()
+    host = BlockHost()
+    host.add("nav", blocks["nav"], lay, 0)
+    host.add("transport", blocks["transport"], lay, 1)
+    host.restore()
+    # The Now Playing page's blocks arrive later and take the saved state.
+    get_settings().block_layout = {"now playing": {"state": FLOATING, "geom": [10, 10, 300, 200]}}
+    host.add("now playing", blocks["now playing"], lay, 2, 1)
+    assert host.state("now playing") == FLOATING
+    assert host._slots["now playing"].window.geometry().width() == 300
+    host.add("up next", blocks["up next"], lay, 3, 1)
+    host.apply_preset("Rice")
+    assert host.state("nav") == HIDDEN and host.state("up next") == FLOATING
+    assert host.state("transport") == DOCKED
+    host.apply_preset("Everything")
+    assert all(host.state(n) == DOCKED for n in host.names())
+    host_w.close()
