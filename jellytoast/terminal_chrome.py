@@ -164,6 +164,7 @@ class TerminalChrome(QObject):
         self.blocks.add("transport", self.np_frame, layout, layout.indexOf(self.np_frame),
                         positions={"bottom": lambda: layout.indexOf(self.strip), "top": lambda: 1})
         StripMenuFilter(self.blocks, self.strip)
+        self.blocks.changed.connect(self._after_blocks_changed)
         self.blocks.restore()
 
         win.content_stack.currentChanged.connect(self._sync_section)
@@ -226,6 +227,25 @@ class TerminalChrome(QObject):
 
     def _playback(self, state: str) -> None:
         self.strip.set(playback=state)
+
+    def _after_blocks_changed(self) -> None:
+        """Both Now Playing blocks floating (the *Rice* arrangement) leaves
+        the page an empty frame: show the library in the window instead,
+        and come back to the page once one of them docks."""
+        from jellytoast.blocks import FLOATING
+
+        win = self.win
+        page = getattr(win, "np_page", None)
+        if page is None or "now playing" not in self.blocks.names():
+            return
+        both_out = all(self.blocks.state(n) == FLOATING for n in ("now playing", "up next"))
+        on_np = win.content_stack.currentWidget() is page
+        if both_out and on_np:
+            self._np_parked = True
+            win._route_home()
+        elif not both_out and getattr(self, "_np_parked", False):
+            self._np_parked = False
+            win._show_now_playing()
 
     def _fact_rows(self) -> list[tuple[str, str]]:
         from jellytoast.settings import get_settings

@@ -316,12 +316,15 @@ Also done: the Now Playing page's blocks join the host when the page
 first shows (and take their saved state); presets *Everything* · *Just
 music* · *Rice* in the strip menu; floats get a size grip.
 
-Next in phase 3: *Move* in the block menu (nav left / right, transport top
-/ bottom, the Now Playing pair swapped) as the first arrange step; the
-12-column grid with handles after that; the tray's show / hide of floats;
-phone show / hide + reorder of the Now Playing blocks. Follow-up: with
-*Rice* the main window's content frame is left empty — it should fall back
-to the library grid.
+Also done: *Move* in the block menu (nav left / right, transport top /
+bottom, the Now Playing pair either side), persisted with the layout;
+float windows resize by a corner grip; *Rice* parks the Now Playing page
+and shows the library until a block docks again.
+
+Next in phase 3: the 12-column grid with handles (freeform placement —
+the named positions cover the common arrangements until then); the
+tray's show / hide of floats; phone show / hide + reorder of the Now
+Playing blocks.
 
 ## 7. Open
 
