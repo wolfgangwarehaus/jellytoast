@@ -373,6 +373,10 @@ class QtDecodeTap(QObject):
         # False until the current decode delivers its first window —
         # gates the seek-restart heuristic (see __call__).
         self._delivered_since_begin = False
+        # Last time the tap made real progress (fresh window out, decode
+        # (re)started, resumed). The engine's watchdog reads it to spot a
+        # tap that's gone quiet while the track is audibly playing.
+        self._last_progress_s = 0.0
         from PySide6.QtCore import Qt
 
         self._restart_requested.connect(
@@ -406,7 +410,12 @@ class QtDecodeTap(QObject):
         # Engine.start() calls tap.start() + re-pushes the live source, so
         # re-showing the visualizer still snaps back.
         self._started = False
-        self._teardown_decode()
+        # Keep the downloaded body (bounded to one track: a new source while
+        # stopped drops it in set_source) so coming back to Now Playing
+        # decodes straight from RAM instead of re-fetching the whole file
+        # before the bars can move. The decoder and any in-flight fetch go.
+        self._teardown_decoder()
+        self._abort_fetch()
 
     def clear(self) -> None:
         """Playback stopped — drop the source so the tap goes silent."""
@@ -450,6 +459,7 @@ class QtDecodeTap(QObject):
         self._target_set_s = self._now()
         self._last_window = None
         self._retry_count = 0
+        self._last_progress_s = self._now()
         self._reset_buffers()
         if _VIS_DEBUG:
             self._dbg_t0 = self._now()
@@ -469,8 +479,34 @@ class QtDecodeTap(QObject):
         if paused == self._paused:
             return
         self._paused = paused
-        if not paused and self._target_set_s > 0.0:
-            self._target_set_s = self._now()
+        if not paused:
+            self._last_progress_s = self._now()
+            if self._target_set_s > 0.0:
+                self._target_set_s = self._now()
+
+    # ── self-heal (GUI thread; driven by the engine's watchdog) ──────
+
+    def is_stalled(self, grace_s: float) -> bool:
+        """True when the tap should be producing bars but hasn't for
+        ``grace_s`` — no fetch in flight (a slow download is progress of
+        its own, and has its own timeout), not paused, a source to play."""
+        if not (self._started and self._source) or self._paused:
+            return False
+        if self._reply is not None or self._restart_pending:
+            return False
+        return self._now() - self._last_progress_s > grace_s
+
+    def heal(self) -> None:
+        """Re-run the decode at the live position (from the held body when
+        there is one). Fresh retry budget: this is a new attempt, not one
+        more of the ones that gave up."""
+        if not (self._started and self._source):
+            return
+        self._retry_count = 0
+        self._restart_pending = False
+        self._last_progress_s = self._now()
+        self._teardown_decoder()
+        self._begin_decode(max(0, self._target_ms))
 
     # ── decode plumbing (GUI thread) ─────────────────────────────────
 
@@ -604,6 +640,7 @@ class QtDecodeTap(QObject):
         self._consumed = 0
         self._skip_remaining = self._anchor_samples
         self._delivered_since_begin = False
+        self._last_progress_s = self._now()
         self._reset_buffers()
         if _VIS_DEBUG:
             self._dbg_first_drain = True
@@ -684,8 +721,11 @@ class QtDecodeTap(QObject):
         """Full teardown: decoder, in-flight download, AND the held
         body (source is changing or the tap is stopping)."""
         self._teardown_decoder()
-        reply, self._reply = self._reply, None
+        self._abort_fetch()
         self._body = None
+
+    def _abort_fetch(self) -> None:
+        reply, self._reply = self._reply, None
         if reply is not None:
             try:
                 reply.abort()
@@ -881,6 +921,7 @@ class QtDecodeTap(QObject):
         self._consumed += win
         self._last_window = out
         self._delivered_since_begin = True
+        self._last_progress_s = self._now()
         return out
 
 
@@ -1028,6 +1069,9 @@ class VisualizerEngine(QObject):
         self._thread: Optional[QThread] = None
         self._worker: Optional[_FFTWorker] = None
         self._started = False
+        self._watchdog = None  # QTimer, created on first start()
+        self._last_heal_s = 0.0
+        self._last_pos_tick_s = 0.0  # monotonic time of the last position tick
         self._bus = PlayerBus.get()
         # Casting plays on the receiver, not through local mpv — the
         # tap would otherwise keep decoding (and animating) a stream
@@ -1043,8 +1087,14 @@ class VisualizerEngine(QObject):
         if self._parallel_tap is not None:
             self._bus.playback_started.connect(self._on_vis_playback_started)
             self._bus.position_updated.connect(self._on_vis_position)
+            # Only a real stop clears the tap. NOT playback_ended: the queue
+            # manager's ended slot (connected first, at startup) advances
+            # synchronously and emits playback_started for the NEXT track
+            # before our ended slot runs, so clearing there wiped the new
+            # source — flat bars after every natural track change, until a
+            # manual skip. At the end of the queue the tap simply runs dry
+            # (no clock, no samples → silence), which is all clear() bought.
             self._bus.playback_stopped.connect(self._on_vis_playback_over)
-            self._bus.playback_ended.connect(self._on_vis_playback_over)
             self._bus.playback_paused.connect(
                 lambda: self._parallel_tap.set_paused(True)
             )
@@ -1081,6 +1131,7 @@ class VisualizerEngine(QObject):
 
     def _on_vis_position(self, ms: int) -> None:
         self._last_pos_ms = int(ms)
+        self._last_pos_tick_s = time.monotonic()
         if self._parallel_tap is not None:
             self._parallel_tap.set_target_ms(ms)
 
@@ -1099,6 +1150,37 @@ class VisualizerEngine(QObject):
         # unsynced; bars run near-real-time off the stream buffer.
         live = int(getattr(np_obj, "duration", 0) or 0) <= 0
         tap.set_source(url, start_ms=pos_ms, live=live)
+
+    # Watchdog: once a second, while the track is audibly moving (position
+    # ticks arriving), make sure the tap is following it — the backstop for
+    # every "bars went flat / froze and stayed that way" path, known or not.
+    _WATCHDOG_MS = 1000
+    _STALL_GRACE_S = 4.0  # no fresh window this long while playing → heal
+    _HEAL_COOLDOWN_S = 8.0  # don't hammer a server that's really down
+
+    def _on_watchdog(self) -> None:
+        tap = self._parallel_tap
+        if tap is None or not self._started or self._cast_active:
+            return
+        now = time.monotonic()
+        if now - self._last_pos_tick_s > 1.5:
+            return  # paused, stopped, end of queue, buffering: nothing to show
+        np_now = get_now_playing()
+        url = (getattr(np_now, "stream_url", "") or "") if np_now is not None else ""
+        if url and url != tap._source:
+            # Playing something the tap never heard about (a missed or
+            # out-of-order track-change signal) — follow it.
+            logger.info("visualizer: re-syncing to the playing track")
+            self._last_np = np_now
+            tap.set_paused(False)
+            self._push_source(tap, np_now, self._last_pos_ms)
+            return
+        if tap._paused:
+            tap.set_paused(False)  # ticks prove it's playing; a resume was missed
+        if tap.is_stalled(self._STALL_GRACE_S) and now - self._last_heal_s > self._HEAL_COOLDOWN_S:
+            self._last_heal_s = now
+            logger.info("visualizer: no audio for %.0fs while playing — restarting the decode", self._STALL_GRACE_S)
+            tap.heal()
 
     @property
     def band_count(self) -> int:
@@ -1139,6 +1221,14 @@ class VisualizerEngine(QObject):
         self._thread.started.connect(self._worker.run)
         self._thread.start()
         self._started = True
+        if self._parallel_tap is not None:
+            if self._watchdog is None:
+                from PySide6.QtCore import QTimer
+
+                self._watchdog = QTimer(self)
+                self._watchdog.setInterval(self._WATCHDOG_MS)
+                self._watchdog.timeout.connect(self._on_watchdog)
+            self._watchdog.start()
 
     def stop(self, *, fast: bool = False) -> None:
         """Tear down the FFT worker. Idempotent.
@@ -1156,6 +1246,8 @@ class VisualizerEngine(QObject):
         thread is mid-``read`` doesn't matter."""
         if not self._started:
             return
+        if self._watchdog is not None:
+            self._watchdog.stop()
         # 1. Flag the worker so its loop exits on the next iteration.
         if self._worker is not None:
             self._worker.stop()

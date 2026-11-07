@@ -424,3 +424,88 @@ def test_engine_skips_tap_push_while_casting_and_rearms_on_uncast(
 
     engine._on_cast_stopped()
     assert pushes == [np_obj]  # re-armed from the held track
+
+
+def test_engine_natural_track_end_keeps_next_tracks_source(
+    qapp, isolated_settings, monkeypatch
+):
+    """A natural track end: the queue manager's playback_ended slot (connected
+    first) advances and emits playback_started for the NEXT track before the
+    engine sees playback_ended. That ended must not clear the new source, or
+    the bars go flat after every gapless advance."""
+    import jellytoast.visualizer as vis
+    from jellytoast.player_state import PlayerBus
+
+    monkeypatch.setattr(vis.QtDecodeTap, "_begin_decode", lambda self, ms: None)
+    monkeypatch.setattr(vis, "get_now_playing", lambda: None)
+    engine = vis.VisualizerEngine()
+    try:
+        engine.start()
+        nxt = _fake_np(url="http://srv/next.flac", pos=0)
+        bus = PlayerBus.get()
+        bus.playback_started.emit(nxt)
+        bus.playback_ended.emit()
+        assert engine._parallel_tap._source == nxt.stream_url
+        bus.playback_stopped.emit()  # a real stop still silences it
+        assert engine._parallel_tap._source == ""
+    finally:
+        engine.stop(fast=True)
+
+
+def test_engine_watchdog_resyncs_to_playing_track(qapp, isolated_settings, monkeypatch):
+    """Position ticks arriving for a track the tap doesn't know about (a
+    missed signal) → the watchdog points the tap at it."""
+    import jellytoast.visualizer as vis
+
+    playing = _fake_np(url="http://srv/playing.flac")
+    monkeypatch.setattr(vis.QtDecodeTap, "_begin_decode", lambda self, ms: None)
+    monkeypatch.setattr(vis, "get_now_playing", lambda: None)
+    engine = vis.VisualizerEngine()
+    try:
+        engine.start()
+        assert engine._parallel_tap._source == ""
+        monkeypatch.setattr(vis, "get_now_playing", lambda: playing)
+        engine._on_vis_position(50_000)
+        engine._on_watchdog()
+        assert engine._parallel_tap._source == playing.stream_url
+    finally:
+        engine.stop(fast=True)
+
+
+def test_engine_watchdog_heals_a_stalled_tap_only_while_playing(
+    qapp, isolated_settings, monkeypatch
+):
+    import jellytoast.visualizer as vis
+
+    playing = _fake_np()
+    monkeypatch.setattr(vis.QtDecodeTap, "_begin_decode", lambda self, ms: None)
+    monkeypatch.setattr(vis, "get_now_playing", lambda: playing)
+    heals = []
+    monkeypatch.setattr(vis.QtDecodeTap, "heal", lambda self: heals.append(1))
+    engine = vis.VisualizerEngine()
+    try:
+        engine.start()
+        tap = engine._parallel_tap
+        tap._last_progress_s = tap._now() - 10.0  # quiet for 10 s
+        engine._on_watchdog()
+        assert heals == []  # no position ticks → not playing → leave it
+        engine._on_vis_position(50_000)
+        engine._on_watchdog()
+        assert heals == [1]
+        engine._on_watchdog()
+        assert heals == [1]  # cooldown
+    finally:
+        engine.stop(fast=True)
+
+
+def test_qt_tap_stop_keeps_body_for_a_quick_return(qapp):
+    """Hiding the visualizer drops the decoder but keeps the downloaded body,
+    so coming back decodes from RAM instead of re-fetching the file."""
+    from PySide6.QtCore import QByteArray
+
+    t = _qtap(qapp)
+    t._body = QByteArray(b"flac")
+    t.stop()
+    assert t._body is not None and not t._started
+    t.set_source("http://srv/other")  # a new track while hidden drops it
+    assert t._body is None
