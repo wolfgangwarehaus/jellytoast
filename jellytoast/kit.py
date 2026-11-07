@@ -314,6 +314,11 @@ class _FollowVisibility(QObject):
         pane.installEventFilter(self)
 
     def eventFilter(self, obj, event):  # noqa: N802
+        # Only while the pane still lives in this block's window: a pane
+        # that floated away (jellytoast/blocks.py) shows in its own window
+        # and must not drag the empty frame back on screen.
+        if obj.window() is not self.block.window():
+            return False
         if event.type() in (QEvent.Type.Hide, QEvent.Type.HideToParent):
             self.block.setVisible(False)
         elif event.type() in (QEvent.Type.Show, QEvent.Type.ShowToParent):

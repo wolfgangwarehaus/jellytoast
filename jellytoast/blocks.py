@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 
 from PySide6.QtCore import QEvent, QObject, QPoint, QRect, Qt, Signal
 from PySide6.QtGui import QAction
-from PySide6.QtWidgets import QBoxLayout, QWidget
+from PySide6.QtWidgets import QBoxLayout, QSizeGrip, QWidget
 
 from jellytoast import kit
 from jellytoast.ui_helpers import opaque_menu
@@ -43,6 +43,13 @@ class FloatingBlock(kit.TitledPanel):
         self.take_inner().deleteLater()
         self.put_inner(inner)
         self._press: QPoint | None = None
+        # No WM frame to resize by: a grip in the corner.
+        self._grip = QSizeGrip(self)
+        self._grip.setFixedSize(14, 14)
+
+    def resizeEvent(self, e):  # noqa: N802
+        super().resizeEvent(e)
+        self._grip.move(self.width() - 15, self.height() - 15)
 
     def release(self) -> QWidget:
         """Hand the carrier back (parentless) and close."""
@@ -140,7 +147,7 @@ class BlockHost(QObject):
             win.setGeometry(QRect(*slot.geom))
         else:
             hint = inner.sizeHint()
-            win.resize(max(hint.width() + 8, 240), max(hint.height() + 8, 160))
+            win.resize(max(hint.width() + 8, 320), max(hint.height() + 8, 240))
         slot.window = win
         slot.state = FLOATING
         win.show()
