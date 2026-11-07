@@ -787,6 +787,15 @@ class JellytoastWindow(_NavMixin, _SessionMixin, _CastDispatcherMixin, _ShuffleP
         self.np_bar.set_cast_manager(self.cast_manager)
         layout.addWidget(self.np_bar)
 
+        # The terminal look (docs/redesign/PLAN.md): the same widgets, laid
+        # out as blocks with a nav column and a status strip.
+        from jellytoast import look as _look
+
+        if _look.terminal():
+            from jellytoast import terminal_chrome as _tc
+
+            _tc.install(self)
+
         # The now-playing page is constructed lazily on first open
         # (see _show_now_playing). Building eagerly here was ~30-80ms
         # of widget tree + bus signal connection that the user doesn't

@@ -137,3 +137,69 @@ def test_every_qml_part_exists(name):
     from jellytoast.quick import QML_DIR
 
     assert (QML_DIR / f"{name}.qml").is_file()
+
+
+def test_desktop_chrome_lays_the_window_out_as_blocks(qapp, monkeypatch, isolated_settings):
+    """terminal_chrome.install on a stand-in window: the rows route to the
+    window's navigation, the section syncs the content block's title and
+    the strip, playback drives the badge, and the nav folds when narrow."""
+    from PySide6.QtWidgets import QStackedWidget, QVBoxLayout, QWidget
+
+    from jellytoast import terminal_chrome
+    from jellytoast.player_state import PlayerBus
+
+    monkeypatch.setenv("JT_LOOK", "terminal")
+
+    class Win(QWidget):
+        def __init__(self):
+            super().__init__()
+            self._chrome_layout = QVBoxLayout(self)
+            self.top_bar = QWidget()
+            self.content_stack = QStackedWidget()
+            self.albums = QWidget()
+            self.songs = QWidget()
+            self.content_stack.addWidget(self.albums)
+            self.content_stack.addWidget(self.songs)
+            self.np_bar = QWidget()
+            for w in (self.top_bar, self.content_stack, self.np_bar):
+                self._chrome_layout.addWidget(w)
+            self.np_page = None
+            self.bus = PlayerBus.get()
+            self.calls = []
+
+        def _tab_for_surface(self, w):
+            return {self.albums: "Albums", self.songs: "Songs"}.get(w, "")
+
+        def _on_tab_requested(self, idx, label):
+            self.calls.append(("tab", label))
+
+        def _on_nav_requested(self, action):
+            self.calls.append(("nav", action))
+
+    win = Win()
+    win.resize(1280, 800)
+    chrome = terminal_chrome.install(win)
+    assert win._terminal_chrome is chrome
+    assert set(chrome.rows) == {s[2] for s in terminal_chrome.SECTIONS}
+    chrome.rows["Songs"].click()
+    chrome.rows["home"].click()
+    assert win.calls == [("tab", "Songs"), ("nav", "home")]
+    win.content_stack.setCurrentWidget(win.songs)
+    assert chrome.content.title() == "songs"
+    assert chrome.strip.crumb == "~/songs"
+    assert chrome.rows["Songs"].active and not chrome.rows["Albums"].active
+    win.bus.playback_paused.emit()
+    assert chrome.strip.playback == "PAUSE"
+    win.bus.playback_stopped.emit()
+    assert chrome.strip.playback == ""
+    win.bus.offline_mode_changed.emit(True)
+    assert chrome.strip.mode == "OFF"
+    assert chrome.np_frame.title() == "transport"
+    win.show()
+    qapp.processEvents()
+    assert chrome.nav.isVisible()
+    win.resize(800, 600)
+    qapp.processEvents()
+    assert not chrome.nav.isVisible()
+    win.close()
+    win.deleteLater()
