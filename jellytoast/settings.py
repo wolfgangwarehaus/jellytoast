@@ -2242,6 +2242,24 @@ class Settings:
     def font_family(self, v: str):
         self._s.setValue("ui/font_family", (v or "").strip())
 
+    @property
+    def block_layout(self) -> dict:
+        # The terminal look's blocks (docs/redesign/PLAN.md §5 phase 3):
+        # {"nav": {"state": "docked" | "floating" | "hidden", "geom": [x, y, w, h]}, …}.
+        # Unknown blocks are ignored by the reader; missing ones are docked.
+        raw = self._s.value("ui/block_layout", "", type=str)
+        if not raw:
+            return {}
+        try:
+            v = json.loads(raw)
+        except (TypeError, ValueError):
+            return {}
+        return v if isinstance(v, dict) else {}
+
+    @block_layout.setter
+    def block_layout(self, v: dict):
+        self._s.setValue("ui/block_layout", json.dumps(v or {}))
+
     # ── Queue persistence ───────────────────────────────────────────────────
     def save_queue(self, queue: "Queue"):
         """Persist the full Queue (context + original items + play_order +

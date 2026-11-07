@@ -62,16 +62,37 @@ def _radius() -> int:
 
 class TitledPanel(QFrame):
     """A block: 1 px border, the title centred in the top border, children
-    in ``body`` (a QVBoxLayout). Set ``title`` to "" for a plain frame."""
+    in ``body`` (a QVBoxLayout). Set ``title`` to "" for a plain frame.
+    A right-click on the frame itself (border, title, padding — not the
+    children) emits ``context_requested`` for the block menu."""
+
+    context_requested = Signal(object)  # the global QPoint
 
     def __init__(self, title: str = "", parent: QWidget | None = None):
         super().__init__(parent)
         self._title = title
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
-        self.body = QVBoxLayout(self)
+        # One carrier widget holds everything (so a block can float as a
+        # whole — jellytoast/blocks.py); `body` is the carrier's layout.
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        self.inner = QWidget(self)
+        self.inner.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
+        outer.addWidget(self.inner)
+        self.body = QVBoxLayout(self.inner)
         self.body.setContentsMargins(dt.SPACE_MD, dt.SPACE_LG + 2, dt.SPACE_MD, dt.SPACE_MD)
         self.body.setSpacing(dt.SPACE_SM)
         self.setFont(dt.font(dt.TYPE_TINY))
+
+    def take_inner(self) -> QWidget:
+        """Lift the carrier out (parentless) — the frame stays, empty."""
+        self.layout().removeWidget(self.inner)
+        self.inner.setParent(None)
+        return self.inner
+
+    def put_inner(self, inner: QWidget) -> None:
+        self.inner = inner
+        self.layout().addWidget(inner)
 
     def title(self) -> str:
         return self._title
@@ -84,6 +105,10 @@ class TitledPanel(QFrame):
         from jellytoast import look
 
         return f"┤ {self._title} ├" if look.terminal() else self._title
+
+    def contextMenuEvent(self, event):  # noqa: N802
+        self.context_requested.emit(event.globalPos())
+        event.accept()
 
     def paintEvent(self, event):  # noqa: N802
         p = QPainter(self)

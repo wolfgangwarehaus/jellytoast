@@ -153,6 +153,16 @@ class TerminalChrome(QObject):
         self.strip.set(mode="NOR", playback="", crumb="~/albums", readout=self._readout())
         layout.addWidget(self.strip)
 
+        # Blocks: nav and transport can float, hide and come back (the
+        # content block stays; the strip is where hidden ones are found).
+        from jellytoast.blocks import BlockHost, StripMenuFilter
+
+        self.blocks = BlockHost(self)
+        self.blocks.add("nav", self.nav, middle, 0)
+        self.blocks.add("transport", self.np_frame, layout, layout.indexOf(self.np_frame))
+        StripMenuFilter(self.blocks, self.strip)
+        self.blocks.restore()
+
         win.content_stack.currentChanged.connect(self._sync_section)
         bus = win.bus
         bus.playback_started.connect(lambda _np: self._playback("PLAY"))

@@ -1,0 +1,251 @@
+"""Blocks you can dock, hide or float (docs/redesign/PLAN.md phase 3).
+
+Every block the terminal chrome builds is a ``kit.TitledPanel`` in a layout
+slot. ``BlockHost`` remembers each block's slot and lets it leave: *float*
+lifts the block into its own frameless window (a ``FloatingBlock``, which
+is the same titled frame as a top-level), *dock* puts it back where it
+was, *hide* takes it off screen until it's shown again. Right-click a
+block's frame for its menu; right-click the status strip for every block
+and *Reset layout*. The arrangement persists in ``settings.block_layout``.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from PySide6.QtCore import QEvent, QObject, QPoint, QRect, Qt, Signal
+from PySide6.QtGui import QAction
+from PySide6.QtWidgets import QBoxLayout, QWidget
+
+from jellytoast import kit
+from jellytoast.ui_helpers import opaque_menu
+
+DOCKED, FLOATING, HIDDEN = "docked", "floating", "hidden"
+
+
+class FloatingBlock(kit.TitledPanel):
+    """A block as its own window: frameless, stays over the app (a tool
+    window), draggable by its frame. Double-click the frame, or the block
+    menu's *Dock*, sends it home."""
+
+    dock_requested = Signal()
+
+    def __init__(self, title: str, inner: QWidget):
+        super().__init__(title, None)
+        from jellytoast.platform_compat import is_wayland
+
+        flags = Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint
+        if is_wayland():
+            flags |= Qt.WindowType.Tool
+        self.setWindowFlags(flags)
+        self.setWindowTitle(f"jellytoast · {title}")
+        # The block's own carrier takes the place of this frame's empty one.
+        self.take_inner().deleteLater()
+        self.put_inner(inner)
+        self._press: QPoint | None = None
+
+    def release(self) -> QWidget:
+        """Hand the carrier back (parentless) and close."""
+        inner = self.take_inner()
+        self.close()
+        return inner
+
+    def mousePressEvent(self, e):  # noqa: N802
+        if e.button() == Qt.MouseButton.LeftButton:
+            handle = self.windowHandle()
+            if handle is not None and handle.startSystemMove():
+                return
+            self._press = e.globalPosition().toPoint() - self.frameGeometry().topLeft()
+        super().mousePressEvent(e)
+
+    def mouseMoveEvent(self, e):  # noqa: N802
+        if self._press is not None and e.buttons() & Qt.MouseButton.LeftButton:
+            self.move(e.globalPosition().toPoint() - self._press)
+        super().mouseMoveEvent(e)
+
+    def mouseReleaseEvent(self, e):  # noqa: N802
+        self._press = None
+        super().mouseReleaseEvent(e)
+
+    def mouseDoubleClickEvent(self, e):  # noqa: N802
+        self.dock_requested.emit()
+
+    def closeEvent(self, e):  # noqa: N802
+        # Closing the window (the WM, Alt+F4) docks rather than loses it.
+        if self.inner is not None and self.inner.parent() is not None:
+            self.dock_requested.emit()
+        super().closeEvent(e)
+
+
+@dataclass
+class _Slot:
+    name: str
+    block: kit.TitledPanel
+    layout: QBoxLayout
+    index: int
+    stretch: int
+    state: str = DOCKED
+    window: FloatingBlock | None = None
+    geom: list[int] = field(default_factory=list)
+
+
+class BlockHost(QObject):
+    """Owns the blocks' states and the menus that change them."""
+
+    changed = Signal()
+
+    def __init__(self, parent: QObject | None = None):
+        super().__init__(parent)
+        self._slots: dict[str, _Slot] = {}
+
+    # ── registry ──
+    def add(self, name: str, block: kit.TitledPanel, layout: QBoxLayout, index: int, stretch: int = 0) -> None:
+        slot = _Slot(name, block, layout, index, stretch)
+        self._slots[name] = slot
+        block.context_requested.connect(lambda pos, n=name: self.menu_for(n, pos))
+
+    def names(self) -> list[str]:
+        return list(self._slots)
+
+    def state(self, name: str) -> str:
+        return self._slots[name].state
+
+    # ── the three moves ──
+    def dock(self, name: str) -> None:
+        slot = self._slots[name]
+        if slot.state == FLOATING and slot.window is not None:
+            self._put_back(slot, self._land(slot))
+        elif slot.state == HIDDEN:
+            slot.block.setVisible(True)
+        slot.state = DOCKED
+        self._save()
+
+    def float(self, name: str) -> None:
+        slot = self._slots[name]
+        if slot.state == FLOATING:
+            return
+        if slot.state == HIDDEN:
+            slot.block.setVisible(True)
+        inner = self._take_out(slot)
+        win = FloatingBlock(slot.block.title(), inner)
+        win.dock_requested.connect(lambda n=name: self.dock(n))
+        if len(slot.geom) == 4:
+            win.setGeometry(QRect(*slot.geom))
+        else:
+            hint = inner.sizeHint()
+            win.resize(max(hint.width() + 8, 240), max(hint.height() + 8, 160))
+        slot.window = win
+        slot.state = FLOATING
+        win.show()
+        self._save()
+
+    def hide(self, name: str) -> None:
+        slot = self._slots[name]
+        if slot.state == FLOATING and slot.window is not None:
+            self._put_back(slot, self._land(slot))
+        slot.block.setVisible(False)
+        slot.state = HIDDEN
+        self._save()
+
+    def reset(self) -> None:
+        for name in self._slots:
+            self.dock(name)
+        from jellytoast.settings import get_settings
+
+        get_settings().block_layout = {}
+        self.changed.emit()
+
+    # ── slots ──
+    def _take_out(self, slot: _Slot) -> QWidget:
+        """The block's carrier, lifted out of its frame; the frame itself
+        hides in place so the slot keeps its index."""
+        inner = slot.block.take_inner()
+        slot.block.setVisible(False)
+        return inner
+
+    def _land(self, slot: _Slot) -> QWidget:
+        """Close the block's window, remembering where it was; the inner
+        widget comes back parentless."""
+        win = slot.window
+        slot.window = None
+        slot.geom = list(win.geometry().getRect())
+        inner = win.release()
+        win.deleteLater()
+        return inner
+
+    def _put_back(self, slot: _Slot, inner: QWidget) -> None:
+        slot.block.put_inner(inner)
+        slot.block.setVisible(True)
+
+    # ── persistence ──
+    def _save(self) -> None:
+        from jellytoast.settings import get_settings
+
+        layout = {}
+        for name, slot in self._slots.items():
+            geom = slot.geom
+            if slot.state == FLOATING and slot.window is not None:
+                geom = list(slot.window.geometry().getRect())
+            layout[name] = {"state": slot.state, "geom": geom}
+        get_settings().block_layout = layout
+        self.changed.emit()
+
+    def restore(self) -> None:
+        from jellytoast.settings import get_settings
+
+        saved = get_settings().block_layout
+        for name, slot in self._slots.items():
+            entry = saved.get(name) if isinstance(saved, dict) else None
+            if not isinstance(entry, dict):
+                continue
+            geom = entry.get("geom")
+            if isinstance(geom, list) and len(geom) == 4:
+                slot.geom = [int(v) for v in geom]
+            state = entry.get("state")
+            if state == HIDDEN:
+                self.hide(name)
+            elif state == FLOATING:
+                self.float(name)
+
+    # ── menus ──
+    def menu_for(self, name: str, pos) -> None:
+        slot = self._slots[name]
+        menu = opaque_menu(slot.block)
+        if slot.state == FLOATING:
+            menu.addAction(QAction(self.tr("Dock"), menu, triggered=lambda: self.dock(name)))
+        else:
+            menu.addAction(QAction(self.tr("Float"), menu, triggered=lambda: self.float(name)))
+        menu.addAction(QAction(self.tr("Hide"), menu, triggered=lambda: self.hide(name)))
+        menu.addSeparator()
+        self._fill_all(menu)
+        menu.popup(pos)
+
+    def menu_all(self, pos, parent: QWidget | None = None) -> None:
+        menu = opaque_menu(parent)
+        self._fill_all(menu)
+        menu.popup(pos)
+
+    def _fill_all(self, menu) -> None:
+        for name, slot in self._slots.items():
+            act = QAction(name, menu)
+            act.setCheckable(True)
+            act.setChecked(slot.state != HIDDEN)
+            act.triggered.connect(lambda on, n=name: self.dock(n) if on else self.hide(n))
+            menu.addAction(act)
+        menu.addSeparator()
+        menu.addAction(QAction(self.tr("Reset layout"), menu, triggered=self.reset))
+
+
+class StripMenuFilter(QObject):
+    """Right-click on the status strip → the blocks menu."""
+
+    def __init__(self, host: BlockHost, strip: QWidget):
+        super().__init__(strip)
+        self.host = host
+        strip.installEventFilter(self)
+
+    def eventFilter(self, obj, event):  # noqa: N802
+        if event.type() == QEvent.Type.ContextMenu:
+            self.host.menu_all(event.globalPos(), obj)
+            return True
+        return False

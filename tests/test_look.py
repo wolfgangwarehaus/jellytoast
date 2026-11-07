@@ -262,3 +262,52 @@ def test_desktop_chrome_key_chords(qapp, monkeypatch, isolated_settings):
     assert win.field.text() == "ga" and len(win.calls) == 2
     win.close()
     win.deleteLater()
+
+
+def test_blocks_float_hide_dock_and_persist(qapp, monkeypatch, isolated_settings):
+    from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
+
+    from jellytoast import kit
+    from jellytoast.blocks import DOCKED, FLOATING, HIDDEN, BlockHost, FloatingBlock
+    from jellytoast.settings import get_settings
+
+    monkeypatch.setenv("JT_LOOK", "terminal")
+    host_w = QWidget()
+    lay = QVBoxLayout(host_w)
+    nav = kit.TitledPanel("nav")
+    inner = QLabel("sections")
+    nav.body.addWidget(inner)
+    other = kit.TitledPanel("transport")
+    lay.addWidget(nav)
+    lay.addWidget(other)
+    host_w.show()
+    host = BlockHost()
+    host.add("nav", nav, lay, 0)
+    host.add("transport", other, lay, 1)
+    assert host.state("nav") == DOCKED
+
+    host.float("nav")
+    assert host.state("nav") == FLOATING
+    win = host._slots["nav"].window
+    assert isinstance(win, FloatingBlock) and win.isVisible()
+    assert inner.window() is win and not nav.isVisible()
+    assert get_settings().block_layout["nav"]["state"] == FLOATING
+
+    host.dock("nav")
+    assert host.state("nav") == DOCKED and nav.isVisible()
+    assert inner.window() is host_w and inner.parent() is nav.inner and host._slots["nav"].window is None
+    assert len(get_settings().block_layout["nav"]["geom"]) == 4
+
+    host.hide("transport")
+    assert host.state("transport") == HIDDEN and not other.isVisible()
+    assert get_settings().block_layout["transport"]["state"] == HIDDEN
+
+    # A fresh host restores the saved arrangement.
+    host2 = BlockHost()
+    host2.add("nav", nav, lay, 0)
+    host2.add("transport", other, lay, 1)
+    host2.restore()
+    assert host2.state("transport") == HIDDEN and host2.state("nav") == DOCKED
+    host2.reset()
+    assert other.isVisible() and get_settings().block_layout == {}
+    host_w.close()
