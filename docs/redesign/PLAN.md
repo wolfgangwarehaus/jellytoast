@@ -291,11 +291,19 @@ free: every desktop radius already goes through `rad()` / the tokens.
 Headless desktop rig for screenshots: the session scratchpad's `desk/run.sh`
 (worth moving into `dev/` as `desk_rig.sh`).
 
-Still to do in phase 2: the top bar as a prompt line (`❯ ~/path` + the
-search field; the bar's 1,500 lines of behaviour stay); the Now Playing
-page as blocks (art + fetch block · queue block); library grid tiles
-(labels, hover) and the artist page header; Settings / cast / login dialogs
-in the kit's frame; the mini player window; the tray menu. Then phase 3.
+Also done: the g-key chords and `/` (app-level filter, off in text
+fields / popups / other windows); the prompt line `❯ ~/section` in the
+top bar's left cluster; the Now Playing page's panes as `now playing` /
+`up next` blocks (`kit.wrap_in_block`, following the compact hiding).
+Dialogs, the mini player and the tray menu are square through
+`RADIUS_WINDOW` / `rad()` and mono through the app font, so they need no
+code of their own. Measured (desktop, offscreen): widgets + look 1016 ms /
+285 MB vs classic 1068 ms / 291 MB — the chrome is free.
+
+Left for later in phase 2 (polish, not structure): an inline search field
+in the prompt line; the artist page header; grid tile hover states.
+
+**Next: phase 3, blocks.**
 
 ## 7. Open
 
