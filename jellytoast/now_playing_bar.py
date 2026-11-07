@@ -468,7 +468,15 @@ class NowPlayingBar(QWidget):
         # ScrubbableSlider gives click-to-jump in addition to drag-to-
         # scrub; sliderPressed/Released still fire so the existing
         # _is_seeking gate keeps working.
-        self.seek_bar = ScrubbableSlider(Qt.Orientation.Horizontal)
+        from jellytoast import look as _look
+
+        if _look.terminal():
+            # The terminal look's seek is a block meter (same slider underneath).
+            from jellytoast.kit import BlockSlider
+
+            self.seek_bar = BlockSlider(Qt.Orientation.Horizontal)
+        else:
+            self.seek_bar = ScrubbableSlider(Qt.Orientation.Horizontal)
         self.seek_bar.setRange(0, 1000)
         self.seek_bar.setStyleSheet(slider_style)
         if is_mobile_shell():

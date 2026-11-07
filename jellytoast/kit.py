@@ -279,6 +279,32 @@ class BlockMeter(QWidget):
         p.end()
 
 
+class BlockSlider(u.ScrubbableSlider):
+    """A QSlider that paints as a block meter: the transport bar's seek and
+    volume keep every slider behaviour (click to jump, drag, the
+    sliderPressed / sliderReleased gate) and only change their face."""
+
+    def __init__(self, *args, segments: int = 48, fill: Callable[[], str] | None = None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.segments = max(1, segments)
+        self._fill = fill or (lambda: u.ACCENT)
+        self.setFixedHeight(12)
+
+    def paintEvent(self, event):  # noqa: N802
+        p = QPainter(self)
+        span = max(1, self.maximum() - self.minimum())
+        frac = (self.sliderPosition() - self.minimum()) / span
+        gap = 2
+        cell = (self.width() - (self.segments - 1) * gap) / self.segments
+        lit = round(frac * self.segments)
+        fill, track = _qc(self._fill()), line_color()
+        p.setPen(Qt.PenStyle.NoPen)
+        for i in range(self.segments):
+            p.setBrush(fill if i < lit else track)
+            p.drawRect(QRectF(i * (cell + gap), 1, cell, self.height() - 2))
+        p.end()
+
+
 class TransportRow(QWidget):
     """Shuffle · prev · play/pause (accent, 2×) · next · repeat."""
 
