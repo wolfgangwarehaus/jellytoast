@@ -262,12 +262,40 @@ Done, all under `JT_LOOK=terminal`, classic untouched, `tests/test_quick_termina
 - Library grid + list in a titled block (`albums · N`), album page's square
   action row, Home rails as blocks, square covers (`Cover.effectiveRadius`).
 
-Next up (in order): Songs, Genres, Radio, Downloads, Settings, Sign-in pages
-→ sheets (`Sheet`, `SheetRow`, `OptionsSheet`, `CastSheet`, `ItemMenu`) and
-dialogs → `TrackRow` (dotted leaders, current-track marker) → the glass
-variant of the chrome (panel alpha when `prefs.frosted`) → cava feed on the
-phone → `dev/phone.sh` on the 6T + `measure.sh` numbers. Screenshots of the
-state so far are in the session scratchpad (`shots/p1-*.png`, `np-*.png`).
+Then (same day): every other page in a `BlockFrame` (Songs, Genres, Radio,
+Downloads, Settings, Sign-in); `PillButton`, `Chip`, `SwitchRow`,
+`SheetRow`, `Sheet` square under the look (so sheets and dialogs follow
+without duplicates); zero-padded track numbers; the glass twin (block fills
+at 72 % with Frosted glass on, chrome on the frosted panes).
+
+**On the 6T** (`JT_LOOK=terminal dev/phone.sh deploy --restart`,
+2026-11-06): the look runs in august's own theme; first frame **1.48 s**
+(baseline 1.8 s), core started at 1.84 s. 13 terminal tests + the phone
+suite green (99 passed).
+
+Deferred from phase 1: a cava feed on the phone. The desktop visualizer
+decodes the stream a second time (`QtDecodeTap`), which is the wrong cost
+for a phone; wait for a cheaper source (mpv's own audio data) or leave cava
+to the desktop. `TrackRow` leaders also skipped: eliding titles and leaders
+fight for the same width.
+
+## 6c. Phase 2 — status (2026-11-06, started)
+
+Done under the look: `jellytoast/terminal_chrome.py` re-lays the main
+window as blocks (top bar in a frame · `nav` block with g-key hints and a
+server / user fetch block · content block titled by section · `transport`
+block · status strip with NOR / OFF, PLAY / PAUSE / CAST, `~/path`, server
+and clock; the nav folds under 900 px). The transport bar's seek paints as
+a block meter (`kit.BlockSlider`). Square corners and the mono face came
+free: every desktop radius already goes through `rad()` / the tokens.
+Headless desktop rig for screenshots: the session scratchpad's `desk/run.sh`
+(worth moving into `dev/` as `desk_rig.sh`).
+
+Still to do in phase 2: the top bar as a prompt line (`❯ ~/path` + the
+search field; the bar's 1,500 lines of behaviour stay); the Now Playing
+page as blocks (art + fetch block · queue block); library grid tiles
+(labels, hover) and the artist page header; Settings / cast / login dialogs
+in the kit's frame; the mini player window; the tray menu. Then phase 3.
 
 ## 7. Open
 
