@@ -78,6 +78,10 @@ class TitledPanel(QFrame):
         outer.setContentsMargins(0, 0, 0, 0)
         self.inner = QWidget(self)
         self.inner.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
+        # The app's global stylesheet fills every QWidget; this one must
+        # stay clear or it paints over the frame's border and title.
+        self.inner.setObjectName("jtBlockInner")
+        self.inner.setStyleSheet("QWidget#jtBlockInner { background: transparent; }")
         outer.addWidget(self.inner)
         self.body = QVBoxLayout(self.inner)
         self.body.setContentsMargins(dt.SPACE_MD, dt.SPACE_LG + 2, dt.SPACE_MD, dt.SPACE_MD)
