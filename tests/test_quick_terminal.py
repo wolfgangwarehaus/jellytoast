@@ -188,3 +188,24 @@ def test_frosted_glass_makes_the_blocks_translucent(term):
     assert term.get("bottomFrost").property("live") is True
     term.eval("prefs.setFrosted(false)")
     term.wait_until(lambda: term.get("libraryPanel").property("fill").alphaF() == 1.0)
+
+
+def test_now_playing_blocks_can_be_reordered_or_hidden(term):
+    term.fake_now_playing("Song", "Someone", position_ms=30_000, duration_ms=120_000)
+    term.wait_for("termMiniPlay")
+    term.wait_still("tabPlaying")
+    term.tap("tabPlaying")
+    _wait(term, lambda: term.state()["nowPlaying"], "PLAY tab did not open Now Playing")
+    term.wait_for("termNpBelow")
+    player, below = term.get("termNpPanel"), term.get("termNpBelow")
+    assert player.y() < below.y()
+    term.eval("prefs.setNpBlocks('above')")
+    term.wait_until(lambda: term.get("termNpBelow").y() < term.get("termNpPanel").y())
+    term.eval("prefs.setNpBlocks('hidden')")
+    term.wait_until(lambda: term.find("termNpBelow") is None)
+    # The long-press sheet lists the three choices.
+    term.long_press("termNpPanel")
+    term.wait_for("npBlockSheet")
+    term.tap("npBlocks_below")
+    term.wait_until(lambda: term.find("termNpBelow") is not None)
+    assert term.eval("prefs.npBlocks") == "below"

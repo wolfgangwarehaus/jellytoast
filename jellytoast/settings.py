@@ -2260,6 +2260,17 @@ class Settings:
     def block_layout(self, v: dict):
         self._s.setValue("ui/block_layout", json.dumps(v or {}))
 
+    @property
+    def np_blocks(self) -> str:
+        # The phone's Now Playing blocks: where "up next" sits relative to the
+        # player — "below" (default), "above", or "hidden".
+        v = self._s.value("ui/np_blocks", "below", type=str)
+        return v if v in ("below", "above", "hidden") else "below"
+
+    @np_blocks.setter
+    def np_blocks(self, v: str):
+        self._s.setValue("ui/np_blocks", v if v in ("below", "above", "hidden") else "below")
+
     # ── Queue persistence ───────────────────────────────────────────────────
     def save_queue(self, queue: "Queue"):
         """Persist the full Queue (context + original items + play_order +

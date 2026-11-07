@@ -168,6 +168,14 @@ class Prefs(QObject):
         apply_theme_family(st.theme_family or "jellytoast", st.theme_mode or "dark", bool(on))
         self.changed.emit()
 
+    # ── the terminal look's Now Playing blocks (where "up next" sits) ──
+    npBlocks = Property(str, lambda self: _settings().np_blocks, notify=changed)  # noqa: N815
+
+    @Slot(str)
+    def setNpBlocks(self, where: str) -> None:  # noqa: N802
+        _settings().np_blocks = where
+        self.changed.emit()
+
     @Slot(str)
     def setThemeMode(self, mode: str) -> None:  # noqa: N802
         from jellytoast.theme_presets import apply_theme_family

@@ -56,13 +56,23 @@ Item {
             rowSpacing: 14
             columnSpacing: 10
 
+        // Where "up next" sits is the phone's block arrangement (long-press
+        // a block's title): below the player, above it, or hidden.
+        readonly property bool belowFirst: prefs.npBlocks === "above"
+
         Panel {
             id: playerPanel
             objectName: "termNpPanel"
             title: player.live ? qsTr("live") : qsTr("now playing")
+            Layout.row: root.landscape ? 0 : (grid.belowFirst ? 1 : 0)
+            Layout.column: root.landscape ? (grid.belowFirst ? 1 : 0) : 0
             Layout.fillWidth: true
             Layout.preferredWidth: root.landscape ? root.width * 0.5 : -1
             Layout.preferredHeight: root.playerHeight
+            TapHandler {
+                acceptedButtons: Qt.LeftButton
+                onLongPressed: Qt.callLater(blockSheet.open)  // after the press settles
+            }
 
             ColumnLayout {
                 id: col
@@ -225,10 +235,17 @@ Item {
         Panel {
             objectName: "termNpBelow"
             title: root.host.surface === "lyrics" ? qsTr("lyrics") : qsTr("up next")
+            visible: prefs.npBlocks !== "hidden"
+            Layout.row: root.landscape ? 0 : (grid.belowFirst ? 0 : 1)
+            Layout.column: root.landscape ? (grid.belowFirst ? 0 : 1) : 0
             Layout.fillWidth: true
             Layout.preferredHeight: root.belowHeight
             Layout.alignment: Qt.AlignTop
             padding: 6
+            TapHandler {
+                acceptedButtons: Qt.LeftButton
+                onLongPressed: Qt.callLater(blockSheet.open)  // after the press settles
+            }
             QueueView {
                 anchors.fill: parent
                 active: root.host.surface === "queue" && root.host.shown
@@ -242,4 +259,26 @@ Item {
         }
         }  // grid
     }  // flickable
+
+    // Long-press a block: where "up next" goes.
+    Sheet {
+        id: blockSheet
+        objectName: "npBlockSheet"
+        SheetHeading { text: qsTr("BLOCKS") }
+        Repeater {
+            model: [
+                { key: "below", label: qsTr("Up next below the player") },
+                { key: "above", label: qsTr("Up next above the player") },
+                { key: "hidden", label: qsTr("Hide up next") }
+            ]
+            SheetRow {
+                required property var modelData
+                objectName: "npBlocks_" + modelData.key
+                iconName: prefs.npBlocks === modelData.key ? "check" : "queue"
+                tint: prefs.npBlocks === modelData.key ? theme.accent : theme.text
+                text: modelData.label
+                onClicked: { prefs.setNpBlocks(modelData.key); blockSheet.close() }
+            }
+        }
+    }
 }
