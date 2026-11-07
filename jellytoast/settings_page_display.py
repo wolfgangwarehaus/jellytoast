@@ -393,6 +393,29 @@ class _DisplayPageMixin:
         # controls (round icon buttons, the slider handle) stay round.
         # design_tokens bakes the radii at module import, so this is restart-
         # required; the toggle persists the intent and shows the notice.
+        # Look — Classic or Terminal (docs/redesign/PLAN.md). jellytoast.look
+        # reads it at boot (the tokens depend on it), so restart-required too.
+        look_row = QHBoxLayout()
+        look_row.setContentsMargins(0, 0, 0, 0)
+        look_row.setSpacing(10)
+        look_label = self._field_label(QCoreApplication.translate("SettingsDialog", "Look:"))
+        look_row.addWidget(look_label)
+        self._look_combo = _Selector()
+        from jellytoast.look import LOOKS
+
+        for key, label in LOOKS:
+            self._look_combo.addItem(QCoreApplication.translate("SettingsDialog", label), key)
+        self._initial_look = self.s.look
+        self._select_combo_by_data(self._look_combo, self._initial_look)
+        self._look_combo.currentIndexChanged.connect(lambda _=0: self._on_look_changed())
+        self._look_combo.setFixedWidth(max(120, self._THEME_COMBO_W - look_label.sizeHint().width() - 10))
+        look_row.addWidget(self._look_combo)
+        look_hint = QLabel(QCoreApplication.translate("SettingsDialog", "(needs restart)"))
+        look_hint.setStyleSheet(f"color: {TEXT_FAINT}; {type_qss(TYPE_CAPTION)}")
+        look_row.addWidget(look_hint)
+        look_row.addStretch(1)
+        v.addLayout(look_row)
+
         sc_row = QHBoxLayout()
         sc_row.setContentsMargins(0, 0, 0, 0)
         sc_row.setSpacing(10)
@@ -500,6 +523,12 @@ class _DisplayPageMixin:
         set_square_corners(bool(on))
         self._refresh_restart_notice_visibility()
 
+    def _on_look_changed(self):
+        # Persist; the look is read once at boot (tokens, chrome), so the
+        # restart notice does the rest.
+        self.s.look = self._look_combo.currentData() or "classic"
+        self._refresh_restart_notice_visibility()
+
     def _on_language_changed(self):
         # Persist the pick; translators only install at boot (main() runs
         # i18n.install before any widget exists), so show the restart notice.
@@ -517,9 +546,11 @@ class _DisplayPageMixin:
         at runtime), and theme mode / accent live-apply via
         ``refresh_theme()`` + ``PlayerBus.theme_changed`` — so none of those are
         part of the dirty check."""
-        dirty = self.s.square_corners != getattr(
-            self, "_initial_square_corners", self.s.square_corners
-        ) or self.s.language != getattr(self, "_initial_language", self.s.language)
+        dirty = (
+            self.s.square_corners != getattr(self, "_initial_square_corners", self.s.square_corners)
+            or self.s.language != getattr(self, "_initial_language", self.s.language)
+            or self.s.look != getattr(self, "_initial_look", self.s.look)
+        )
         self._theme_restart_notice.setVisible(dirty)
 
     def _update_blur_hint(self):

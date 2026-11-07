@@ -1,19 +1,48 @@
 """The terminal look (the 0.3 redesign — docs/redesign/PLAN.md): one switch
 both front ends read.
 
-``JT_LOOK=terminal`` turns it on. Off, every token and widget behaves as on
-main, so the branch can be merged piecemeal; the switch goes away once the
-look reaches parity with the classic one.
+Settings → Display → Look picks it (``settings.look``, read once at boot
+like the font scale — it takes effect on the next start); ``JT_LOOK=terminal``
+/ ``JT_LOOK=classic`` in the environment overrides the setting (the rig,
+tests, a quick comparison). Off, every token and widget behaves as the
+classic look did.
 """
 
 from __future__ import annotations
 
 import os
 
+LOOKS: tuple[tuple[str, str], ...] = (("classic", "Classic"), ("terminal", "Terminal"))
+
+_resolved: bool | None = None
+
+
+def _from_settings() -> bool:
+    """``ui/look`` straight from QSettings, without a QApplication (the
+    tokens read this at import)."""
+    try:
+        from jellytoast.settings_migration import open_qsettings
+
+        return open_qsettings().value("ui/look", "classic", type=str) == "terminal"
+    except Exception:
+        return False
+
 
 def terminal() -> bool:
-    """Whether the terminal look is on (``JT_LOOK=terminal``)."""
-    return os.environ.get("JT_LOOK", "").strip().lower() == "terminal"
+    """Whether the terminal look is on for this process."""
+    global _resolved
+    env = os.environ.get("JT_LOOK", "").strip().lower()
+    if env:
+        return env == "terminal"
+    if _resolved is None:
+        _resolved = _from_settings()
+    return _resolved
+
+
+def reset_cache() -> None:
+    """Forget the boot-time read (tests)."""
+    global _resolved
+    _resolved = None
 
 
 # The bundled mono font (jellytoast/assets/fonts, OFL) and the fallbacks a

@@ -168,6 +168,20 @@ class Prefs(QObject):
         apply_theme_family(st.theme_family or "jellytoast", st.theme_mode or "dark", bool(on))
         self.changed.emit()
 
+    # ── the look (classic / terminal): applies on the next start ──
+    def _looks(self):
+        from jellytoast.look import LOOKS
+
+        return [{"label": self.tr(label), "value": key} for key, label in LOOKS]
+
+    looks = Property("QVariantList", _looks, constant=True)
+    look = Property(str, lambda self: _settings().look, notify=changed)
+
+    @Slot(str)
+    def setLook(self, key: str) -> None:  # noqa: N802
+        _settings().look = key
+        self.changed.emit()
+
     # ── the terminal look's Now Playing blocks (where "up next" sits) ──
     npBlocks = Property(str, lambda self: _settings().np_blocks, notify=changed)  # noqa: N815
 

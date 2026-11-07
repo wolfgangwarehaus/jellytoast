@@ -114,6 +114,23 @@ Item {
 
             Heading { text: qsTr("LOOK") }
             ChoiceRow {
+                objectName: "lookRow"
+                Layout.leftMargin: 8; Layout.rightMargin: 8
+                label: qsTr("Look")
+                options: prefs.looks
+                value: prefs.look
+                onPicked: v => prefs.setLook(v)
+            }
+            Label {
+                visible: prefs.look !== (theme.terminal ? "terminal" : "classic")
+                Layout.fillWidth: true
+                leftPadding: 24; rightPadding: 24; bottomPadding: 6
+                text: qsTr("Takes effect next time jellytoast starts.")
+                wrapMode: Text.Wrap
+                color: theme.textDim
+                font.pixelSize: 12
+            }
+            ChoiceRow {
                 objectName: "themeRow"
                 Layout.leftMargin: 8; Layout.rightMargin: 8
                 label: qsTr("Theme")

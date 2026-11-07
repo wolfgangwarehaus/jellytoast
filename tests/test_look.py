@@ -378,3 +378,24 @@ def test_blocks_move_between_named_positions(qapp, monkeypatch, isolated_setting
     host2.reset()
     assert row.indexOf(nav) == 0 and host2.position("nav") == "left"
     host_w.close()
+
+
+def test_the_look_is_a_setting_the_env_overrides(monkeypatch, isolated_settings):
+    from jellytoast import look
+    from jellytoast.settings import get_settings
+
+    monkeypatch.delenv("JT_LOOK", raising=False)
+    look.reset_cache()
+    assert get_settings().look == "classic" and not look.terminal()
+    get_settings().look = "terminal"
+    look.reset_cache()
+    assert look.terminal()
+    monkeypatch.setenv("JT_LOOK", "classic")
+    assert not look.terminal()  # the env wins either way
+    monkeypatch.setenv("JT_LOOK", "terminal")
+    get_settings().look = "classic"
+    look.reset_cache()
+    assert look.terminal()
+    get_settings().look = "nonsense"
+    assert get_settings().look == "classic"
+    look.reset_cache()

@@ -2261,6 +2261,17 @@ class Settings:
         self._s.setValue("ui/block_layout", json.dumps(v or {}))
 
     @property
+    def look(self) -> str:
+        # "classic" or "terminal" (docs/redesign/PLAN.md). Read at boot by
+        # jellytoast.look, so a change applies on the next start.
+        v = self._s.value("ui/look", "classic", type=str)
+        return v if v in ("classic", "terminal") else "classic"
+
+    @look.setter
+    def look(self, v: str):
+        self._s.setValue("ui/look", v if v in ("classic", "terminal") else "classic")
+
+    @property
     def np_blocks(self) -> str:
         # The phone's Now Playing blocks: where "up next" sits relative to the
         # player — "below" (default), "above", or "hidden".
