@@ -182,6 +182,28 @@ class Prefs(QObject):
         _settings().look = key
         self.changed.emit()
 
+    # ── album art drawn in characters (jellytoast.ascii_art) ──
+    def _ascii_art_styles(self):
+        from jellytoast.ascii_art import STYLES
+
+        return [{"label": self.tr("Real covers"), "value": ""}] + [
+            {"label": s, "value": s} for s in STYLES
+        ]
+
+    asciiArtStyles = Property("QVariantList", _ascii_art_styles, constant=True)  # noqa: N815
+    asciiArt = Property(str, lambda self: _settings().ascii_art, notify=changed)  # noqa: N815
+
+    @Slot(str)
+    def setAsciiArt(self, style: str) -> None:  # noqa: N802
+        from jellytoast.ui_helpers import clear_image_caches
+
+        _settings().ascii_art = style
+        clear_image_caches()
+        covers = self.parent() and self.parent().rootContext().contextProperty("covers")
+        if covers is not None:
+            covers.invalidate()  # every tile asks again, in the new style
+        self.changed.emit()
+
     # ── the terminal look's Now Playing blocks (where "up next" sits) ──
     npBlocks = Property(str, lambda self: _settings().np_blocks, notify=changed)  # noqa: N815
 

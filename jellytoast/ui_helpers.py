@@ -4,6 +4,7 @@ Shared UI helpers: theme, async image loader, formatting, common widgets.
 
 import contextlib
 import logging
+import os
 import shutil
 import subprocess
 from collections import OrderedDict
@@ -1257,10 +1258,42 @@ def _derive_pixmap(src: "QImage", target_w: int, target_h: int, radius: int) -> 
         Qt.AspectRatioMode.KeepAspectRatioByExpanding,
         Qt.TransformationMode.SmoothTransformation,
     )
-    pix = QPixmap.fromImage(scaled)
+    pix = QPixmap.fromImage(_ascii_art_if_on(scaled))
     if radius > 0:
         pix = _round_corners(pix, radius)
     return pix
+
+
+def _ascii_art_on() -> bool:
+    """Settings → Display → Album art, or ``JT_ASCII_ART`` (see ``ascii_art``).
+    Off, nothing below imports numpy."""
+    if not os.environ.get("JT_ASCII_ART"):
+        try:
+            from jellytoast.settings import get_settings
+
+            if not get_settings().ascii_art:
+                return False
+        except Exception:
+            return False
+    return True
+
+
+def _ascii_art_if_on(img: "QImage") -> "QImage":
+    """The cover drawn in characters when the switch is on."""
+    if not _ascii_art_on():
+        return img
+    from jellytoast import ascii_art
+
+    return ascii_art.maybe_apply(img)
+
+
+def _image_cache_key(key: str, target_w: int, target_h: int, radius: int) -> str:
+    salt = ""
+    if _ascii_art_on():
+        from jellytoast import ascii_art
+
+        salt = ascii_art.cache_salt()
+    return f"{key}|{target_w}x{target_h}|r={radius}{salt}"
 
 
 def _img_bytes(img: "QImage") -> int:
@@ -1352,7 +1385,7 @@ def load_image_async(
     QNetworkRequest priority hints for HTTP/2 connections; on
     HTTP/1.1 the gate alone provides the ordering benefit.
     """
-    cache_key = f"{key}|{target_w}x{target_h}|r={rounded_radius}"
+    cache_key = _image_cache_key(key, target_w, target_h, rounded_radius)
     cached = _image_cache.get(cache_key)
     if cached is not None:
         _image_cache.move_to_end(cache_key)
@@ -1693,7 +1726,7 @@ def cancel_deferred_image(key: str, target_w: int, target_h: int, rounded_radius
     must not hold up the ones on screen. A request already on the network
     is left alone. Returns True if one was withdrawn. Its subscribers are
     forgotten without callbacks — a later request starts it afresh."""
-    cache_key = f"{key}|{target_w}x{target_h}|r={rounded_radius}"
+    cache_key = _image_cache_key(key, target_w, target_h, rounded_radius)
     entry = _deferred_normal.pop(cache_key, None)
     if entry is None:
         entry = _deferred_low.pop(cache_key, None)
@@ -1984,7 +2017,7 @@ def _deliver_decoded(
     tile loaded this image in a prior session."""
     _store_raw(sem_key, raw_img)
     _disk_image_cache.put_raw(sem_key, raw_img)
-    pix = QPixmap.fromImage(scaled_img)
+    pix = QPixmap.fromImage(_ascii_art_if_on(scaled_img))
     if radius > 0:
         pix = _round_corners(pix, radius)
     # Only cache real artwork — an older version cached the placeholder

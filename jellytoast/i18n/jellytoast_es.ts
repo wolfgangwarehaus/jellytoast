@@ -3164,22 +3164,27 @@ Revisa el PIN — la causa más común es una errata o un código caducado (el r
         <translation>Seguir el sistema</translation>
     </message>
     <message>
-        <location filename="../quick/prefs.py" line="287"/>
+        <location filename="../quick/prefs.py" line="189"/>
+        <source>Real covers</source>
+        <translation>Carátulas reales</translation>
+    </message>
+    <message>
+        <location filename="../quick/prefs.py" line="309"/>
         <source>Small</source>
         <translation>Pequeño</translation>
     </message>
     <message>
-        <location filename="../quick/prefs.py" line="288"/>
+        <location filename="../quick/prefs.py" line="310"/>
         <source>Default</source>
         <translation>Predeterminado</translation>
     </message>
     <message>
-        <location filename="../quick/prefs.py" line="289"/>
+        <location filename="../quick/prefs.py" line="311"/>
         <source>Large</source>
         <translation>Grande</translation>
     </message>
     <message>
-        <location filename="../quick/prefs.py" line="290"/>
+        <location filename="../quick/prefs.py" line="312"/>
         <source>Largest</source>
         <translation>Muy grande</translation>
     </message>
@@ -3203,12 +3208,12 @@ Revisa el PIN — la causa más común es una errata o un código caducado (el r
 <context>
     <name>QueueView</name>
     <message>
-        <location filename="../quick/qml/QueueView.qml" line="17"/>
+        <location filename="../quick/qml/QueueView.qml" line="18"/>
         <source>The queue is empty</source>
         <translation>La cola está vacía</translation>
     </message>
     <message>
-        <location filename="../quick/qml/QueueView.qml" line="81"/>
+        <location filename="../quick/qml/QueueView.qml" line="83"/>
         <source>Remove</source>
         <translation>Quitar</translation>
     </message>
@@ -4133,7 +4138,8 @@ Subsonic requiere permiso de administrador para crear / editar / eliminar.</tran
         <location filename="../settings_page_display.py" line="311"/>
         <location filename="../settings_page_display.py" line="384"/>
         <location filename="../settings_page_display.py" line="413"/>
-        <location filename="../settings_page_display.py" line="429"/>
+        <location filename="../settings_page_display.py" line="437"/>
+        <location filename="../settings_page_display.py" line="454"/>
         <source>(needs restart)</source>
         <translation>(requiere reinicio)</translation>
     </message>
@@ -4158,90 +4164,100 @@ Subsonic requiere permiso de administrador para crear / editar / eliminar.</tran
         <translation>Estilo:</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="423"/>
+        <location filename="../settings_page_display.py" line="424"/>
+        <source>Album art:</source>
+        <translation>Carátulas:</translation>
+    </message>
+    <message>
+        <location filename="../settings_page_display.py" line="429"/>
+        <source>Real covers</source>
+        <translation>Carátulas reales</translation>
+    </message>
+    <message>
+        <location filename="../settings_page_display.py" line="448"/>
         <source>Square corners</source>
         <translation>Esquinas rectas</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="579"/>
+        <location filename="../settings_page_display.py" line="609"/>
         <source>Frosted glass needs compositor blur — {0}.</source>
         <translation>El cristal esmerilado necesita desenfoque del compositor — {0}.</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="639"/>
-        <location filename="../settings_page_display.py" line="761"/>
+        <location filename="../settings_page_display.py" line="669"/>
+        <location filename="../settings_page_display.py" line="791"/>
         <source>Import…</source>
         <translation>Importar…</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="643"/>
+        <location filename="../settings_page_display.py" line="673"/>
         <source>Import a base16 .yaml colour scheme (≈250 community themes)</source>
         <translation>Importa un esquema de color base16 .yaml (≈250 temas de la comunidad)</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="664"/>
+        <location filename="../settings_page_display.py" line="694"/>
         <source>Mode:</source>
         <translation>Modo:</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="675"/>
+        <location filename="../settings_page_display.py" line="705"/>
         <source>Frosted glass</source>
         <translation>Cristal esmerilado</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="679"/>
+        <location filename="../settings_page_display.py" line="709"/>
         <source>Translucent, blurred body (Frosted) vs a solid opaque body.</source>
         <translation>Cuerpo translúcido y desenfocado (esmerilado) frente a un cuerpo sólido opaco.</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="696"/>
+        <location filename="../settings_page_display.py" line="726"/>
         <source>Accent color</source>
         <translation>Color de acento</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="700"/>
+        <location filename="../settings_page_display.py" line="730"/>
         <source>Follow system accent</source>
         <translation>Seguir el acento del sistema</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="704"/>
+        <location filename="../settings_page_display.py" line="734"/>
         <source>Adopt your desktop&apos;s accent colour (KDE Plasma / GNOME 47+ / Windows / macOS).</source>
         <translation>Adopta el color de acento de tu escritorio (KDE Plasma / GNOME 47+ / Windows / macOS).</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="720"/>
+        <location filename="../settings_page_display.py" line="750"/>
         <source>Palette</source>
         <translation>Paleta</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="729"/>
-        <location filename="../settings_page_display.py" line="739"/>
+        <location filename="../settings_page_display.py" line="759"/>
+        <location filename="../settings_page_display.py" line="769"/>
         <source>Follow pywal / wallust</source>
         <translation>Seguir pywal / wallust</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="740"/>
+        <location filename="../settings_page_display.py" line="770"/>
         <source>pywal / wallust are tools that build themes from your wallpaper.</source>
         <translation>pywal / wallust son herramientas que crean temas a partir de tu fondo de pantalla.</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="762"/>
-        <location filename="../settings_page_display.py" line="818"/>
+        <location filename="../settings_page_display.py" line="792"/>
+        <location filename="../settings_page_display.py" line="848"/>
         <source>Default</source>
         <translation>Predeterminado</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="791"/>
+        <location filename="../settings_page_display.py" line="821"/>
         <source>Glass opacity</source>
         <translation>Opacidad del cristal</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="822"/>
+        <location filename="../settings_page_display.py" line="852"/>
         <source>Reset glass opacity to this theme&apos;s default</source>
         <translation>Restablecer la opacidad del cristal al valor por defecto del tema</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="921"/>
+        <location filename="../settings_page_display.py" line="951"/>
         <source>Imported scheme</source>
         <translation>Esquema importado</translation>
     </message>
@@ -4547,22 +4563,22 @@ Ports used: UDP 5353 (mDNS / AirPlay), UDP 1900 (SSDP / DLNA), TCP {0} (cast pro
 Puertos usados: UDP 5353 (mDNS / AirPlay), UDP 1900 (SSDP / DLNA), TCP {0} (proxy de envío).</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="1172"/>
+        <location filename="../settings_page_display.py" line="1202"/>
         <source>Import a base16 theme</source>
         <translation>Importar un tema base16</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="1174"/>
+        <location filename="../settings_page_display.py" line="1204"/>
         <source>base16 schemes (*.yaml *.yml);;All files (*)</source>
         <translation>Esquemas base16 (*.yaml *.yml);;Todos los archivos (*)</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="1186"/>
+        <location filename="../settings_page_display.py" line="1216"/>
         <source>Import failed</source>
         <translation>Fallo al importar</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="1187"/>
+        <location filename="../settings_page_display.py" line="1217"/>
         <source>Couldn&apos;t read that as a base16 colour scheme:
 
 {0}</source>
@@ -4571,12 +4587,12 @@ Puertos usados: UDP 5353 (mDNS / AirPlay), UDP 1900 (SSDP / DLNA), TCP {0} (prox
 {0}</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="1232"/>
+        <location filename="../settings_page_display.py" line="1262"/>
         <source>Couldn&apos;t apply that theme</source>
         <translation>No se pudo aplicar ese tema</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="1233"/>
+        <location filename="../settings_page_display.py" line="1263"/>
         <source>Couldn&apos;t read {0} as a base16 colour scheme:
 
 {1}</source>
@@ -4585,12 +4601,12 @@ Puertos usados: UDP 5353 (mDNS / AirPlay), UDP 1900 (SSDP / DLNA), TCP {0} (prox
 {1}</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="1281"/>
+        <location filename="../settings_page_display.py" line="1311"/>
         <source>pywal palette not found</source>
         <translation>No se encontró la paleta de pywal</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="1282"/>
+        <location filename="../settings_page_display.py" line="1312"/>
         <source>{0}
 
 Run pywal (or wallust) once so it generates a palette, then turn this back on.</source>
@@ -4599,12 +4615,12 @@ Run pywal (or wallust) once so it generates a palette, then turn this back on.</
 Ejecuta pywal (o wallust) una vez para que genere una paleta, y vuelve a activar esto.</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="1309"/>
+        <location filename="../settings_page_display.py" line="1339"/>
         <source>No system accent</source>
         <translation>Sin acento del sistema</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="1310"/>
+        <location filename="../settings_page_display.py" line="1340"/>
         <source>Your desktop didn&apos;t report an accent colour — this works on KDE Plasma and GNOME 47+.</source>
         <translation>Tu escritorio no informó de un color de acento — esto funciona en KDE Plasma y GNOME 47+.</translation>
     </message>
@@ -4617,206 +4633,211 @@ Ejecuta pywal (o wallust) una vez para que genere una paleta, y vuelve a activar
         <translation>Ajustes</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="90"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="91"/>
         <source>ACCOUNT</source>
         <translation>CUENTA</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="111"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="112"/>
         <source>Sign out</source>
         <translation>Cerrar sesión</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="115"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="116"/>
         <source>LOOK</source>
         <translation>APARIENCIA</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="136"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="145"/>
         <source>Theme</source>
         <translation>Tema</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="145"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="154"/>
         <source>Appearance</source>
         <translation>Aspecto</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="160"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="169"/>
         <source>Accent</source>
         <translation>Acento</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="193"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="202"/>
         <source>Frosted glass</source>
         <translation>Cristal esmerilado</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="198"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="207"/>
         <source>PLAYBACK</source>
         <translation>REPRODUCCIÓN</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="202"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="211"/>
         <source>Streaming quality</source>
         <translation>Calidad de streaming</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="210"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="219"/>
         <source>Download quality</source>
         <translation>Calidad de descarga</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="218"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="227"/>
         <source>Normalization</source>
         <translation>Normalización</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="227"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="236"/>
         <source>Lock screen &amp; media controls</source>
         <translation>Pantalla de bloqueo y controles multimedia</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="128"/>
-        <location filename="../quick/qml/SettingsPage.qml" line="234"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="129"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="243"/>
         <source>Takes effect next time jellytoast starts.</source>
         <translation>Se aplica la próxima vez que se inicie jellytoast.</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="68"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="69"/>
         <source>settings</source>
         <translation>ajustes</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="119"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="120"/>
         <source>Look</source>
         <translation>Estilo</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="239"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="137"/>
+        <source>Album art</source>
+        <translation>Carátulas</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/SettingsPage.qml" line="248"/>
         <source>SOUND</source>
         <translation>SONIDO</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="245"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="254"/>
         <source>Bit-perfect playback is on, so the equalizer and crossfade are off.</source>
         <translation>La reproducción bit-perfect está activada, así que el ecualizador y el fundido cruzado están desactivados.</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="254"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="263"/>
         <source>Equalizer</source>
         <translation>Ecualizador</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="262"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="271"/>
         <source>Preset</source>
         <translation>Preajuste</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="263"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="272"/>
         <source>Custom</source>
         <translation>Personalizado</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="308"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="317"/>
         <source>Crossfade between songs</source>
         <translation>Fundido cruzado entre canciones</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="326"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="335"/>
         <source>%1 s</source>
         <translation>%1 s</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="335"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="344"/>
         <source>Lyrics size</source>
         <translation>Tamaño de la letra</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="341"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="350"/>
         <source>SCROBBLING</source>
         <translation>SCROBBLING</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="354"/>
-        <location filename="../quick/qml/SettingsPage.qml" line="382"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="363"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="391"/>
         <source>Connected as %1</source>
         <translation>Conectado como %1</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="363"/>
-        <location filename="../quick/qml/SettingsPage.qml" line="392"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="372"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="401"/>
         <source>Disconnect</source>
         <translation>Desconectar</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="364"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="373"/>
         <source>Cancel</source>
         <translation>Cancelar</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="364"/>
-        <location filename="../quick/qml/SettingsPage.qml" line="417"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="373"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="426"/>
         <source>Connect</source>
         <translation>Conectar</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="406"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="415"/>
         <source>User token (listenbrainz.org/settings)</source>
         <translation>Token de usuario (listenbrainz.org/settings)</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="423"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="432"/>
         <source>OFFLINE</source>
         <translation>SIN CONEXIÓN</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="428"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="437"/>
         <source>Offline mode — only play downloads</source>
         <translation>Modo sin conexión — solo reproducir descargas</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="436"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="445"/>
         <source>Download on Wi-Fi only</source>
         <translation>Descargar solo con Wi-Fi</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="441"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="450"/>
         <source>CASTING</source>
         <translation>TRANSMISIÓN</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="455"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="464"/>
         <source>INTERFACE</source>
         <translation>INTERFAZ</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="460"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="469"/>
         <source>This is the phone interface. You can go back to the classic one any time.</source>
         <translation>Esta es la interfaz de teléfono. Puedes volver a la clásica cuando quieras.</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="468"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="477"/>
         <source>Use the classic interface</source>
         <translation>Usar la interfaz clásica</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="471"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="480"/>
         <source>Restart jellytoast to switch</source>
         <translation>Reinicia jellytoast para cambiar</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="475"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="484"/>
         <source>ABOUT</source>
         <translation>ACERCA DE</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="493"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="502"/>
         <source>Sign out?</source>
         <translation>¿Cerrar sesión?</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="501"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="510"/>
         <source>Playback stops, the queue is cleared and pending downloads are cancelled.</source>
         <translation>La reproducción se detiene, la cola se vacía y se cancelan las descargas pendientes.</translation>
     </message>
@@ -5497,22 +5518,22 @@ La carátula por pista no se modifica con esta escritura masiva.</translation>
         <translation>a continuación</translation>
     </message>
     <message>
-        <location filename="../quick/qml/TerminalNowPlaying.qml" line="267"/>
+        <location filename="../quick/qml/TerminalNowPlaying.qml" line="268"/>
         <source>BLOCKS</source>
         <translation>BLOQUES</translation>
     </message>
     <message>
-        <location filename="../quick/qml/TerminalNowPlaying.qml" line="270"/>
+        <location filename="../quick/qml/TerminalNowPlaying.qml" line="271"/>
         <source>Up next below the player</source>
         <translation>«A continuación» debajo del reproductor</translation>
     </message>
     <message>
-        <location filename="../quick/qml/TerminalNowPlaying.qml" line="271"/>
+        <location filename="../quick/qml/TerminalNowPlaying.qml" line="272"/>
         <source>Up next above the player</source>
         <translation>«A continuación» encima del reproductor</translation>
     </message>
     <message>
-        <location filename="../quick/qml/TerminalNowPlaying.qml" line="272"/>
+        <location filename="../quick/qml/TerminalNowPlaying.qml" line="273"/>
         <source>Hide up next</source>
         <translation>Ocultar «A continuación»</translation>
     </message>
@@ -5615,29 +5636,29 @@ La carátula por pista no se modifica con esta escritura masiva.</translation>
 <context>
     <name>UiHelpers</name>
     <message>
-        <location filename="../ui_helpers.py" line="1619"/>
+        <location filename="../ui_helpers.py" line="1632"/>
         <source>Couldn&apos;t update favorite — check your connection.</source>
         <translation>No se pudo actualizar el favorito — comprueba tu conexión.</translation>
     </message>
     <message>
-        <location filename="../ui_helpers.py" line="3174"/>
+        <location filename="../ui_helpers.py" line="3187"/>
         <source>Deep Cuts: {0}</source>
         <translation>Rarezas: {0}</translation>
     </message>
     <message>
-        <location filename="../ui_helpers.py" line="3177"/>
-        <location filename="../ui_helpers.py" line="3191"/>
+        <location filename="../ui_helpers.py" line="3190"/>
+        <location filename="../ui_helpers.py" line="3204"/>
         <source>More like {0}</source>
         <translation>Más como {0}</translation>
     </message>
     <message>
-        <location filename="../ui_helpers.py" line="3183"/>
-        <location filename="../ui_helpers.py" line="3193"/>
+        <location filename="../ui_helpers.py" line="3196"/>
+        <location filename="../ui_helpers.py" line="3206"/>
         <source>{0} has no genre tags, add some to help suggestions.</source>
         <translation>{0} no tiene etiquetas de género; añade algunas para mejorar las sugerencias.</translation>
     </message>
     <message>
-        <location filename="../ui_helpers.py" line="3188"/>
+        <location filename="../ui_helpers.py" line="3201"/>
         <source>{0} Discoveries</source>
         <translation>Descubrimientos de {0}</translation>
     </message>

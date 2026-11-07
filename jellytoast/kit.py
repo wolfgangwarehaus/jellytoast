@@ -323,10 +323,16 @@ class _FollowVisibility(QObject):
         # and must not drag the empty frame back on screen.
         if obj.window() is not self.block.window():
             return False
+        # Only the pane's OWN hide / show (isHidden: the explicit flag). A
+        # page going off screen hides the pane along with it; mirroring that
+        # would hide the block explicitly, and the pane — a child of a hidden
+        # block — would never get the show that brings it back.
         if event.type() in (QEvent.Type.Hide, QEvent.Type.HideToParent):
-            self.block.setVisible(False)
+            if obj.isHidden():
+                self.block.setVisible(False)
         elif event.type() in (QEvent.Type.Show, QEvent.Type.ShowToParent):
-            self.block.setVisible(True)
+            if not obj.isHidden():
+                self.block.setVisible(True)
         return False
 
 

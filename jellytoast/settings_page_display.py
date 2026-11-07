@@ -414,7 +414,32 @@ class _DisplayPageMixin:
         look_hint.setStyleSheet(f"color: {TEXT_FAINT}; {type_qss(TYPE_CAPTION)}")
         look_row.addWidget(look_hint)
         look_row.addStretch(1)
+
+        # Album art — the real covers, or drawn in characters
+        # (jellytoast.ascii_art). Every tile and pane holds its pixmap, so
+        # like the look it applies on the next start.
+        art_row = QHBoxLayout()
+        art_row.setContentsMargins(0, 0, 0, 0)
+        art_row.setSpacing(10)
+        art_label = self._field_label(QCoreApplication.translate("SettingsDialog", "Album art:"))
+        art_row.addWidget(art_label)
+        self._ascii_combo = _Selector()
+        from jellytoast.ascii_art import STYLES as _ASCII_STYLES
+
+        self._ascii_combo.addItem(QCoreApplication.translate("SettingsDialog", "Real covers"), "")
+        for style in _ASCII_STYLES:
+            self._ascii_combo.addItem(style, style)
+        self._initial_ascii_art = self.s.ascii_art
+        self._select_combo_by_data(self._ascii_combo, self._initial_ascii_art)
+        self._ascii_combo.currentIndexChanged.connect(lambda _=0: self._on_ascii_art_changed())
+        self._ascii_combo.setFixedWidth(max(120, self._THEME_COMBO_W - art_label.sizeHint().width() - 10))
+        art_row.addWidget(self._ascii_combo)
+        art_hint = QLabel(QCoreApplication.translate("SettingsDialog", "(needs restart)"))
+        art_hint.setStyleSheet(f"color: {TEXT_FAINT}; {type_qss(TYPE_CAPTION)}")
+        art_row.addWidget(art_hint)
+        art_row.addStretch(1)
         v.addLayout(look_row)
+        v.addLayout(art_row)
 
         sc_row = QHBoxLayout()
         sc_row.setContentsMargins(0, 0, 0, 0)
@@ -529,6 +554,10 @@ class _DisplayPageMixin:
         self.s.look = self._look_combo.currentData() or "classic"
         self._refresh_restart_notice_visibility()
 
+    def _on_ascii_art_changed(self):
+        self.s.ascii_art = self._ascii_combo.currentData() or ""
+        self._refresh_restart_notice_visibility()
+
     def _on_language_changed(self):
         # Persist the pick; translators only install at boot (main() runs
         # i18n.install before any widget exists), so show the restart notice.
@@ -550,6 +579,7 @@ class _DisplayPageMixin:
             self.s.square_corners != getattr(self, "_initial_square_corners", self.s.square_corners)
             or self.s.language != getattr(self, "_initial_language", self.s.language)
             or self.s.look != getattr(self, "_initial_look", self.s.look)
+            or self.s.ascii_art != getattr(self, "_initial_ascii_art", self.s.ascii_art)
         )
         self._theme_restart_notice.setVisible(dirty)
 

@@ -6,6 +6,7 @@ import QtQuick.Layouts
 
 Item {
     id: root
+    signal pressAndHeld()  // a long press on a row (the terminal look's block menu)
     objectName: "queueView"
     property bool active: false
     onActiveChanged: if (active) list.positionViewAtIndex(Math.max(0, queue.current), ListView.Beginning)
@@ -72,6 +73,7 @@ Item {
                 Rectangle { anchors.fill: parent; color: theme.text; opacity: qrow.pressed ? 0.08 : 0 }
             }
             onClicked: queue.jump(index)
+            onPressAndHold: root.pressAndHeld()
             swipe.right: Rectangle {
                 width: parent.width; height: parent.height
                 color: "#c0392b"

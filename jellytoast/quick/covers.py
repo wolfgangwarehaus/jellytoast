@@ -24,7 +24,7 @@ import logging
 from collections import OrderedDict
 from typing import Set
 
-from PySide6.QtCore import QObject, QSize, Signal, Slot
+from PySide6.QtCore import Property, QObject, QSize, Signal, Slot
 from PySide6.QtGui import QColor, QPixmap
 from PySide6.QtQuick import QQuickImageProvider
 
@@ -73,6 +73,7 @@ def _item_id(ident: str) -> str:
 class Covers(QObject):
     ready = Signal(str)  # key — its pixmap is now in the cache
     toneReady = Signal(str, str)  # cover source, its picked colour (#rrggbb)
+    generationChanged = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -87,6 +88,19 @@ class Covers(QObject):
 
         # Back online: art that failed while offline may load now.
         PlayerBus.get().offline_mode_changed.connect(lambda on: on or self.forgetMissing())
+
+    # Bumped by ``invalidate``; Cover.qml puts it in the image URL so every
+    # tile re-requests its art (Settings → Album art flips the whole library).
+    _generation = 0
+    generation = Property(int, lambda self: self._generation, notify=generationChanged)
+
+    @Slot()
+    def invalidate(self) -> None:
+        """Forget every pixmap and have the tiles ask again."""
+        self._pix.clear()
+        self._inflight.clear()
+        self._generation += 1
+        self.generationChanged.emit()
 
     def pixmap(self, key: str):
         pix = self._pix.get(key)
@@ -268,7 +282,7 @@ class CoverPixmapProvider(QQuickImageProvider):
         self._covers = covers
 
     def requestPixmap(self, id_: str, size: QSize, requested: QSize) -> QPixmap:  # noqa: N802
-        pix = self._covers.pixmap(id_)
+        pix = self._covers.pixmap(id_.split("?", 1)[0])  # "?g=N" is the generation
         if pix is None:
             pix = QPixmap(1, 1)
             pix.fill(0)

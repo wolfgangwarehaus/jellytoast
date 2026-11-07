@@ -12,6 +12,7 @@ developer-facing history lives in [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
      should stand alone: the Store "What's new" shows just the title (+ first
      sentence in --detail mode). -->
 
+- Album art can be drawn in characters: Settings → Display → Album art, six styles (shape, tint, ramp, braille, block, palette), in the theme's colours. Live on the phone; the desktop picks it up on the next start.
 - **A new look: Terminal.** Settings → Display → Look. Blocks with their
   names set into the border, a monospace face (JetBrains Mono, bundled),
   square corners, block meters for seek and volume, a `❯ ~/albums` prompt

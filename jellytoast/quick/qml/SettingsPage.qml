@@ -47,6 +47,7 @@ Item {
         onClicked: menu.popup(choice, choice.width - menu.width, choice.height)
         Menu {
             id: menu
+            margins: 0  // stays inside the window: a row near the bottom opens its menu upward
             Repeater {
                 model: choice.options
                 MenuItem {
@@ -129,6 +130,14 @@ Item {
                 wrapMode: Text.Wrap
                 color: theme.textDim
                 font.pixelSize: 12
+            }
+            ChoiceRow {
+                objectName: "asciiArtRow"
+                Layout.leftMargin: 8; Layout.rightMargin: 8
+                label: qsTr("Album art")
+                options: prefs.asciiArtStyles
+                value: prefs.asciiArt
+                onPicked: v => prefs.setAsciiArt(v)
             }
             ChoiceRow {
                 objectName: "themeRow"

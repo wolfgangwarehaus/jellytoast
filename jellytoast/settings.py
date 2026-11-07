@@ -2272,6 +2272,16 @@ class Settings:
         self._s.setValue("ui/look", v if v in ("classic", "terminal") else "classic")
 
     @property
+    def ascii_art(self) -> str:
+        # Album art drawn in characters (jellytoast.ascii_art): "" for the
+        # real covers, else one of its style names. JT_ASCII_ART overrides.
+        return self._s.value("ui/ascii_art", "", type=str) or ""
+
+    @ascii_art.setter
+    def ascii_art(self, v: str):
+        self._s.setValue("ui/ascii_art", v or "")
+
+    @property
     def np_blocks(self) -> str:
         # The phone's Now Playing blocks: where "up next" sits relative to the
         # player — "below" (default), "above", or "hidden".

@@ -66,7 +66,11 @@ Item {
             enabled: img.key !== "" && !img.ready
             function onReady(k) { if (k === img.key) img.ready = true }
         }
-        source: !isCover ? want : (ready && key !== "" ? "image://coverpx/" + key : "")
+        Connections {  // Settings → Album art: every cover asks again
+            target: covers
+            function onGenerationChanged() { img.ready = false; img.arm() }
+        }
+        source: !isCover ? want : (ready && key !== "" ? "image://coverpx/" + key + "?g=" + covers.generation : "")
         sourceSize.width: px
         sourceSize.height: px
         fillMode: Image.PreserveAspectCrop

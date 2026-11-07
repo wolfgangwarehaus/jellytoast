@@ -347,6 +347,17 @@ look today); the website restyle (its own repo, Impeccable installed
 there); `dev/cut_release.sh 0.3.0`; the Catppuccin panel-elevation and
 FAINT-contrast notes from phase 0.
 
+Test round (2026-11-06, before any default / cut decision): full suite
+4099 green after two fixes (phone settings menus stay inside the window;
+the EQ switch test scrolls). Rig walks in the terminal look, desktop + phone:
+sections, g-chords, `/` search, play, Now Playing, float / hide / presets /
+reset, settings. Found and fixed: a block whose pane went off screen with
+its page stayed hidden when the page came back (kit `_FollowVisibility`);
+a long press on an up-next row now opens the phone's blocks sheet. The
+ASCII album art engine (other session's prototype) is in as a setting.
+Rig-only oddity, unverified in a real window: `SettingsDialog.show_page`
+selects the nav row but the lazy page build didn't follow offscreen.
+
 **Then: 0.3.0.**
 
 ## 7. Open

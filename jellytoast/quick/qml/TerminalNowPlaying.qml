@@ -250,6 +250,7 @@ Item {
                 anchors.fill: parent
                 active: root.host.surface === "queue" && root.host.shown
                 visible: root.host.surface === "queue"
+                onPressAndHeld: Qt.callLater(blockSheet.open)  // rows take the press; pass it up
             }
             LyricsView {
                 anchors.fill: parent

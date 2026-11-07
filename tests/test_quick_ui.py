@@ -1278,6 +1278,7 @@ def test_settings_sound_and_lyrics(quick):
         _open_settings(quick)
         quick.wait_for("settingsPage")
         quick.wait_idle()
+        quick.reveal("eqSwitch")  # SOUND sits below the LOOK rows now
         quick.tap("eqSwitch")
         assert s.eq_enabled and spy.got["eq_changed"][-1][0] is True
         quick.wait_for("eqPresetRow")
