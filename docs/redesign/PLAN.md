@@ -321,10 +321,17 @@ bottom, the Now Playing pair either side), persisted with the layout;
 float windows resize by a corner grip; *Rice* parks the Now Playing page
 and shows the library until a block docks again.
 
-Next in phase 3: the 12-column grid with handles (freeform placement —
-the named positions cover the common arrangements until then); the
-tray's show / hide of floats; phone show / hide + reorder of the Now
-Playing blocks.
+Also done: a *Blocks* submenu in the tray (show / hide, presets, reset).
+
+Also done: the phone's Now Playing blocks (long-press a block: up next
+below · above · hidden; `settings.np_blocks`).
+
+Left in phase 3: the 12-column grid with handles (freeform placement —
+the named positions cover the common arrangements until then). It can
+wait for 0.3.1: everything the plan promised for *blocks* works
+(dock / hide / float / move / presets, both UIs).
+
+**Next: phase 4, ship.**
 
 ## 7. Open
 
