@@ -12,6 +12,23 @@ developer-facing history lives in [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
      should stand alone: the Store "What's new" shows just the title (+ first
      sentence in --detail mode). -->
 
+- **A new look: Terminal.** Settings → Display → Look. Blocks with their
+  names set into the border, a monospace face (JetBrains Mono, bundled),
+  square corners, block meters for seek and volume, a `❯ ~/albums` prompt
+  line up top and a status strip along the bottom. Works with every theme
+  (Catppuccin, Gruvbox, Nord…) and with Frosted glass on or off. The
+  classic look stays; pick either and restart.
+- **Autumn, a new theme.** Coffee brown, cream and rust, with a Paper light
+  twin. It's the Terminal look's own pair, but it works with the classic
+  look too.
+- **Blocks you can move.** In the Terminal look, right-click a block (or
+  the status strip) to float it in its own window, hide it, move it to the
+  other side, or pick a preset: Everything, Just music, Rice. jellytoast
+  remembers your arrangement. On the phone, long-press a Now Playing block
+  to put "up next" above the player or hide it.
+- **Keyboard: g then a letter.** In the Terminal look, `g a` goes to Albums,
+  `g s` to Songs, `g h` Home, and so on (the nav shows the keys); `/` is
+  search.
 - **No more KDE Wallet prompts on phones.** On Plasma Mobile and Phosh,
   jellytoast keeps your sign-in in its own encrypted settings instead of
   the wallet, which asked for its password on every launch.

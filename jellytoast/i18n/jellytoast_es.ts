@@ -119,7 +119,7 @@
 <context>
     <name>AlbumPage</name>
     <message>
-        <location filename="../quick/qml/AlbumPage.qml" line="103"/>
+        <location filename="../quick/qml/AlbumPage.qml" line="161"/>
         <source>Play</source>
         <translation>Reproducir</translation>
     </message>
@@ -128,13 +128,18 @@
         <translation type="obsolete">Aleatorio</translation>
     </message>
     <message>
-        <location filename="../quick/qml/AlbumPage.qml" line="138"/>
-        <location filename="../quick/qml/AlbumPage.qml" line="148"/>
+        <location filename="../quick/qml/AlbumPage.qml" line="132"/>
+        <source>play</source>
+        <translation>reproducir</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/AlbumPage.qml" line="196"/>
+        <location filename="../quick/qml/AlbumPage.qml" line="206"/>
         <source>Added to queue</source>
         <translation>Añadido a la cola</translation>
     </message>
     <message>
-        <location filename="../quick/qml/AlbumPage.qml" line="148"/>
+        <location filename="../quick/qml/AlbumPage.qml" line="206"/>
         <source>Playing next</source>
         <translation>Se reproducirá a continuación</translation>
     </message>
@@ -222,9 +227,42 @@
     </message>
 </context>
 <context>
+    <name>BlockHost</name>
+    <message>
+        <location filename="../blocks.py" line="285"/>
+        <source>Dock</source>
+        <translation>Acoplar</translation>
+    </message>
+    <message>
+        <location filename="../blocks.py" line="287"/>
+        <source>Float</source>
+        <translation>Flotar</translation>
+    </message>
+    <message>
+        <location filename="../blocks.py" line="288"/>
+        <source>Hide</source>
+        <translation>Ocultar</translation>
+    </message>
+    <message>
+        <location filename="../blocks.py" line="290"/>
+        <source>Move</source>
+        <translation>Mover</translation>
+    </message>
+    <message>
+        <location filename="../blocks.py" line="316"/>
+        <source>Presets</source>
+        <translation>Preajustes</translation>
+    </message>
+    <message>
+        <location filename="../blocks.py" line="319"/>
+        <source>Reset layout</source>
+        <translation>Restablecer disposición</translation>
+    </message>
+</context>
+<context>
     <name>Cast</name>
     <message>
-        <location filename="../quick/cast.py" line="279"/>
+        <location filename="../quick/cast.py" line="285"/>
         <source>Pair {0} once from the desktop jellytoast app, then cast from here.</source>
         <translation>Empareja {0} una vez desde la app de escritorio de jellytoast y luego transmite desde aquí.</translation>
     </message>
@@ -367,72 +405,72 @@ firewalld:
 <context>
     <name>CastSheet</name>
     <message>
-        <location filename="../quick/qml/CastSheet.qml" line="77"/>
+        <location filename="../quick/qml/CastSheet.qml" line="95"/>
         <source>Play on</source>
         <translation>Reproducir en</translation>
     </message>
     <message>
-        <location filename="../quick/qml/CastSheet.qml" line="125"/>
+        <location filename="../quick/qml/CastSheet.qml" line="148"/>
         <source>Turn on the kinds of speakers and TVs you use in Settings → Casting.</source>
         <translation>Activa los tipos de altavoces y televisores que usas en Ajustes → Transmisión.</translation>
     </message>
     <message>
-        <location filename="../quick/qml/CastSheet.qml" line="129"/>
+        <location filename="../quick/qml/CastSheet.qml" line="152"/>
         <source>Open Settings</source>
         <translation>Abrir Ajustes</translation>
     </message>
     <message>
-        <location filename="../quick/qml/CastSheet.qml" line="169"/>
+        <location filename="../quick/qml/CastSheet.qml" line="192"/>
         <source>PLAYING ON</source>
         <translation>REPRODUCIENDO EN</translation>
     </message>
     <message>
-        <location filename="../quick/qml/CastSheet.qml" line="240"/>
+        <location filename="../quick/qml/CastSheet.qml" line="263"/>
         <source>Speakers in this group</source>
         <translation>Altavoces de este grupo</translation>
     </message>
     <message>
-        <location filename="../quick/qml/CastSheet.qml" line="295"/>
+        <location filename="../quick/qml/CastSheet.qml" line="318"/>
         <source>Stop casting</source>
         <translation>Dejar de transmitir</translation>
     </message>
     <message>
-        <location filename="../quick/qml/CastSheet.qml" line="352"/>
+        <location filename="../quick/qml/CastSheet.qml" line="375"/>
         <source>Connecting…</source>
         <translation>Conectando…</translation>
     </message>
     <message>
-        <location filename="../quick/qml/CastSheet.qml" line="370"/>
+        <location filename="../quick/qml/CastSheet.qml" line="393"/>
         <source>This phone</source>
         <translation>Este teléfono</translation>
     </message>
     <message>
-        <location filename="../quick/qml/CastSheet.qml" line="378"/>
+        <location filename="../quick/qml/CastSheet.qml" line="401"/>
         <source>SPEAKERS &amp; TVS</source>
         <translation>ALTAVOCES Y TELEVISORES</translation>
     </message>
     <message>
-        <location filename="../quick/qml/CastSheet.qml" line="401"/>
+        <location filename="../quick/qml/CastSheet.qml" line="424"/>
         <source>GROUPS</source>
         <translation>GRUPOS</translation>
     </message>
     <message>
-        <location filename="../quick/qml/CastSheet.qml" line="411"/>
+        <location filename="../quick/qml/CastSheet.qml" line="434"/>
         <source>Speaker group</source>
         <translation>Grupo de altavoces</translation>
     </message>
     <message>
-        <location filename="../quick/qml/CastSheet.qml" line="432"/>
+        <location filename="../quick/qml/CastSheet.qml" line="455"/>
         <source>Search again</source>
         <translation>Buscar de nuevo</translation>
     </message>
     <message>
-        <location filename="../quick/qml/CastSheet.qml" line="441"/>
+        <location filename="../quick/qml/CastSheet.qml" line="464"/>
         <source>Looking for speakers and TVs…</source>
         <translation>Buscando altavoces y televisores…</translation>
     </message>
     <message>
-        <location filename="../quick/qml/CastSheet.qml" line="428"/>
+        <location filename="../quick/qml/CastSheet.qml" line="451"/>
         <source>No speakers or TVs found on this network.</source>
         <translation>No se encontraron altavoces ni televisores en esta red.</translation>
     </message>
@@ -440,7 +478,7 @@ firewalld:
 <context>
     <name>ClassicalWork</name>
     <message>
-        <location filename="../ui_helpers.py" line="1164"/>
+        <location filename="../ui_helpers.py" line="1195"/>
         <source>Movement {0} of {1}</source>
         <translation>Movimiento {0} de {1}</translation>
     </message>
@@ -697,32 +735,42 @@ Haz clic derecho (o mantén pulsado) en un álbum, lista, artista o pista para d
         <translation>Descargas</translation>
     </message>
     <message>
-        <location filename="../quick/qml/DownloadsPage.qml" line="33"/>
+        <location filename="../quick/qml/DownloadsPage.qml" line="41"/>
         <source>%1 on this device</source>
         <translation>%1 en este dispositivo</translation>
     </message>
     <message>
-        <location filename="../quick/qml/DownloadsPage.qml" line="41"/>
+        <location filename="../quick/qml/DownloadsPage.qml" line="49"/>
         <source>Resume</source>
         <translation>Reanudar</translation>
     </message>
     <message>
-        <location filename="../quick/qml/DownloadsPage.qml" line="41"/>
+        <location filename="../quick/qml/DownloadsPage.qml" line="49"/>
         <source>Pause</source>
         <translation>Pausar</translation>
     </message>
     <message>
-        <location filename="../quick/qml/DownloadsPage.qml" line="53"/>
+        <location filename="../quick/qml/DownloadsPage.qml" line="57"/>
+        <source>resume</source>
+        <translation>reanudar</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/DownloadsPage.qml" line="57"/>
+        <source>pause</source>
+        <translation>pausar</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/DownloadsPage.qml" line="69"/>
         <source>Nothing downloaded yet. Long-press an album or playlist and choose Download.</source>
         <translation>Aún no hay descargas. Mantén pulsado un álbum o una lista y elige Descargar.</translation>
     </message>
     <message>
-        <location filename="../quick/qml/DownloadsPage.qml" line="98"/>
+        <location filename="../quick/qml/DownloadsPage.qml" line="117"/>
         <source>Remove download</source>
         <translation>Eliminar descarga</translation>
     </message>
     <message>
-        <location filename="../quick/qml/DownloadsPage.qml" line="124"/>
+        <location filename="../quick/qml/DownloadsPage.qml" line="143"/>
         <source>Download failed — will retry</source>
         <translation>La descarga falló — se volverá a intentar</translation>
     </message>
@@ -1122,6 +1170,64 @@ Esto libera el almacenamiento de inmediato. Tu biblioteca en el servidor no se v
     </message>
 </context>
 <context>
+    <name>Gallery</name>
+    <message>
+        <location filename="../quick/qml/Gallery.qml" line="36"/>
+        <source>buttons</source>
+        <translation>botones</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/Gallery.qml" line="39"/>
+        <source>play</source>
+        <translation>reproducir</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/Gallery.qml" line="40"/>
+        <source>shuffle</source>
+        <translation>aleatorio</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/Gallery.qml" line="41"/>
+        <source>more</source>
+        <translation>más</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/Gallery.qml" line="49"/>
+        <source>meters</source>
+        <translation>medidores</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/Gallery.qml" line="67"/>
+        <source>transport</source>
+        <translation>transporte</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/Gallery.qml" line="82"/>
+        <source>now playing</source>
+        <translation>en reproducción</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/Gallery.qml" line="102"/>
+        <source>cava</source>
+        <translation>cava</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/Gallery.qml" line="113"/>
+        <source>type</source>
+        <translation>tipografía</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/Gallery.qml" line="118"/>
+        <source>Recently added</source>
+        <translation>Añadido recientemente</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/Gallery.qml" line="128"/>
+        <source>colour roles</source>
+        <translation>roles de color</translation>
+    </message>
+</context>
+<context>
     <name>GenresPage</name>
     <message>
         <location filename="../quick/qml/GenresPage.qml" line="12"/>
@@ -1159,27 +1265,27 @@ Esto libera el almacenamiento de inmediato. Tu biblioteca en el servidor no se v
         <translation type="vanished">Aleatorio de mi biblioteca</translation>
     </message>
     <message>
-        <location filename="../quick/qml/HomePage.qml" line="38"/>
+        <location filename="../quick/qml/HomePage.qml" line="41"/>
         <source>Recently added</source>
         <translation>Añadido recientemente</translation>
     </message>
     <message>
-        <location filename="../quick/qml/HomePage.qml" line="39"/>
+        <location filename="../quick/qml/HomePage.qml" line="42"/>
         <source>Recently played</source>
         <translation>Escuchado recientemente</translation>
     </message>
     <message>
-        <location filename="../quick/qml/HomePage.qml" line="40"/>
+        <location filename="../quick/qml/HomePage.qml" line="43"/>
         <source>Most played</source>
         <translation>Lo más escuchado</translation>
     </message>
     <message>
-        <location filename="../quick/qml/HomePage.qml" line="41"/>
+        <location filename="../quick/qml/HomePage.qml" line="44"/>
         <source>Favorites</source>
         <translation>Favoritos</translation>
     </message>
     <message>
-        <location filename="../quick/qml/HomePage.qml" line="42"/>
+        <location filename="../quick/qml/HomePage.qml" line="45"/>
         <source>Something different</source>
         <translation>Algo diferente</translation>
     </message>
@@ -1282,12 +1388,12 @@ Esto libera el almacenamiento de inmediato. Tu biblioteca en el servidor no se v
         <translation type="vanished">Hay otro audio sonando — la salida es compartida, no bit-perfect, hasta que la otra reproducción pare.</translation>
     </message>
     <message>
-        <location filename="../app.py" line="2438"/>
+        <location filename="../app.py" line="2160"/>
         <source>Missing dependency</source>
         <translation>Falta una dependencia</translation>
     </message>
     <message>
-        <location filename="../app.py" line="2439"/>
+        <location filename="../app.py" line="2161"/>
         <source>jellytoast requires libmpv.
 
 Install mpv from your system package manager, or download it from https://mpv.io.</source>
@@ -1296,12 +1402,12 @@ Install mpv from your system package manager, or download it from https://mpv.io
 Instala mpv desde el gestor de paquetes de tu sistema, o descárgalo de https://mpv.io.</translation>
     </message>
     <message>
-        <location filename="../app.py" line="2477"/>
+        <location filename="../app.py" line="2199"/>
         <source>No system tray</source>
         <translation>Sin bandeja del sistema</translation>
     </message>
     <message>
-        <location filename="../app.py" line="2478"/>
+        <location filename="../app.py" line="2200"/>
         <source>Your desktop doesn&apos;t appear to have a system tray, so jellytoast&apos;s tray icon won&apos;t show. Everything else works as usual.</source>
         <translation>Tu escritorio no parece tener bandeja del sistema, así que el icono de jellytoast no aparecerá ahí. Todo lo demás funciona con normalidad.</translation>
     </message>
@@ -1567,34 +1673,44 @@ jellytoast funcionará, pero las funciones de bandeja no estarán disponibles.</
         <translation>Álbumes</translation>
     </message>
     <message>
-        <location filename="../quick/qml/LibraryGridPage.qml" line="50"/>
+        <location filename="../quick/qml/LibraryGridPage.qml" line="53"/>
         <source>Nothing here yet</source>
         <translation>Aún no hay nada aquí</translation>
     </message>
     <message>
-        <location filename="../quick/qml/LibraryGridPage.qml" line="61"/>
+        <location filename="../quick/qml/LibraryGridPage.qml" line="64"/>
         <source>Couldn&apos;t reach the server</source>
         <translation>No se pudo conectar con el servidor</translation>
     </message>
     <message>
-        <location filename="../quick/qml/LibraryGridPage.qml" line="66"/>
+        <location filename="../quick/qml/LibraryGridPage.qml" line="69"/>
         <source>Try again</source>
         <translation>Reintentar</translation>
     </message>
     <message>
-        <location filename="../quick/qml/LibraryGridPage.qml" line="176"/>
+        <location filename="../quick/qml/LibraryGridPage.qml" line="199"/>
         <source>Liked songs</source>
         <translation>Canciones que me gustan</translation>
     </message>
     <message>
-        <location filename="../quick/qml/LibraryGridPage.qml" line="216"/>
+        <location filename="../quick/qml/LibraryGridPage.qml" line="238"/>
         <source>Play</source>
         <translation>Reproducir</translation>
     </message>
     <message>
-        <location filename="../quick/qml/LibraryGridPage.qml" line="220"/>
+        <location filename="../quick/qml/LibraryGridPage.qml" line="243"/>
         <source>Shuffle</source>
         <translation>Aleatorio</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/LibraryGridPage.qml" line="249"/>
+        <source>play</source>
+        <translation>reproducir</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/LibraryGridPage.qml" line="255"/>
+        <source>shuffle</source>
+        <translation>aleatorio</translation>
     </message>
 </context>
 <context>
@@ -1903,54 +2019,69 @@ jellytoast funcionará, pero las funciones de bandeja no estarán disponibles.</
 <context>
     <name>Main</name>
     <message>
-        <location filename="../quick/qml/Main.qml" line="28"/>
+        <location filename="../quick/qml/Main.qml" line="32"/>
         <source>Home</source>
         <translation>Inicio</translation>
     </message>
     <message>
-        <location filename="../quick/qml/Main.qml" line="29"/>
+        <location filename="../quick/qml/Main.qml" line="33"/>
         <source>Albums</source>
         <translation>Álbumes</translation>
     </message>
     <message>
-        <location filename="../quick/qml/Main.qml" line="30"/>
+        <location filename="../quick/qml/Main.qml" line="34"/>
         <source>Artists</source>
         <translation>Artistas</translation>
     </message>
     <message>
-        <location filename="../quick/qml/Main.qml" line="31"/>
+        <location filename="../quick/qml/Main.qml" line="35"/>
         <source>Playlists</source>
         <translation>Listas</translation>
     </message>
     <message>
-        <location filename="../quick/qml/Main.qml" line="32"/>
+        <location filename="../quick/qml/Main.qml" line="36"/>
         <source>Songs</source>
         <translation>Canciones</translation>
     </message>
     <message>
-        <location filename="../quick/qml/Main.qml" line="33"/>
+        <location filename="../quick/qml/Main.qml" line="37"/>
         <source>Genres</source>
         <translation>Géneros</translation>
     </message>
     <message>
-        <location filename="../quick/qml/Main.qml" line="34"/>
+        <location filename="../quick/qml/Main.qml" line="38"/>
         <source>Favorites</source>
         <translation>Favoritos</translation>
     </message>
     <message>
-        <location filename="../quick/qml/Main.qml" line="35"/>
+        <location filename="../quick/qml/Main.qml" line="39"/>
         <source>Radio</source>
         <translation>Radio</translation>
     </message>
     <message>
-        <location filename="../quick/qml/Main.qml" line="36"/>
+        <location filename="../quick/qml/Main.qml" line="40"/>
         <source>Downloads</source>
         <translation>Descargas</translation>
     </message>
     <message>
-        <location filename="../quick/qml/Main.qml" line="78"/>
+        <location filename="../quick/qml/Main.qml" line="84"/>
         <source>Liked songs</source>
         <translation>Canciones que me gustan</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/Main.qml" line="104"/>
+        <source>now playing</source>
+        <translation>en reproducción</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/Main.qml" line="106"/>
+        <source>search</source>
+        <translation>buscar</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/Main.qml" line="110"/>
+        <source>settings</source>
+        <translation>ajustes</translation>
     </message>
     <message>
         <source>All libraries</source>
@@ -1997,17 +2128,17 @@ jellytoast funcionará, pero las funciones de bandeja no estarán disponibles.</
         <translation type="obsolete">Ajustes</translation>
     </message>
     <message>
-        <location filename="../quick/qml/Main.qml" line="233"/>
+        <location filename="../quick/qml/Main.qml" line="327"/>
         <source>Offline — showing your downloads</source>
         <translation>Sin conexión — mostrando tus descargas</translation>
     </message>
     <message>
-        <location filename="../quick/qml/Main.qml" line="367"/>
+        <location filename="../quick/qml/Main.qml" line="531"/>
         <source>BROWSE</source>
         <translation>EXPLORAR</translation>
     </message>
     <message>
-        <location filename="../quick/qml/Main.qml" line="425"/>
+        <location filename="../quick/qml/Main.qml" line="589"/>
         <source>Cast failed</source>
         <translation>Falló la transmisión</translation>
     </message>
@@ -2015,67 +2146,71 @@ jellytoast funcionará, pero las funciones de bandeja no estarán disponibles.</
 <context>
     <name>NowPlaying</name>
     <message>
-        <location filename="../quick/qml/NowPlaying.qml" line="90"/>
+        <location filename="../quick/qml/NowPlaying.qml" line="115"/>
         <source>PLAYING FROM</source>
         <translation>REPRODUCIENDO DESDE</translation>
     </message>
     <message>
-        <location filename="../quick/qml/NowPlaying.qml" line="495"/>
+        <location filename="../quick/qml/NowPlaying.qml" line="548"/>
         <source>Add to playlist…</source>
         <translation>Añadir a lista de reproducción…</translation>
     </message>
     <message>
-        <location filename="../quick/qml/NowPlaying.qml" line="506"/>
+        <location filename="../quick/qml/NowPlaying.qml" line="559"/>
         <source>Go to artist</source>
         <translation>Ir al artista</translation>
     </message>
     <message>
-        <location filename="../quick/qml/NowPlaying.qml" line="517"/>
+        <location filename="../quick/qml/NowPlaying.qml" line="570"/>
         <source>Go to album</source>
         <translation>Ir al álbum</translation>
     </message>
     <message>
-        <location filename="../quick/qml/NowPlaying.qml" line="268"/>
         <source>Casting</source>
-        <translation>Transmitiendo</translation>
+        <translation type="vanished">Transmitiendo</translation>
     </message>
     <message>
-        <location filename="../quick/qml/NowPlaying.qml" line="157"/>
+        <location filename="../quick/qml/NowPlaying.qml" line="183"/>
         <source>Playing on %1</source>
         <translation>Reproduciendo en %1</translation>
     </message>
     <message>
-        <location filename="../quick/qml/NowPlaying.qml" line="294"/>
+        <location filename="../quick/qml/NowPlaying.qml" line="341"/>
         <source>LIVE</source>
         <translation>EN VIVO</translation>
     </message>
     <message>
-        <location filename="../quick/qml/NowPlaying.qml" line="407"/>
+        <location filename="../quick/qml/NowPlaying.qml" line="454"/>
         <source>end of song</source>
         <translation>final de la canción</translation>
     </message>
     <message>
-        <location filename="../quick/qml/NowPlaying.qml" line="421"/>
+        <location filename="../quick/qml/NowPlaying.qml" line="484"/>
+        <source>SLEEP TIMER</source>
+        <translation>TEMPORIZADOR</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/NowPlaying.qml" line="490"/>
         <source>%1 minutes</source>
         <translation>%1 minutos</translation>
     </message>
     <message>
-        <location filename="../quick/qml/NowPlaying.qml" line="422"/>
+        <location filename="../quick/qml/NowPlaying.qml" line="491"/>
         <source>1 hour</source>
         <translation>1 hora</translation>
     </message>
     <message>
-        <location filename="../quick/qml/NowPlaying.qml" line="422"/>
+        <location filename="../quick/qml/NowPlaying.qml" line="491"/>
         <source>1 h 30 min</source>
         <translation>1 h 30 min</translation>
     </message>
     <message>
-        <location filename="../quick/qml/NowPlaying.qml" line="427"/>
+        <location filename="../quick/qml/NowPlaying.qml" line="497"/>
         <source>After this song</source>
         <translation>Después de esta canción</translation>
     </message>
     <message>
-        <location filename="../quick/qml/NowPlaying.qml" line="431"/>
+        <location filename="../quick/qml/NowPlaying.qml" line="502"/>
         <source>Turn off timer</source>
         <translation>Desactivar temporizador</translation>
     </message>
@@ -2089,9 +2224,9 @@ jellytoast funcionará, pero las funciones de bandeja no estarán disponibles.</
     </message>
     <message>
         <location filename="../now_playing_bar.py" line="281"/>
-        <location filename="../now_playing_bar.py" line="736"/>
-        <location filename="../now_playing_bar.py" line="776"/>
-        <location filename="../now_playing_bar.py" line="1810"/>
+        <location filename="../now_playing_bar.py" line="744"/>
+        <location filename="../now_playing_bar.py" line="784"/>
+        <location filename="../now_playing_bar.py" line="1818"/>
         <source>Nothing playing</source>
         <translation>Nada en reproducción</translation>
     </message>
@@ -2102,13 +2237,13 @@ jellytoast funcionará, pero las funciones de bandeja no estarán disponibles.</
     </message>
     <message>
         <location filename="../now_playing_bar.py" line="310"/>
-        <location filename="../now_playing_bar.py" line="1375"/>
+        <location filename="../now_playing_bar.py" line="1383"/>
         <source>Cast</source>
         <translation>Enviar</translation>
     </message>
     <message>
         <location filename="../now_playing_bar.py" line="323"/>
-        <location filename="../now_playing_bar.py" line="919"/>
+        <location filename="../now_playing_bar.py" line="927"/>
         <source>Sleep timer</source>
         <translation>Temporizador de apagado</translation>
     </message>
@@ -2138,125 +2273,125 @@ jellytoast funcionará, pero las funciones de bandeja no estarán disponibles.</
         <translation>Repetir</translation>
     </message>
     <message>
-        <location filename="../now_playing_bar.py" line="500"/>
-        <location filename="../now_playing_bar.py" line="1270"/>
+        <location filename="../now_playing_bar.py" line="508"/>
+        <location filename="../now_playing_bar.py" line="1278"/>
         <source>LIVE</source>
         <translation>EN VIVO</translation>
     </message>
     <message>
-        <location filename="../now_playing_bar.py" line="749"/>
+        <location filename="../now_playing_bar.py" line="757"/>
         <source>Play / Pause</source>
         <translation>Reproducir / Pausar</translation>
     </message>
     <message>
-        <location filename="../now_playing_bar.py" line="757"/>
+        <location filename="../now_playing_bar.py" line="765"/>
         <source>Next</source>
         <translation>Siguiente</translation>
     </message>
     <message>
-        <location filename="../now_playing_bar.py" line="843"/>
+        <location filename="../now_playing_bar.py" line="851"/>
         <source>Finishes the current song after the timer fires (no fade).</source>
         <translation>Termina la canción actual cuando salta el temporizador (sin fundido).</translation>
     </message>
     <message>
-        <location filename="../now_playing_bar.py" line="846"/>
+        <location filename="../now_playing_bar.py" line="854"/>
         <source>Finishes the current song after the timer fires, fading out over its last seconds.</source>
         <translation>Termina la canción actual cuando salta el temporizador, con un fundido en sus últimos segundos.</translation>
     </message>
     <message>
-        <location filename="../now_playing_bar.py" line="852"/>
+        <location filename="../now_playing_bar.py" line="860"/>
         <source>{0} minutes</source>
         <translation>{0} minutos</translation>
     </message>
     <message>
-        <location filename="../now_playing_bar.py" line="853"/>
+        <location filename="../now_playing_bar.py" line="861"/>
         <source>1 hour</source>
         <translation>1 hora</translation>
     </message>
     <message>
-        <location filename="../now_playing_bar.py" line="854"/>
+        <location filename="../now_playing_bar.py" line="862"/>
         <source>{0}&#x202f;h {1}&#x202f;min</source>
         <translation>{0} h {1} min</translation>
     </message>
     <message>
-        <location filename="../now_playing_bar.py" line="855"/>
+        <location filename="../now_playing_bar.py" line="863"/>
         <source>{0} hours</source>
         <translation>{0} horas</translation>
     </message>
     <message>
-        <location filename="../now_playing_bar.py" line="867"/>
+        <location filename="../now_playing_bar.py" line="875"/>
         <source>Stop after current track</source>
         <translation>Parar tras la pista actual</translation>
     </message>
     <message>
-        <location filename="../now_playing_bar.py" line="876"/>
+        <location filename="../now_playing_bar.py" line="884"/>
         <source>Cancel timer  ({0} left)</source>
         <translation>Cancelar temporizador  (quedan {0})</translation>
     </message>
     <message>
-        <location filename="../now_playing_bar.py" line="911"/>
+        <location filename="../now_playing_bar.py" line="919"/>
         <source>Sleep timer — stops after this track</source>
         <translation>Temporizador — para tras esta pista</translation>
     </message>
     <message>
-        <location filename="../now_playing_bar.py" line="927"/>
+        <location filename="../now_playing_bar.py" line="935"/>
         <source>Sleep timer — {0} left</source>
         <translation>Temporizador — quedan {0}</translation>
     </message>
     <message>
-        <location filename="../now_playing_bar.py" line="1114"/>
-        <location filename="../now_playing_bar.py" line="1350"/>
-        <location filename="../now_playing_bar.py" line="1359"/>
+        <location filename="../now_playing_bar.py" line="1122"/>
+        <location filename="../now_playing_bar.py" line="1358"/>
+        <location filename="../now_playing_bar.py" line="1367"/>
         <source>Casting to {0}</source>
         <translation>Enviando a {0}</translation>
     </message>
     <message>
-        <location filename="../now_playing_bar.py" line="1270"/>
+        <location filename="../now_playing_bar.py" line="1278"/>
         <source>LIVE  ·  {0}</source>
         <translation>EN VIVO  ·  {0}</translation>
     </message>
     <message>
-        <location filename="../now_playing_bar.py" line="1276"/>
+        <location filename="../now_playing_bar.py" line="1284"/>
         <source>PAUSED  ·  {0}</source>
         <translation>EN PAUSA  ·  {0}</translation>
     </message>
     <message>
-        <location filename="../now_playing_bar.py" line="1278"/>
+        <location filename="../now_playing_bar.py" line="1286"/>
         <source>PAUSED</source>
         <translation>EN PAUSA</translation>
     </message>
     <message>
-        <location filename="../now_playing_bar.py" line="1348"/>
+        <location filename="../now_playing_bar.py" line="1356"/>
         <source>device</source>
         <translation>dispositivo</translation>
     </message>
     <message>
-        <location filename="../now_playing_bar.py" line="1415"/>
+        <location filename="../now_playing_bar.py" line="1423"/>
         <source>Local playback</source>
         <translation>Reproducción local</translation>
     </message>
     <message>
-        <location filename="../now_playing_bar.py" line="1417"/>
+        <location filename="../now_playing_bar.py" line="1425"/>
         <source>Streaming</source>
         <translation>Transmitiendo</translation>
     </message>
     <message>
-        <location filename="../now_playing_bar.py" line="1421"/>
+        <location filename="../now_playing_bar.py" line="1429"/>
         <source>Bit Perfect</source>
         <translation>Bit Perfect</translation>
     </message>
     <message>
-        <location filename="../now_playing_bar.py" line="1429"/>
+        <location filename="../now_playing_bar.py" line="1437"/>
         <source>Normalized</source>
         <translation>Normalizado</translation>
     </message>
     <message>
-        <location filename="../now_playing_bar.py" line="1433"/>
+        <location filename="../now_playing_bar.py" line="1441"/>
         <source>Crossfade</source>
         <translation>Fundido cruzado</translation>
     </message>
     <message>
-        <location filename="../now_playing_bar.py" line="1437"/>
+        <location filename="../now_playing_bar.py" line="1445"/>
         <source>{0} kbps</source>
         <translation>{0} kbps</translation>
     </message>
@@ -2264,248 +2399,248 @@ jellytoast funcionará, pero las funciones de bandeja no estarán disponibles.</
 <context>
     <name>NowPlayingPage</name>
     <message>
-        <location filename="../now_playing_page.py" line="355"/>
-        <location filename="../now_playing_page.py" line="404"/>
+        <location filename="../now_playing_page.py" line="368"/>
+        <location filename="../now_playing_page.py" line="417"/>
         <source>Playing</source>
         <translation>Reproduciendo</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="356"/>
+        <location filename="../now_playing_page.py" line="369"/>
         <source>Tracks</source>
         <translation>Pistas</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="397"/>
+        <location filename="../now_playing_page.py" line="410"/>
         <source>Playlist</source>
         <translation>Lista</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="399"/>
+        <location filename="../now_playing_page.py" line="412"/>
         <source>Album</source>
         <translation>Álbum</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="624"/>
+        <location filename="../now_playing_page.py" line="637"/>
         <location filename="../np_phone.py" line="101"/>
         <location filename="../np_phone.py" line="145"/>
         <source>Favorite</source>
         <translation>Favorito</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="642"/>
-        <location filename="../now_playing_page.py" line="1182"/>
+        <location filename="../now_playing_page.py" line="655"/>
+        <location filename="../now_playing_page.py" line="1197"/>
         <location filename="../np_phone.py" line="490"/>
         <location filename="../np_phone.py" line="617"/>
         <source>Nothing playing</source>
         <translation>Nada en reproducción</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="705"/>
+        <location filename="../now_playing_page.py" line="720"/>
         <source> Play</source>
         <translation> Reproducir</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="756"/>
+        <location filename="../now_playing_page.py" line="771"/>
         <location filename="../np_phone.py" line="202"/>
         <source>Shuffle</source>
         <translation>Aleatorio</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="757"/>
+        <location filename="../now_playing_page.py" line="772"/>
         <location filename="../np_phone.py" line="206"/>
         <source>Repeat</source>
         <translation>Repetir</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="758"/>
+        <location filename="../now_playing_page.py" line="773"/>
         <location filename="../np_phone.py" line="231"/>
         <source>Sleep timer</source>
         <translation>Temporizador de apagado</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="759"/>
+        <location filename="../now_playing_page.py" line="774"/>
         <location filename="../np_phone.py" line="227"/>
         <source>Cast</source>
         <translation>Enviar</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="804"/>
+        <location filename="../now_playing_page.py" line="819"/>
         <source>Hide lyrics</source>
         <translation>Ocultar letra</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="833"/>
+        <location filename="../now_playing_page.py" line="848"/>
         <source>● Live</source>
         <translation>● En vivo</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="917"/>
+        <location filename="../now_playing_page.py" line="932"/>
         <source>UP NEXT</source>
         <translation>A CONTINUACIÓN</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="971"/>
-        <location filename="../now_playing_page.py" line="1613"/>
+        <location filename="../now_playing_page.py" line="986"/>
+        <location filename="../now_playing_page.py" line="1628"/>
         <source>Nothing queued</source>
         <translation>Cola vacía</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="972"/>
-        <location filename="../now_playing_page.py" line="1614"/>
+        <location filename="../now_playing_page.py" line="987"/>
+        <location filename="../now_playing_page.py" line="1629"/>
         <source>Pick an album, playlist, or song to start the queue.</source>
         <translation>Elige un álbum, lista o canción para empezar la cola.</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="1201"/>
-        <location filename="../now_playing_page.py" line="1479"/>
-        <location filename="../now_playing_page.py" line="1487"/>
-        <location filename="../now_playing_page.py" line="1489"/>
+        <location filename="../now_playing_page.py" line="1216"/>
+        <location filename="../now_playing_page.py" line="1494"/>
+        <location filename="../now_playing_page.py" line="1502"/>
+        <location filename="../now_playing_page.py" line="1504"/>
         <source>QUEUE</source>
         <translation>COLA</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="1307"/>
-        <location filename="../now_playing_page.py" line="1371"/>
-        <location filename="../now_playing_page.py" line="2092"/>
+        <location filename="../now_playing_page.py" line="1322"/>
+        <location filename="../now_playing_page.py" line="1386"/>
+        <location filename="../now_playing_page.py" line="2132"/>
         <source>Unknown</source>
         <translation>Desconocido</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="1442"/>
-        <location filename="../now_playing_page.py" line="2017"/>
+        <location filename="../now_playing_page.py" line="1457"/>
+        <location filename="../now_playing_page.py" line="2032"/>
         <source>Loading…</source>
         <translation>Cargando…</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="1448"/>
-        <location filename="../now_playing_page.py" line="1482"/>
+        <location filename="../now_playing_page.py" line="1463"/>
+        <location filename="../now_playing_page.py" line="1497"/>
         <source>ALBUM</source>
         <translation>ÁLBUM</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="1449"/>
-        <location filename="../now_playing_page.py" line="1483"/>
+        <location filename="../now_playing_page.py" line="1464"/>
+        <location filename="../now_playing_page.py" line="1498"/>
         <source>PLAYLIST</source>
         <translation>LISTA</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="1450"/>
-        <location filename="../now_playing_page.py" line="1484"/>
+        <location filename="../now_playing_page.py" line="1465"/>
+        <location filename="../now_playing_page.py" line="1499"/>
         <source>ARTIST</source>
         <translation>ARTISTA</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="1451"/>
+        <location filename="../now_playing_page.py" line="1466"/>
         <source>BROWSING</source>
         <translation>EXPLORANDO</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="1485"/>
+        <location filename="../now_playing_page.py" line="1500"/>
         <source>LIBRARY SHUFFLE</source>
         <translation>BIBLIOTECA ALEATORIA</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="1486"/>
+        <location filename="../now_playing_page.py" line="1501"/>
         <source>SEARCH RESULTS</source>
         <translation>RESULTADOS DE BÚSQUEDA</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="1488"/>
+        <location filename="../now_playing_page.py" line="1503"/>
         <source>INSTANT MIX</source>
         <translation>MEZCLA INSTANTÁNEA</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="1698"/>
+        <location filename="../now_playing_page.py" line="1713"/>
         <source>Play next</source>
         <translation>Reproducir a continuación</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="1699"/>
+        <location filename="../now_playing_page.py" line="1714"/>
         <source>Add to queue</source>
         <translation>Añadir a la cola</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="1709"/>
+        <location filename="../now_playing_page.py" line="1724"/>
         <source>Remove from queue</source>
         <translation>Quitar de la cola</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="1833"/>
+        <location filename="../now_playing_page.py" line="1848"/>
         <source>this album</source>
         <translation>este álbum</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="1836"/>
+        <location filename="../now_playing_page.py" line="1851"/>
         <source>Remove download</source>
         <translation>Eliminar descarga</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="1837"/>
+        <location filename="../now_playing_page.py" line="1852"/>
         <source>Remove the downloaded copy of “{0}”?</source>
         <translation>¿Eliminar la copia descargada de «{0}»?</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="1838"/>
+        <location filename="../now_playing_page.py" line="1853"/>
         <source>Remove</source>
         <translation>Eliminar</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="2087"/>
+        <location filename="../now_playing_page.py" line="2127"/>
         <source>Couldn&apos;t load</source>
         <translation>No se pudo cargar</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="2156"/>
+        <location filename="../now_playing_page.py" line="2196"/>
         <source>●  LIVE  ·  {0}</source>
         <translation>●  EN VIVO  ·  {0}</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="2158"/>
+        <location filename="../now_playing_page.py" line="2198"/>
         <source>●  LIVE</source>
         <translation>●  EN VIVO</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="2163"/>
+        <location filename="../now_playing_page.py" line="2203"/>
         <source>PAUSED  ·  {0}</source>
         <translation>EN PAUSA  ·  {0}</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="2165"/>
+        <location filename="../now_playing_page.py" line="2205"/>
         <source>PAUSED</source>
         <translation>EN PAUSA</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="2190"/>
+        <location filename="../now_playing_page.py" line="2230"/>
         <source>song</source>
         <translation>canción</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="2190"/>
+        <location filename="../now_playing_page.py" line="2230"/>
         <source>songs</source>
         <translation>canciones</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="2192"/>
+        <location filename="../now_playing_page.py" line="2232"/>
         <source>track</source>
         <translation>pista</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="2192"/>
+        <location filename="../now_playing_page.py" line="2232"/>
         <source>tracks</source>
         <translation>pistas</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="2212"/>
+        <location filename="../now_playing_page.py" line="2252"/>
         <source>{0} min</source>
         <translation>{0} min</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="2216"/>
+        <location filename="../now_playing_page.py" line="2256"/>
         <source>{0} hr</source>
         <translation>{0} h</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="2217"/>
+        <location filename="../now_playing_page.py" line="2257"/>
         <source>{0} hr {1} min</source>
         <translation>{0} h {1} min</translation>
     </message>
@@ -2788,37 +2923,36 @@ Revisa el PIN — la causa más común es una errata o un código caducado (el r
 <context>
     <name>PlayerController</name>
     <message>
-        <location filename="../quick/player.py" line="117"/>
+        <location filename="../quick/player.py" line="123"/>
         <source>device</source>
         <translation>dispositivo</translation>
     </message>
     <message>
-        <location filename="../quick/player.py" line="129"/>
         <source>Casting to {0}</source>
-        <translation>Transmitiendo a {0}</translation>
+        <translation type="vanished">Transmitiendo a {0}</translation>
     </message>
     <message>
-        <location filename="../quick/player.py" line="136"/>
+        <location filename="../quick/player.py" line="142"/>
         <source>Local playback</source>
         <translation>Reproducción local</translation>
     </message>
     <message>
-        <location filename="../quick/player.py" line="136"/>
+        <location filename="../quick/player.py" line="142"/>
         <source>Streaming</source>
         <translation>Streaming</translation>
     </message>
     <message>
-        <location filename="../quick/player.py" line="138"/>
+        <location filename="../quick/player.py" line="144"/>
         <source>Bit Perfect</source>
         <translation>Bit Perfect</translation>
     </message>
     <message>
-        <location filename="../quick/player.py" line="140"/>
+        <location filename="../quick/player.py" line="146"/>
         <source>Normalized</source>
         <translation>Normalizado</translation>
     </message>
     <message>
-        <location filename="../quick/player.py" line="144"/>
+        <location filename="../quick/player.py" line="150"/>
         <source>{0} kbps</source>
         <translation>{0} kbps</translation>
     </message>
@@ -2937,57 +3071,57 @@ Revisa el PIN — la causa más común es una errata o un código caducado (el r
 <context>
     <name>Playlists</name>
     <message>
-        <location filename="../quick/playlists.py" line="124"/>
+        <location filename="../quick/playlists.py" line="135"/>
         <source>Nothing to add</source>
         <translation>Nada que añadir</translation>
     </message>
     <message>
-        <location filename="../quick/playlists.py" line="131"/>
+        <location filename="../quick/playlists.py" line="142"/>
         <source>Couldn&apos;t add to {0}</source>
         <translation>No se pudo añadir a {0}</translation>
     </message>
     <message>
-        <location filename="../quick/playlists.py" line="152"/>
+        <location filename="../quick/playlists.py" line="163"/>
         <source>Created {0}</source>
         <translation>Se creó {0}</translation>
     </message>
     <message>
-        <location filename="../quick/playlists.py" line="157"/>
+        <location filename="../quick/playlists.py" line="168"/>
         <source>Couldn&apos;t create {0}</source>
         <translation>No se pudo crear {0}</translation>
     </message>
     <message>
-        <location filename="../quick/playlists.py" line="178"/>
+        <location filename="../quick/playlists.py" line="189"/>
         <source>Removed from playlist</source>
         <translation>Quitado de la lista</translation>
     </message>
     <message>
-        <location filename="../quick/playlists.py" line="180"/>
+        <location filename="../quick/playlists.py" line="191"/>
         <source>Removed {0} songs from playlist</source>
         <translation>Se quitaron {0} canciones de la lista</translation>
     </message>
     <message>
-        <location filename="../quick/playlists.py" line="185"/>
+        <location filename="../quick/playlists.py" line="196"/>
         <source>Couldn&apos;t remove from playlist</source>
         <translation>No se pudo quitar de la lista</translation>
     </message>
     <message>
-        <location filename="../quick/playlists.py" line="202"/>
+        <location filename="../quick/playlists.py" line="213"/>
         <source>Renamed</source>
         <translation>Renombrada</translation>
     </message>
     <message>
-        <location filename="../quick/playlists.py" line="205"/>
+        <location filename="../quick/playlists.py" line="216"/>
         <source>Couldn&apos;t rename the playlist</source>
         <translation>No se pudo renombrar la lista</translation>
     </message>
     <message>
-        <location filename="../quick/playlists.py" line="223"/>
+        <location filename="../quick/playlists.py" line="234"/>
         <source>Deleted {0}</source>
         <translation>Se eliminó {0}</translation>
     </message>
     <message>
-        <location filename="../quick/playlists.py" line="227"/>
+        <location filename="../quick/playlists.py" line="238"/>
         <source>Couldn&apos;t delete {0}</source>
         <translation>No se pudo eliminar {0}</translation>
     </message>
@@ -3030,24 +3164,32 @@ Revisa el PIN — la causa más común es una errata o un código caducado (el r
         <translation>Seguir el sistema</translation>
     </message>
     <message>
-        <location filename="../quick/prefs.py" line="265"/>
+        <location filename="../quick/prefs.py" line="287"/>
         <source>Small</source>
         <translation>Pequeño</translation>
     </message>
     <message>
-        <location filename="../quick/prefs.py" line="266"/>
+        <location filename="../quick/prefs.py" line="288"/>
         <source>Default</source>
         <translation>Predeterminado</translation>
     </message>
     <message>
-        <location filename="../quick/prefs.py" line="267"/>
+        <location filename="../quick/prefs.py" line="289"/>
         <source>Large</source>
         <translation>Grande</translation>
     </message>
     <message>
-        <location filename="../quick/prefs.py" line="268"/>
+        <location filename="../quick/prefs.py" line="290"/>
         <source>Largest</source>
         <translation>Muy grande</translation>
+    </message>
+</context>
+<context>
+    <name>PromptBar</name>
+    <message>
+        <location filename="../quick/qml/PromptBar.qml" line="12"/>
+        <source>search</source>
+        <translation>buscar</translation>
     </message>
 </context>
 <context>
@@ -3066,7 +3208,7 @@ Revisa el PIN — la causa más común es una errata o un código caducado (el r
         <translation>La cola está vacía</translation>
     </message>
     <message>
-        <location filename="../quick/qml/QueueView.qml" line="74"/>
+        <location filename="../quick/qml/QueueView.qml" line="81"/>
         <source>Remove</source>
         <translation>Quitar</translation>
     </message>
@@ -3074,22 +3216,22 @@ Revisa el PIN — la causa más común es una errata o un código caducado (el r
 <context>
     <name>RadioModel</name>
     <message>
-        <location filename="../quick/models.py" line="1480"/>
+        <location filename="../quick/models.py" line="1494"/>
         <source>This server doesn&apos;t support radio stations.</source>
         <translation>Este servidor no admite emisoras de radio.</translation>
     </message>
     <message>
-        <location filename="../quick/models.py" line="1485"/>
+        <location filename="../quick/models.py" line="1499"/>
         <source>Only a server admin can change radio stations.</source>
         <translation>Solo un administrador del servidor puede cambiar las emisoras.</translation>
     </message>
     <message>
-        <location filename="../quick/models.py" line="1489"/>
+        <location filename="../quick/models.py" line="1503"/>
         <source>Couldn&apos;t add the station: {0}</source>
         <translation>No se pudo añadir la emisora: {0}</translation>
     </message>
     <message>
-        <location filename="../quick/models.py" line="1490"/>
+        <location filename="../quick/models.py" line="1504"/>
         <source>Couldn&apos;t remove the station: {0}</source>
         <translation>No se pudo quitar la emisora: {0}</translation>
     </message>
@@ -3102,53 +3244,63 @@ Revisa el PIN — la causa más común es una errata o un código caducado (el r
         <translation>Radio</translation>
     </message>
     <message>
-        <location filename="../quick/qml/RadioPage.qml" line="37"/>
+        <location filename="../quick/qml/RadioPage.qml" line="48"/>
         <source>Browse popular</source>
         <translation>Explorar populares</translation>
     </message>
     <message>
-        <location filename="../quick/qml/RadioPage.qml" line="45"/>
-        <location filename="../quick/qml/RadioPage.qml" line="204"/>
+        <location filename="../quick/qml/RadioPage.qml" line="57"/>
+        <location filename="../quick/qml/RadioPage.qml" line="233"/>
         <source>Add station</source>
         <translation>Añadir emisora</translation>
     </message>
     <message>
-        <location filename="../quick/qml/RadioPage.qml" line="57"/>
+        <location filename="../quick/qml/RadioPage.qml" line="64"/>
+        <source>browse popular</source>
+        <translation>explorar populares</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/RadioPage.qml" line="71"/>
+        <source>add station</source>
+        <translation>añadir emisora</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/RadioPage.qml" line="83"/>
         <source>No stations yet. Browse popular ones or add a stream address.</source>
         <translation>Aún no hay emisoras. Explora las populares o añade una dirección de stream.</translation>
     </message>
     <message>
-        <location filename="../quick/qml/RadioPage.qml" line="126"/>
+        <location filename="../quick/qml/RadioPage.qml" line="155"/>
         <source>LIVE</source>
         <translation>EN VIVO</translation>
     </message>
     <message>
-        <location filename="../quick/qml/RadioPage.qml" line="152"/>
+        <location filename="../quick/qml/RadioPage.qml" line="181"/>
         <source>Play</source>
         <translation>Reproducir</translation>
     </message>
     <message>
-        <location filename="../quick/qml/RadioPage.qml" line="159"/>
+        <location filename="../quick/qml/RadioPage.qml" line="188"/>
         <source>Remove station</source>
         <translation>Quitar emisora</translation>
     </message>
     <message>
-        <location filename="../quick/qml/RadioPage.qml" line="170"/>
+        <location filename="../quick/qml/RadioPage.qml" line="199"/>
         <source>POPULAR STATIONS</source>
         <translation>EMISORAS POPULARES</translation>
     </message>
     <message>
-        <location filename="../quick/qml/RadioPage.qml" line="189"/>
+        <location filename="../quick/qml/RadioPage.qml" line="218"/>
         <source>Adding %1</source>
         <translation>Añadiendo %1</translation>
     </message>
     <message>
-        <location filename="../quick/qml/RadioPage.qml" line="214"/>
+        <location filename="../quick/qml/RadioPage.qml" line="243"/>
         <source>Name</source>
         <translation>Nombre</translation>
     </message>
     <message>
-        <location filename="../quick/qml/RadioPage.qml" line="221"/>
+        <location filename="../quick/qml/RadioPage.qml" line="250"/>
         <source>Stream address (http…)</source>
         <translation>Dirección del stream (http…)</translation>
     </message>
@@ -3280,23 +3432,23 @@ Subsonic requiere permiso de administrador para crear / editar / eliminar.</tran
         <translation>Buscar</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SearchPage.qml" line="30"/>
+        <location filename="../quick/qml/SearchPage.qml" line="35"/>
         <source>Artists, albums, songs</source>
         <translation>Artistas, álbumes, canciones</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SearchPage.qml" line="52"/>
+        <location filename="../quick/qml/SearchPage.qml" line="57"/>
         <source>No matches</source>
         <translation>Sin resultados</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SearchPage.qml" line="111"/>
-        <location filename="../quick/qml/SearchPage.qml" line="125"/>
+        <location filename="../quick/qml/SearchPage.qml" line="118"/>
+        <location filename="../quick/qml/SearchPage.qml" line="132"/>
         <source>Added to queue</source>
         <translation>Añadido a la cola</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SearchPage.qml" line="125"/>
+        <location filename="../quick/qml/SearchPage.qml" line="132"/>
         <source>Playing next</source>
         <translation>Se reproducirá a continuación</translation>
     </message>
@@ -3980,7 +4132,8 @@ Subsonic requiere permiso de administrador para crear / editar / eliminar.</tran
     <message>
         <location filename="../settings_page_display.py" line="311"/>
         <location filename="../settings_page_display.py" line="384"/>
-        <location filename="../settings_page_display.py" line="406"/>
+        <location filename="../settings_page_display.py" line="413"/>
+        <location filename="../settings_page_display.py" line="429"/>
         <source>(needs restart)</source>
         <translation>(requiere reinicio)</translation>
     </message>
@@ -4000,90 +4153,95 @@ Subsonic requiere permiso de administrador para crear / editar / eliminar.</tran
         <translation>Usar el borde de ventana nativo</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="400"/>
+        <location filename="../settings_page_display.py" line="401"/>
+        <source>Look:</source>
+        <translation>Estilo:</translation>
+    </message>
+    <message>
+        <location filename="../settings_page_display.py" line="423"/>
         <source>Square corners</source>
         <translation>Esquinas rectas</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="548"/>
+        <location filename="../settings_page_display.py" line="579"/>
         <source>Frosted glass needs compositor blur — {0}.</source>
         <translation>El cristal esmerilado necesita desenfoque del compositor — {0}.</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="608"/>
-        <location filename="../settings_page_display.py" line="730"/>
+        <location filename="../settings_page_display.py" line="639"/>
+        <location filename="../settings_page_display.py" line="761"/>
         <source>Import…</source>
         <translation>Importar…</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="612"/>
+        <location filename="../settings_page_display.py" line="643"/>
         <source>Import a base16 .yaml colour scheme (≈250 community themes)</source>
         <translation>Importa un esquema de color base16 .yaml (≈250 temas de la comunidad)</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="633"/>
+        <location filename="../settings_page_display.py" line="664"/>
         <source>Mode:</source>
         <translation>Modo:</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="644"/>
+        <location filename="../settings_page_display.py" line="675"/>
         <source>Frosted glass</source>
         <translation>Cristal esmerilado</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="648"/>
+        <location filename="../settings_page_display.py" line="679"/>
         <source>Translucent, blurred body (Frosted) vs a solid opaque body.</source>
         <translation>Cuerpo translúcido y desenfocado (esmerilado) frente a un cuerpo sólido opaco.</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="665"/>
+        <location filename="../settings_page_display.py" line="696"/>
         <source>Accent color</source>
         <translation>Color de acento</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="669"/>
+        <location filename="../settings_page_display.py" line="700"/>
         <source>Follow system accent</source>
         <translation>Seguir el acento del sistema</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="673"/>
+        <location filename="../settings_page_display.py" line="704"/>
         <source>Adopt your desktop&apos;s accent colour (KDE Plasma / GNOME 47+ / Windows / macOS).</source>
         <translation>Adopta el color de acento de tu escritorio (KDE Plasma / GNOME 47+ / Windows / macOS).</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="689"/>
+        <location filename="../settings_page_display.py" line="720"/>
         <source>Palette</source>
         <translation>Paleta</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="698"/>
-        <location filename="../settings_page_display.py" line="708"/>
+        <location filename="../settings_page_display.py" line="729"/>
+        <location filename="../settings_page_display.py" line="739"/>
         <source>Follow pywal / wallust</source>
         <translation>Seguir pywal / wallust</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="709"/>
+        <location filename="../settings_page_display.py" line="740"/>
         <source>pywal / wallust are tools that build themes from your wallpaper.</source>
         <translation>pywal / wallust son herramientas que crean temas a partir de tu fondo de pantalla.</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="731"/>
-        <location filename="../settings_page_display.py" line="787"/>
+        <location filename="../settings_page_display.py" line="762"/>
+        <location filename="../settings_page_display.py" line="818"/>
         <source>Default</source>
         <translation>Predeterminado</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="760"/>
+        <location filename="../settings_page_display.py" line="791"/>
         <source>Glass opacity</source>
         <translation>Opacidad del cristal</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="791"/>
+        <location filename="../settings_page_display.py" line="822"/>
         <source>Reset glass opacity to this theme&apos;s default</source>
         <translation>Restablecer la opacidad del cristal al valor por defecto del tema</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="890"/>
+        <location filename="../settings_page_display.py" line="921"/>
         <source>Imported scheme</source>
         <translation>Esquema importado</translation>
     </message>
@@ -4389,22 +4547,22 @@ Ports used: UDP 5353 (mDNS / AirPlay), UDP 1900 (SSDP / DLNA), TCP {0} (cast pro
 Puertos usados: UDP 5353 (mDNS / AirPlay), UDP 1900 (SSDP / DLNA), TCP {0} (proxy de envío).</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="1141"/>
+        <location filename="../settings_page_display.py" line="1172"/>
         <source>Import a base16 theme</source>
         <translation>Importar un tema base16</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="1143"/>
+        <location filename="../settings_page_display.py" line="1174"/>
         <source>base16 schemes (*.yaml *.yml);;All files (*)</source>
         <translation>Esquemas base16 (*.yaml *.yml);;Todos los archivos (*)</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="1155"/>
+        <location filename="../settings_page_display.py" line="1186"/>
         <source>Import failed</source>
         <translation>Fallo al importar</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="1156"/>
+        <location filename="../settings_page_display.py" line="1187"/>
         <source>Couldn&apos;t read that as a base16 colour scheme:
 
 {0}</source>
@@ -4413,12 +4571,12 @@ Puertos usados: UDP 5353 (mDNS / AirPlay), UDP 1900 (SSDP / DLNA), TCP {0} (prox
 {0}</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="1201"/>
+        <location filename="../settings_page_display.py" line="1232"/>
         <source>Couldn&apos;t apply that theme</source>
         <translation>No se pudo aplicar ese tema</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="1202"/>
+        <location filename="../settings_page_display.py" line="1233"/>
         <source>Couldn&apos;t read {0} as a base16 colour scheme:
 
 {1}</source>
@@ -4427,12 +4585,12 @@ Puertos usados: UDP 5353 (mDNS / AirPlay), UDP 1900 (SSDP / DLNA), TCP {0} (prox
 {1}</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="1250"/>
+        <location filename="../settings_page_display.py" line="1281"/>
         <source>pywal palette not found</source>
         <translation>No se encontró la paleta de pywal</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="1251"/>
+        <location filename="../settings_page_display.py" line="1282"/>
         <source>{0}
 
 Run pywal (or wallust) once so it generates a palette, then turn this back on.</source>
@@ -4441,12 +4599,12 @@ Run pywal (or wallust) once so it generates a palette, then turn this back on.</
 Ejecuta pywal (o wallust) una vez para que genere una paleta, y vuelve a activar esto.</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="1278"/>
+        <location filename="../settings_page_display.py" line="1309"/>
         <source>No system accent</source>
         <translation>Sin acento del sistema</translation>
     </message>
     <message>
-        <location filename="../settings_page_display.py" line="1279"/>
+        <location filename="../settings_page_display.py" line="1310"/>
         <source>Your desktop didn&apos;t report an accent colour — this works on KDE Plasma and GNOME 47+.</source>
         <translation>Tu escritorio no informó de un color de acento — esto funciona en KDE Plasma y GNOME 47+.</translation>
     </message>
@@ -4459,195 +4617,206 @@ Ejecuta pywal (o wallust) una vez para que genere una paleta, y vuelve a activar
         <translation>Ajustes</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="78"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="90"/>
         <source>ACCOUNT</source>
         <translation>CUENTA</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="99"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="111"/>
         <source>Sign out</source>
         <translation>Cerrar sesión</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="103"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="115"/>
         <source>LOOK</source>
         <translation>APARIENCIA</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="107"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="136"/>
         <source>Theme</source>
         <translation>Tema</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="116"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="145"/>
         <source>Appearance</source>
         <translation>Aspecto</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="131"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="160"/>
         <source>Accent</source>
         <translation>Acento</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="164"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="193"/>
         <source>Frosted glass</source>
         <translation>Cristal esmerilado</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="169"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="198"/>
         <source>PLAYBACK</source>
         <translation>REPRODUCCIÓN</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="173"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="202"/>
         <source>Streaming quality</source>
         <translation>Calidad de streaming</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="181"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="210"/>
         <source>Download quality</source>
         <translation>Calidad de descarga</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="189"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="218"/>
         <source>Normalization</source>
         <translation>Normalización</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="198"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="227"/>
         <source>Lock screen &amp; media controls</source>
         <translation>Pantalla de bloqueo y controles multimedia</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="205"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="128"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="234"/>
         <source>Takes effect next time jellytoast starts.</source>
         <translation>Se aplica la próxima vez que se inicie jellytoast.</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="210"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="68"/>
+        <source>settings</source>
+        <translation>ajustes</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/SettingsPage.qml" line="119"/>
+        <source>Look</source>
+        <translation>Estilo</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/SettingsPage.qml" line="239"/>
         <source>SOUND</source>
         <translation>SONIDO</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="216"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="245"/>
         <source>Bit-perfect playback is on, so the equalizer and crossfade are off.</source>
         <translation>La reproducción bit-perfect está activada, así que el ecualizador y el fundido cruzado están desactivados.</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="225"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="254"/>
         <source>Equalizer</source>
         <translation>Ecualizador</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="233"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="262"/>
         <source>Preset</source>
         <translation>Preajuste</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="234"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="263"/>
         <source>Custom</source>
         <translation>Personalizado</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="279"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="308"/>
         <source>Crossfade between songs</source>
         <translation>Fundido cruzado entre canciones</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="297"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="326"/>
         <source>%1 s</source>
         <translation>%1 s</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="306"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="335"/>
         <source>Lyrics size</source>
         <translation>Tamaño de la letra</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="312"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="341"/>
         <source>SCROBBLING</source>
         <translation>SCROBBLING</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="325"/>
-        <location filename="../quick/qml/SettingsPage.qml" line="353"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="354"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="382"/>
         <source>Connected as %1</source>
         <translation>Conectado como %1</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="334"/>
         <location filename="../quick/qml/SettingsPage.qml" line="363"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="392"/>
         <source>Disconnect</source>
         <translation>Desconectar</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="335"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="364"/>
         <source>Cancel</source>
         <translation>Cancelar</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="335"/>
-        <location filename="../quick/qml/SettingsPage.qml" line="388"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="364"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="417"/>
         <source>Connect</source>
         <translation>Conectar</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="377"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="406"/>
         <source>User token (listenbrainz.org/settings)</source>
         <translation>Token de usuario (listenbrainz.org/settings)</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="394"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="423"/>
         <source>OFFLINE</source>
         <translation>SIN CONEXIÓN</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="399"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="428"/>
         <source>Offline mode — only play downloads</source>
         <translation>Modo sin conexión — solo reproducir descargas</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="407"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="436"/>
         <source>Download on Wi-Fi only</source>
         <translation>Descargar solo con Wi-Fi</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="412"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="441"/>
         <source>CASTING</source>
         <translation>TRANSMISIÓN</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="426"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="455"/>
         <source>INTERFACE</source>
         <translation>INTERFAZ</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="431"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="460"/>
         <source>This is the phone interface. You can go back to the classic one any time.</source>
         <translation>Esta es la interfaz de teléfono. Puedes volver a la clásica cuando quieras.</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="439"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="468"/>
         <source>Use the classic interface</source>
         <translation>Usar la interfaz clásica</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="442"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="471"/>
         <source>Restart jellytoast to switch</source>
         <translation>Reinicia jellytoast para cambiar</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="446"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="475"/>
         <source>ABOUT</source>
         <translation>ACERCA DE</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="463"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="493"/>
         <source>Sign out?</source>
         <translation>¿Cerrar sesión?</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SettingsPage.qml" line="469"/>
+        <location filename="../quick/qml/SettingsPage.qml" line="501"/>
         <source>Playback stops, the queue is cleared and pending downloads are cancelled.</source>
         <translation>La reproducción se detiene, la cola se vacía y se cancelan las descargas pendientes.</translation>
     </message>
@@ -4656,67 +4825,72 @@ Ejecuta pywal (o wallust) una vez para que genere una paleta, y vuelve a activar
     <name>SignInPage</name>
     <message>
         <location filename="../quick/qml/SignInPage.qml" line="13"/>
-        <location filename="../quick/qml/SignInPage.qml" line="116"/>
+        <location filename="../quick/qml/SignInPage.qml" line="133"/>
         <source>Sign in</source>
         <translation>Iniciar sesión</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SignInPage.qml" line="47"/>
+        <location filename="../quick/qml/SignInPage.qml" line="34"/>
+        <source>sign in</source>
+        <translation>iniciar sesión</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/SignInPage.qml" line="59"/>
         <source>Connect to your music server</source>
         <translation>Conéctate a tu servidor de música</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SignInPage.qml" line="58"/>
+        <location filename="../quick/qml/SignInPage.qml" line="70"/>
         <source>Navidrome / Subsonic</source>
         <translation>Navidrome / Subsonic</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SignInPage.qml" line="82"/>
+        <location filename="../quick/qml/SignInPage.qml" line="99"/>
         <source>Server address, e.g. music.example.com</source>
         <translation>Dirección del servidor, p. ej. music.example.com</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SignInPage.qml" line="89"/>
+        <location filename="../quick/qml/SignInPage.qml" line="106"/>
         <source>Username</source>
         <translation>Usuario</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SignInPage.qml" line="96"/>
+        <location filename="../quick/qml/SignInPage.qml" line="113"/>
         <source>Password</source>
         <translation>Contraseña</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SignInPage.qml" line="116"/>
+        <location filename="../quick/qml/SignInPage.qml" line="133"/>
         <source>Signing in…</source>
         <translation>Iniciando sesión…</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SignInPage.qml" line="124"/>
+        <location filename="../quick/qml/SignInPage.qml" line="141"/>
         <source>Use Quick Connect</source>
         <translation>Usar Quick Connect</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SignInPage.qml" line="136"/>
+        <location filename="../quick/qml/SignInPage.qml" line="153"/>
         <source>On a device that&apos;s already signed in to Jellyfin, open Quick Connect and enter:</source>
         <translation>En un dispositivo que ya haya iniciado sesión en Jellyfin, abre Quick Connect e introduce:</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SignInPage.qml" line="151"/>
+        <location filename="../quick/qml/SignInPage.qml" line="168"/>
         <source>Waiting for approval…</source>
         <translation>Esperando aprobación…</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SignInPage.qml" line="155"/>
+        <location filename="../quick/qml/SignInPage.qml" line="172"/>
         <source>Cancel</source>
         <translation>Cancelar</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SignInPage.qml" line="163"/>
+        <location filename="../quick/qml/SignInPage.qml" line="180"/>
         <source>Try a demo server</source>
         <translation>Probar un servidor de demostración</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SignInPage.qml" line="176"/>
+        <location filename="../quick/qml/SignInPage.qml" line="193"/>
         <source>The demo is a public server run by the Jellyfin / Navidrome projects.</source>
         <translation>La demo es un servidor público mantenido por los proyectos Jellyfin / Navidrome.</translation>
     </message>
@@ -4963,13 +5137,13 @@ Ejecuta pywal (o wallust) una vez para que genere una paleta, y vuelve a activar
         <translation>Canciones</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SongsPage.qml" line="44"/>
-        <location filename="../quick/qml/SongsPage.qml" line="69"/>
+        <location filename="../quick/qml/SongsPage.qml" line="56"/>
+        <location filename="../quick/qml/SongsPage.qml" line="81"/>
         <source>Added to queue</source>
         <translation>Añadido a la cola</translation>
     </message>
     <message>
-        <location filename="../quick/qml/SongsPage.qml" line="69"/>
+        <location filename="../quick/qml/SongsPage.qml" line="81"/>
         <source>Playing next</source>
         <translation>Se reproducirá a continuación</translation>
     </message>
@@ -5261,9 +5435,110 @@ La carátula por pista no se modifica con esta escritura masiva.</translation>
     </message>
 </context>
 <context>
+    <name>TerminalNowPlaying</name>
+    <message>
+        <location filename="../quick/qml/TerminalNowPlaying.qml" line="66"/>
+        <source>live</source>
+        <translation>en directo</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/TerminalNowPlaying.qml" line="66"/>
+        <source>now playing</source>
+        <translation>en reproducción</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/TerminalNowPlaying.qml" line="113"/>
+        <source>artist</source>
+        <translation>artista</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/TerminalNowPlaying.qml" line="114"/>
+        <source>album</source>
+        <translation>álbum</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/TerminalNowPlaying.qml" line="115"/>
+        <source>from</source>
+        <translation>de</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/TerminalNowPlaying.qml" line="116"/>
+        <source>codec</source>
+        <translation>códec</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/TerminalNowPlaying.qml" line="117"/>
+        <source>out</source>
+        <translation>salida</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/TerminalNowPlaying.qml" line="117"/>
+        <source>phone</source>
+        <translation>teléfono</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/TerminalNowPlaying.qml" line="140"/>
+        <source>LIVE</source>
+        <translation>EN DIRECTO</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/TerminalNowPlaying.qml" line="209"/>
+        <source>end</source>
+        <translation>fin</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/TerminalNowPlaying.qml" line="237"/>
+        <source>lyrics</source>
+        <translation>letra</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/TerminalNowPlaying.qml" line="237"/>
+        <source>up next</source>
+        <translation>a continuación</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/TerminalNowPlaying.qml" line="267"/>
+        <source>BLOCKS</source>
+        <translation>BLOQUES</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/TerminalNowPlaying.qml" line="270"/>
+        <source>Up next below the player</source>
+        <translation>«A continuación» debajo del reproductor</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/TerminalNowPlaying.qml" line="271"/>
+        <source>Up next above the player</source>
+        <translation>«A continuación» encima del reproductor</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/TerminalNowPlaying.qml" line="272"/>
+        <source>Hide up next</source>
+        <translation>Ocultar «A continuación»</translation>
+    </message>
+</context>
+<context>
+    <name>TerminalTabs</name>
+    <message>
+        <location filename="../quick/qml/TerminalTabs.qml" line="60"/>
+        <source>home</source>
+        <translation>inicio</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/TerminalTabs.qml" line="68"/>
+        <source>lib</source>
+        <translation>biblio</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/TerminalTabs.qml" line="84"/>
+        <source>search</source>
+        <translation>buscar</translation>
+    </message>
+</context>
+<context>
     <name>TrackRow</name>
     <message>
-        <location filename="../quick/qml/TrackRow.qml" line="48"/>
+        <location filename="../quick/qml/TrackRow.qml" line="49"/>
         <source>Add to queue</source>
         <translation>Añadir a la cola</translation>
     </message>
@@ -5272,14 +5547,14 @@ La carátula por pista no se modifica con esta escritura masiva.</translation>
     <name>TrayController</name>
     <message>
         <location filename="../tray.py" line="31"/>
-        <location filename="../tray.py" line="63"/>
-        <location filename="../tray.py" line="219"/>
+        <location filename="../tray.py" line="69"/>
+        <location filename="../tray.py" line="233"/>
         <source>▶  Play</source>
         <translation>▶  Reproducir</translation>
     </message>
     <message>
         <location filename="../tray.py" line="32"/>
-        <location filename="../tray.py" line="213"/>
+        <location filename="../tray.py" line="227"/>
         <source>⏸  Pause</source>
         <translation>⏸  Pausar</translation>
     </message>
@@ -5288,46 +5563,51 @@ La carátula por pista no se modifica con esta escritura masiva.</translation>
         <translation type="vanished">─── Nada en reproducción ───</translation>
     </message>
     <message>
-        <location filename="../tray.py" line="57"/>
-        <location filename="../tray.py" line="217"/>
+        <location filename="../tray.py" line="63"/>
+        <location filename="../tray.py" line="231"/>
         <source>─── Nothing playing ───</source>
         <translation>─── Nada en reproducción ───</translation>
     </message>
     <message>
-        <location filename="../tray.py" line="67"/>
+        <location filename="../tray.py" line="73"/>
         <source>⏮  Previous</source>
         <translation>⏮  Anterior</translation>
     </message>
     <message>
-        <location filename="../tray.py" line="71"/>
+        <location filename="../tray.py" line="77"/>
         <source>⏭  Next</source>
         <translation>⏭  Siguiente</translation>
     </message>
     <message>
-        <location filename="../tray.py" line="75"/>
+        <location filename="../tray.py" line="81"/>
         <source>⏹  Stop</source>
         <translation>⏹  Detener</translation>
     </message>
     <message>
-        <location filename="../tray.py" line="81"/>
-        <location filename="../tray.py" line="165"/>
-        <location filename="../tray.py" line="171"/>
+        <location filename="../tray.py" line="87"/>
+        <location filename="../tray.py" line="179"/>
+        <location filename="../tray.py" line="185"/>
         <source>🪟  Show Mini Player</source>
         <translation>🪟  Mostrar mini reproductor</translation>
     </message>
     <message>
-        <location filename="../tray.py" line="89"/>
+        <location filename="../tray.py" line="95"/>
         <source>🎬  Open jellytoast</source>
         <translation>🎬  Abrir jellytoast</translation>
     </message>
     <message>
-        <location filename="../tray.py" line="95"/>
+        <location filename="../tray.py" line="104"/>
+        <source>Blocks</source>
+        <translation>Bloques</translation>
+    </message>
+    <message>
+        <location filename="../tray.py" line="109"/>
         <source>✕  Quit jellytoast</source>
         <translation>✕  Salir de jellytoast</translation>
     </message>
     <message>
-        <location filename="../tray.py" line="163"/>
-        <location filename="../tray.py" line="174"/>
+        <location filename="../tray.py" line="177"/>
+        <location filename="../tray.py" line="188"/>
         <source>🪟  Hide Mini Player</source>
         <translation>🪟  Ocultar mini reproductor</translation>
     </message>
@@ -5335,29 +5615,29 @@ La carátula por pista no se modifica con esta escritura masiva.</translation>
 <context>
     <name>UiHelpers</name>
     <message>
-        <location filename="../ui_helpers.py" line="1575"/>
+        <location filename="../ui_helpers.py" line="1619"/>
         <source>Couldn&apos;t update favorite — check your connection.</source>
         <translation>No se pudo actualizar el favorito — comprueba tu conexión.</translation>
     </message>
     <message>
-        <location filename="../ui_helpers.py" line="3133"/>
+        <location filename="../ui_helpers.py" line="3174"/>
         <source>Deep Cuts: {0}</source>
         <translation>Rarezas: {0}</translation>
     </message>
     <message>
-        <location filename="../ui_helpers.py" line="3136"/>
-        <location filename="../ui_helpers.py" line="3150"/>
+        <location filename="../ui_helpers.py" line="3177"/>
+        <location filename="../ui_helpers.py" line="3191"/>
         <source>More like {0}</source>
         <translation>Más como {0}</translation>
     </message>
     <message>
-        <location filename="../ui_helpers.py" line="3142"/>
-        <location filename="../ui_helpers.py" line="3152"/>
+        <location filename="../ui_helpers.py" line="3183"/>
+        <location filename="../ui_helpers.py" line="3193"/>
         <source>{0} has no genre tags, add some to help suggestions.</source>
         <translation>{0} no tiene etiquetas de género; añade algunas para mejorar las sugerencias.</translation>
     </message>
     <message>
-        <location filename="../ui_helpers.py" line="3147"/>
+        <location filename="../ui_helpers.py" line="3188"/>
         <source>{0} Discoveries</source>
         <translation>Descubrimientos de {0}</translation>
     </message>

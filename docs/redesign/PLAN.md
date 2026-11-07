@@ -331,7 +331,23 @@ the named positions cover the common arrangements until then). It can
 wait for 0.3.1: everything the plan promised for *blocks* works
 (dock / hide / float / move / presets, both UIs).
 
-**Next: phase 4, ship.**
+## 6e. Phase 4 — status (2026-11-06, started)
+
+Done: the look is a setting (Settings → Display → Look, both UIs; `JT_LOOK`
+still overrides); Spanish strings filled (`dev/update_translations.sh`);
+CHANGELOG [Unreleased] carries the 0.3 notes. Full suite 4094 passed (the
+two cast tests that failed in that run pass alone; they're the known
+contention flakes).
+
+Left for the cut: **which look a fresh install opens with** (august's
+call: Classic default keeps every existing user's app unchanged; Terminal
+default is the overhaul as announced); store / metainfo screenshots and
+the README images if Terminal becomes the default (they're the classic
+look today); the website restyle (its own repo, Impeccable installed
+there); `dev/cut_release.sh 0.3.0`; the Catppuccin panel-elevation and
+FAINT-contrast notes from phase 0.
+
+**Then: 0.3.0.**
 
 ## 7. Open
 
