@@ -175,3 +175,16 @@ def test_other_pages_sit_in_titled_blocks(term, section, frame, title):
     term.wait_for(frame)
     assert term.get(frame).property("title").startswith(title)
     assert term.eval("win.termPath") == "~/" + title
+
+
+def test_frosted_glass_makes_the_blocks_translucent(term):
+    term.eval("prefs.setFrosted(false)")
+    term.wait_until(lambda: term.get("libraryPanel").property("fill").alphaF() == 1.0)
+    term.eval("prefs.setFrosted(true)")
+    term.wait_until(lambda: term.get("libraryPanel").property("fill").alphaF() < 1.0)
+    assert abs(term.get("libraryPanel").property("fill").alphaF() - 0.72) < 0.02
+    # The chrome rides the frosted panes top and bottom.
+    assert term.get("topFrost").property("live") is True
+    assert term.get("bottomFrost").property("live") is True
+    term.eval("prefs.setFrosted(false)")
+    term.wait_until(lambda: term.get("libraryPanel").property("fill").alphaF() == 1.0)

@@ -10,7 +10,11 @@ Item {
     id: root
     property string title: ""
     property int padding: 12
-    property color fill: theme.panel
+    // Glass (Settings → Frosted glass) under the look: the fill lets the
+    // backdrop through; the title keeps a solid base so the border line
+    // stays hidden behind it.
+    readonly property bool glass: theme.terminal && prefs.frosted
+    property color fill: glass ? Qt.rgba(theme.panel.r, theme.panel.g, theme.panel.b, 0.72) : theme.panel
     default property alias content: body.data
 
     implicitWidth: 200
@@ -39,6 +43,6 @@ Item {
         font.pixelSize: theme.sizeLabel
         leftPadding: 6
         rightPadding: 6
-        background: Rectangle { color: root.fill }
+        background: Rectangle { color: theme.panel }
     }
 }

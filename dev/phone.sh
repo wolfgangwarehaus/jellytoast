@@ -52,6 +52,8 @@ start_app() {
     env_args="PYTHONPATH=$home/$REMOTE_DIR/src"
     [ "$bridge" = 1 ] && env_args="$env_args JT_TEST_BRIDGE=1"
     [ "$timing" = 1 ] && env_args="$env_args JT_BOOT_TIMING=1"
+    # The redesign's switch rides along: JT_LOOK=terminal dev/phone.sh restart
+    [ -n "${JT_LOOK:-}" ] && env_args="$env_args JT_LOOK=$JT_LOOK"
     # A user service, so it lives in the Plasma session (WAYLAND_DISPLAY etc.
     # come from the user manager) and its stderr — QML warnings — lands in
     # the journal for `log`.
