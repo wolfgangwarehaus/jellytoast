@@ -44,27 +44,37 @@ Item {
                     { kind: "favAlbums", label: qsTr("Favorites") },
                     { kind: "random", label: qsTr("Something different") }
                 ]
-                delegate: Column {
-                    id: rail
+                // Terminal look: each rail is a block with its name in the
+                // border (the plain heading is hidden). The block is a
+                // sibling of the rail's column, not a child: a child anchored
+                // to the column it sizes is a loop (Home came up blank).
+                delegate: Item {
+                    id: railBox
                     required property var modelData
-                    // Terminal look: each rail is a block with its name in
-                    // the border (the plain heading is hidden).
                     x: theme.terminal ? 8 : 0
                     width: col.width - (theme.terminal ? 16 : 0)
+                    // (Not `rail.visible`: a child's visible reads false
+                    // while its parent is hidden, so that never comes back.)
+                    visible: lib.count > 0 || lib.loading
+                    height: visible ? rail.implicitHeight : 0
+                    Panel {
+                        objectName: "rail_panel_" + railBox.modelData.kind
+                        visible: theme.terminal
+                        anchors.fill: parent
+                        z: -1
+                        title: railBox.modelData.label.toLowerCase()
+                    }
+                Column {
+                    id: rail
+                    readonly property var modelData: railBox.modelData
+                    // Inside the block's 1 px line, so the rail never paints over it.
+                    x: theme.terminal ? 1 : 0
+                    width: parent.width - (theme.terminal ? 2 : 0)
                     spacing: 6
                     topPadding: theme.terminal ? 16 : 0
                     bottomPadding: theme.terminal ? 10 : 0
-                    visible: lib.count > 0 || lib.loading
                     LibraryModel { id: lib; kind: rail.modelData.kind }
                     Component.onCompleted: lib.reload()
-                    Panel {
-                        objectName: "rail_panel_" + rail.modelData.kind
-                        visible: theme.terminal
-                        parent: rail
-                        anchors.fill: rail
-                        z: -1
-                        title: rail.modelData.label.toLowerCase()
-                    }
 
                     Label {
                         visible: !theme.terminal
@@ -198,7 +208,8 @@ Item {
                             }
                         }
                     }
-                }
+                }  // rail
+                }  // railBox
             }
         }
     }
