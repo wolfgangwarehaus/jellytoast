@@ -158,8 +158,11 @@ class TerminalChrome(QObject):
         from jellytoast.blocks import BlockHost, StripMenuFilter
 
         self.blocks = BlockHost(self)
-        self.blocks.add("nav", self.nav, middle, 0)
-        self.blocks.add("transport", self.np_frame, layout, layout.indexOf(self.np_frame))
+        self.middle = middle
+        self.blocks.add("nav", self.nav, middle, 0,
+                        positions={"left": lambda: 0, "right": lambda: middle.count()})
+        self.blocks.add("transport", self.np_frame, layout, layout.indexOf(self.np_frame),
+                        positions={"bottom": lambda: layout.indexOf(self.strip), "top": lambda: 1})
         StripMenuFilter(self.blocks, self.strip)
         self.blocks.restore()
 
@@ -202,8 +205,9 @@ class TerminalChrome(QObject):
         if on_np and hasattr(win.np_page, "_left_block"):
             # The page is built lazily: its blocks join the host when it first shows.
             outer = win.np_page._outer
-            self.blocks.add("now playing", win.np_page._left_block, outer, 0, 1)
-            self.blocks.add("up next", win.np_page._right_block, outer, 1, 1)
+            sides = {"left": lambda: 0, "right": lambda: 1}
+            self.blocks.add("now playing", win.np_page._left_block, outer, 0, 1, positions=sides)
+            self.blocks.add("up next", win.np_page._right_block, outer, 1, 1, positions=sides)
         label = "Now playing" if on_np else (win._tab_for_surface(current) or "")
         for lbl, row in self.rows.items():
             row.setActive(lbl == label)

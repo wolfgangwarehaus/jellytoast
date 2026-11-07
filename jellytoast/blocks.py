@@ -94,6 +94,10 @@ class _Slot:
     state: str = DOCKED
     window: FloatingBlock | None = None
     geom: list[int] = field(default_factory=list)
+    # Named places the block can dock at → the layout index to insert at
+    # (computed when moving, since neighbours shift). The first is home.
+    positions: dict = field(default_factory=dict)
+    pos: str = ""
 
 
 class BlockHost(QObject):
@@ -107,12 +111,23 @@ class BlockHost(QObject):
         self._restored = False
 
     # ── registry ──
-    def add(self, name: str, block: kit.TitledPanel, layout: QBoxLayout, index: int, stretch: int = 0) -> None:
-        """Register a block. One registered after ``restore`` ran (the Now
-        Playing page's, built lazily) gets its saved state at once."""
+    def add(
+        self,
+        name: str,
+        block: kit.TitledPanel,
+        layout: QBoxLayout,
+        index: int,
+        stretch: int = 0,
+        positions: dict | None = None,
+    ) -> None:
+        """Register a block. ``positions`` names where it can dock
+        (``{"left": lambda: 0, "right": lambda: row.count()}``); the first
+        is home. One registered after ``restore`` ran (the Now Playing
+        page's, built lazily) gets its saved state at once."""
         if name in self._slots:
             return
-        slot = _Slot(name, block, layout, index, stretch)
+        slot = _Slot(name, block, layout, index, stretch, positions=positions or {})
+        slot.pos = next(iter(slot.positions), "")
         self._slots[name] = slot
         block.context_requested.connect(lambda pos, n=name: self.menu_for(n, pos))
         if self._restored:
@@ -123,6 +138,22 @@ class BlockHost(QObject):
 
     def state(self, name: str) -> str:
         return self._slots[name].state
+
+    def position(self, name: str) -> str:
+        return self._slots[name].pos
+
+    def move(self, name: str, pos: str) -> None:
+        """Dock the block at one of its named positions."""
+        slot = self._slots[name]
+        if pos not in slot.positions:
+            return
+        if slot.state != DOCKED:
+            self.dock(name)
+        slot.layout.removeWidget(slot.block)
+        target = int(slot.positions[pos]())
+        slot.layout.insertWidget(min(target, slot.layout.count()), slot.block, slot.stretch)
+        slot.pos = pos
+        self._save()
 
     # ── the three moves ──
     def dock(self, name: str) -> None:
@@ -162,8 +193,11 @@ class BlockHost(QObject):
         self._save()
 
     def reset(self) -> None:
-        for name in self._slots:
+        for name, slot in self._slots.items():
             self.dock(name)
+            home = next(iter(slot.positions), "")
+            if home and slot.pos != home:
+                self.move(name, home)
         from jellytoast.settings import get_settings
 
         get_settings().block_layout = {}
@@ -200,7 +234,7 @@ class BlockHost(QObject):
             geom = slot.geom
             if slot.state == FLOATING and slot.window is not None:
                 geom = list(slot.window.geometry().getRect())
-            layout[name] = {"state": slot.state, "geom": geom}
+            layout[name] = {"state": slot.state, "geom": geom, "pos": slot.pos}
         get_settings().block_layout = layout
         self.changed.emit()
 
@@ -220,6 +254,9 @@ class BlockHost(QObject):
         geom = entry.get("geom")
         if isinstance(geom, list) and len(geom) == 4:
             slot.geom = [int(v) for v in geom]
+        pos = entry.get("pos")
+        if isinstance(pos, str) and pos in slot.positions and pos != slot.pos:
+            self.move(name, pos)
         state = entry.get("state")
         if state == HIDDEN:
             self.hide(name)
@@ -249,6 +286,14 @@ class BlockHost(QObject):
         else:
             menu.addAction(QAction(self.tr("Float"), menu, triggered=lambda: self.float(name)))
         menu.addAction(QAction(self.tr("Hide"), menu, triggered=lambda: self.hide(name)))
+        if len(slot.positions) > 1:
+            move = menu.addMenu(self.tr("Move"))
+            for where in slot.positions:
+                act = QAction(where, move)
+                act.setCheckable(True)
+                act.setChecked(where == slot.pos)
+                act.triggered.connect(lambda _c=False, n=name, w=where: self.move(n, w))
+                move.addAction(act)
         menu.addSeparator()
         self._fill_all(menu)
         menu.popup(pos)

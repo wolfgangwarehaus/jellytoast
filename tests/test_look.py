@@ -346,3 +346,35 @@ def test_block_presets_and_late_registration(qapp, monkeypatch, isolated_setting
     host.apply_preset("Everything")
     assert all(host.state(n) == DOCKED for n in host.names())
     host_w.close()
+
+
+def test_blocks_move_between_named_positions(qapp, monkeypatch, isolated_settings):
+    from PySide6.QtWidgets import QHBoxLayout, QLabel, QWidget
+
+    from jellytoast import kit
+    from jellytoast.blocks import BlockHost
+    from jellytoast.settings import get_settings
+
+    monkeypatch.setenv("JT_LOOK", "terminal")
+    host_w = QWidget()
+    row = QHBoxLayout(host_w)
+    nav = kit.TitledPanel("nav")
+    nav.body.addWidget(QLabel("nav"))
+    content = QLabel("content")
+    row.addWidget(nav)
+    row.addWidget(content, 1)
+    host_w.show()
+    host = BlockHost()
+    host.add("nav", nav, row, 0, positions={"left": lambda: 0, "right": lambda: row.count()})
+    assert host.position("nav") == "left" and row.indexOf(nav) == 0
+    host.move("nav", "right")
+    assert row.indexOf(nav) == 1 and host.position("nav") == "right"
+    assert get_settings().block_layout["nav"]["pos"] == "right"
+    # A new host reads the position back; reset sends it home.
+    host2 = BlockHost()
+    host2.add("nav", nav, row, 0, positions={"left": lambda: 0, "right": lambda: row.count()})
+    host2.restore()
+    assert host2.position("nav") == "right" and row.indexOf(nav) == 1
+    host2.reset()
+    assert row.indexOf(nav) == 0 and host2.position("nav") == "left"
+    host_w.close()

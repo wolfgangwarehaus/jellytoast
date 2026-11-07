@@ -312,11 +312,16 @@ draggable, double-click or close to dock), block menus on right-click
 `settings.block_layout` persisted and restored. `TitledPanel` carries its
 content in one inner widget so a block moves whole.
 
-Next in phase 3: the Now Playing page's blocks registered when the page
-is built (so they float too); layout presets in the strip menu
-(*Everything* · *Just music* · *Rice*); the 12-column arrange mode with
-handles; the tray's show / hide of floats; phone show / hide + reorder of
-the Now Playing blocks.
+Also done: the Now Playing page's blocks join the host when the page
+first shows (and take their saved state); presets *Everything* · *Just
+music* · *Rice* in the strip menu; floats get a size grip.
+
+Next in phase 3: *Move* in the block menu (nav left / right, transport top
+/ bottom, the Now Playing pair swapped) as the first arrange step; the
+12-column grid with handles after that; the tray's show / hide of floats;
+phone show / hide + reorder of the Now Playing blocks. Follow-up: with
+*Rice* the main window's content frame is left empty — it should fall back
+to the library grid.
 
 ## 7. Open
 
