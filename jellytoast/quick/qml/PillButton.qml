@@ -17,11 +17,13 @@ AbstractButton {
     implicitWidth: compact ? Math.max(80, label.implicitWidth + 28) : fullWidth
     implicitHeight: 44
 
+    // Under the terminal look this is the kit's square button: 1 px line,
+    // accent fill when `filled` (so every page's pills follow the look).
     background: Rectangle {
-        radius: height / 2
+        radius: theme.terminal ? 0 : height / 2
         color: root.filled ? theme.accent : "transparent"
         border.width: root.filled ? 0 : 1
-        border.color: theme.textFaint
+        border.color: theme.terminal ? theme.line : theme.textFaint
         opacity: root.enabled ? (root.pressed ? 0.75 : 1) : 0.4
     }
     contentItem: Item {
@@ -41,8 +43,8 @@ AbstractButton {
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.text
                 color: root.filled ? theme.onAccent : theme.text
-                font.pixelSize: 15
-                font.weight: Font.DemiBold
+                font.pixelSize: theme.terminal ? theme.sizeBody : 15
+                font.weight: theme.terminal && !root.filled ? Font.Normal : Font.DemiBold
             }
         }
     }

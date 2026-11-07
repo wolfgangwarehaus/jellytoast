@@ -15,13 +15,25 @@ Item {
     LibraryModel { id: lib; kind: "genre" }
     Component.onCompleted: if (session.signedIn) lib.reload()
 
+    BlockFrame {
+        id: frame
+        objectName: "genresFrame"
+        insetTop: page.insetTop
+        insetBottom: page.insetBottom
+        title: page.title.toLowerCase() + (lib.count > 0 ? " · " + lib.count : "")
+    }
+
     ListView {
         id: list
         objectName: "genreList"
         anchors.fill: parent
+        anchors.topMargin: frame.contentTop
+        anchors.bottomMargin: frame.contentBottom
+        anchors.leftMargin: frame.contentSide
+        anchors.rightMargin: frame.contentSide
         clip: true
-        topMargin: page.insetTop
-        bottomMargin: page.insetBottom
+        topMargin: frame.listTop
+        bottomMargin: frame.listBottom
         model: session.signedIn ? lib : null
         boundsBehavior: Flickable.DragAndOvershootBounds
         maximumFlickVelocity: theme.scrollMaxVelocity
@@ -38,7 +50,7 @@ Item {
             background: Rectangle { color: theme.text; opacity: gRow.pressed ? 0.08 : 0 }
             contentItem: Label {
                 leftPadding: 8
-                text: gRow.name
+                text: theme.terminal ? "▸ " + gRow.name : gRow.name
                 color: theme.text
                 font.pixelSize: 16
                 verticalAlignment: Text.AlignVCenter

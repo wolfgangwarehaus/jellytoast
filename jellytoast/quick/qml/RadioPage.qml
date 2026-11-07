@@ -20,17 +20,28 @@ Item {
     }
     Component.onCompleted: stations.reload()
 
+    BlockFrame {
+        id: frame
+        objectName: "radioFrame"
+        insetTop: page.insetTop
+        insetBottom: page.insetBottom
+        title: page.title.toLowerCase() + (stations.count > 0 ? " · " + stations.count : "")
+    }
+
     Row {
         id: actionsRow
         anchors.top: parent.top
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.topMargin: 4 + page.insetTop
-        spacing: 10
+        anchors.topMargin: 4 + (theme.terminal ? frame.contentTop : page.insetTop)
+        spacing: theme.terminal ? 6 : 10
         // Both pills at full size ran off both edges of a 360 px phone:
         // drop their icons and trim padding when they wouldn't fit.
         readonly property bool tight: browsePill.fullWidth + addPill.fullWidth + spacing > parent.width - 32
+        // Terminal look: two square buttons sharing the block's width.
+        readonly property real squareW: (page.width - 2 * (8 + 12) - spacing) / 2
         PillButton {
             id: browsePill
+            visible: !theme.terminal
             compact: actionsRow.tight
             objectName: "browsePopular"
             iconName: "search"
@@ -39,10 +50,25 @@ Item {
         }
         PillButton {
             id: addPill
+            visible: !theme.terminal
             compact: actionsRow.tight
             objectName: "addStation"
             iconName: "music_note"
             text: qsTr("Add station")
+            onClicked: addDialog.open()
+        }
+        SquareButton {
+            visible: theme.terminal
+            width: actionsRow.squareW
+            iconName: "search"
+            text: qsTr("browse popular")
+            onClicked: popularSheet.open()
+        }
+        SquareButton {
+            visible: theme.terminal
+            width: actionsRow.squareW
+            iconName: "music_note"
+            text: qsTr("add station")
             onClicked: addDialog.open()
         }
     }
@@ -65,7 +91,10 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        bottomMargin: page.insetBottom
+        anchors.leftMargin: frame.contentSide
+        anchors.rightMargin: frame.contentSide
+        anchors.bottomMargin: frame.contentBottom
+        bottomMargin: frame.listBottom
         clip: true
         model: stations
         boundsBehavior: Flickable.DragAndOvershootBounds
@@ -97,7 +126,7 @@ Item {
                 Item {
                     Layout.preferredWidth: 48
                     Layout.preferredHeight: 48
-                    Rectangle { anchors.fill: parent; radius: 8; color: theme.surface }
+                    Rectangle { anchors.fill: parent; radius: theme.terminal ? 0 : 8; color: theme.surface }
                     Icon { anchors.centerIn: parent; name: "volume"; size: 22; tint: theme.textDim; visible: srow.cover === "" }
                     Cover { anchors.fill: parent; radius: 8; pixels: 144; glyph: "volume"; source: srow.cover; visible: srow.cover !== "" }
                 }

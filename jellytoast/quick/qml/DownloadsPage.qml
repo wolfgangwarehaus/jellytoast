@@ -19,14 +19,22 @@ Item {
     DownloadsModel { id: dl }
     Component.onCompleted: dl.reload()
 
+    BlockFrame {
+        id: frame
+        objectName: "downloadsFrame"
+        insetTop: page.insetTop
+        insetBottom: page.insetBottom
+        title: page.title.toLowerCase() + (dl.count > 0 ? " · " + dl.count : "")
+    }
+
     RowLayout {
         id: bar
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.topMargin: page.insetTop
-        anchors.leftMargin: 16
-        anchors.rightMargin: 8
+        anchors.topMargin: theme.terminal ? frame.contentTop : page.insetTop
+        anchors.leftMargin: 16 + frame.contentSide
+        anchors.rightMargin: 8 + frame.contentSide
         height: 48
         Label {
             Layout.fillWidth: true
@@ -36,9 +44,17 @@ Item {
         }
         PillButton {
             objectName: "pauseDownloads"
-            visible: dl.count > 0
+            visible: dl.count > 0 && !theme.terminal
             iconName: dl.paused ? "play" : "pause"
             text: dl.paused ? qsTr("Resume") : qsTr("Pause")
+            onClicked: dl.togglePause()
+        }
+        SquareButton {
+            objectName: "termPauseDownloads"
+            visible: dl.count > 0 && theme.terminal
+            Layout.preferredHeight: 36
+            iconName: dl.paused ? "play" : "pause"
+            text: dl.paused ? qsTr("resume") : qsTr("pause")
             onClicked: dl.togglePause()
         }
     }
@@ -63,7 +79,10 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        bottomMargin: page.insetBottom
+        anchors.leftMargin: frame.contentSide
+        anchors.rightMargin: frame.contentSide
+        anchors.bottomMargin: frame.contentBottom
+        bottomMargin: frame.listBottom
         clip: true
         model: dl
         boundsBehavior: Flickable.DragAndOvershootBounds
@@ -85,7 +104,7 @@ Item {
             focusPolicy: Qt.NoFocus
             hoverEnabled: false
             background: Rectangle {
-                color: theme.background
+                color: theme.terminal ? theme.panel : theme.background  // rows sit in the block
                 Rectangle { anchors.fill: parent; color: theme.text; opacity: drow.pressed ? 0.08 : 0 }
             }
             onClicked: if (drow.kind !== "track") page.openItem(drow.kind, dl.get(drow.index))
@@ -130,7 +149,7 @@ Item {
                     Rectangle {  // progress while it downloads
                         Layout.fillWidth: true
                         Layout.preferredHeight: 4
-                        visible: drow.state === "pending" || drow.state === "downloading"
+                        visible: !theme.terminal && (drow.state === "pending" || drow.state === "downloading")
                         radius: 2
                         color: theme.groove
                         Rectangle {
@@ -140,6 +159,13 @@ Item {
                             color: theme.accent
                             Behavior on width { NumberAnimation { duration: 200 } }
                         }
+                    }
+                    BlockMeter {  // the same, as blocks, under the terminal look
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 6
+                        visible: theme.terminal && (drow.state === "pending" || drow.state === "downloading")
+                        segments: 24
+                        value: Math.max(0.02, drow.progress)
                     }
                 }
                 Icon {

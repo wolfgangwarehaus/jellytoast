@@ -21,7 +21,7 @@ SwitchDelegate {
         y: (row.height - height) / 2
         implicitWidth: 48
         implicitHeight: 28
-        radius: height / 2
+        radius: theme.terminal ? 0 : height / 2  // a square switch under the look
         color: row.checked ? theme.accent : theme.groove
         Behavior on color { ColorAnimation { duration: 120 } }
         Rectangle {
@@ -29,7 +29,7 @@ SwitchDelegate {
             y: 3
             width: parent.height - 6
             height: width
-            radius: width / 2
+            radius: theme.terminal ? 0 : width / 2
             color: row.checked ? theme.onAccent : theme.text
             Behavior on x { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
         }

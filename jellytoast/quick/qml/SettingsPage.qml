@@ -60,18 +60,30 @@ Item {
         }
     }
 
+    BlockFrame {
+        id: frame
+        objectName: "settingsFrame"
+        insetTop: page.insetTop
+        insetBottom: page.insetBottom
+        title: qsTr("settings")
+    }
+
     Flickable {
         flickDeceleration: theme.scrollDeceleration
         pressDelay: 100  // a scroll that starts at once never "presses" the item under it
         maximumFlickVelocity: theme.scrollMaxVelocity
         anchors.fill: parent
-        contentHeight: page.insetTop + col.implicitHeight + 32 + page.insetBottom
+        anchors.topMargin: frame.contentTop
+        anchors.bottomMargin: frame.contentBottom
+        anchors.leftMargin: frame.contentSide
+        anchors.rightMargin: frame.contentSide
+        contentHeight: frame.listTop + col.implicitHeight + 32 + frame.listBottom
         boundsBehavior: Flickable.DragAndOvershootBounds
         clip: true
 
         ColumnLayout {
             id: col
-            y: page.insetTop
+            y: frame.listTop
             width: parent.width
             spacing: 0
 
@@ -467,7 +479,9 @@ Item {
             width: confirm.availableWidth
             wrapMode: Text.WordWrap
             color: theme.text
-            text: qsTr("Playback stops, the queue is cleared and pending downloads are cancelled.")
+            // Only while open: wrapping this in a dialog that isn't laid
+            // out yet was a binding loop on its height at start.
+            text: confirm.visible ? qsTr("Playback stops, the queue is cleared and pending downloads are cancelled.") : ""
         }
         onAccepted: session.signOut()
     }

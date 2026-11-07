@@ -15,13 +15,25 @@ Item {
     LibraryModel { id: lib; kind: page.kind }
     Component.onCompleted: if (session.signedIn) lib.reload()
 
+    BlockFrame {
+        id: frame
+        objectName: "songsFrame"
+        insetTop: page.insetTop
+        insetBottom: page.insetBottom
+        title: page.title.toLowerCase() + (lib.count > 0 ? " · " + lib.count : "")
+    }
+
     ListView {
         id: list
         objectName: "songList"
         anchors.fill: parent
+        anchors.topMargin: frame.contentTop
+        anchors.bottomMargin: frame.contentBottom
+        anchors.leftMargin: frame.contentSide
+        anchors.rightMargin: frame.contentSide
         clip: true
-        topMargin: page.insetTop
-        bottomMargin: page.insetBottom
+        topMargin: frame.listTop
+        bottomMargin: frame.listBottom
         model: session.signedIn ? lib : null
         boundsBehavior: Flickable.DragAndOvershootBounds
         maximumFlickVelocity: theme.scrollMaxVelocity
@@ -55,10 +67,10 @@ Item {
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-        anchors.topMargin: 4 + page.insetTop
-        anchors.bottomMargin: 4 + page.insetBottom
-        // Centred in the rows' 16 px right padding.
-        inset: 8
+        anchors.topMargin: 4 + (theme.terminal ? frame.contentTop : page.insetTop)
+        anchors.bottomMargin: 4 + (theme.terminal ? frame.contentBottom : page.insetBottom)
+        // Centred in the rows' 16 px right padding (plus the block's frame).
+        inset: 8 + frame.contentSide
         model: lib
         view: list
     }

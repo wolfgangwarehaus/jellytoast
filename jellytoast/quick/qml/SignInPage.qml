@@ -26,19 +26,31 @@ Item {
         session.signIn(page.kind, server.text, user.text, pass.text)
     }
 
+    BlockFrame {
+        id: frame
+        objectName: "signInFrame"
+        insetTop: page.insetTop
+        insetBottom: page.insetBottom
+        title: qsTr("sign in")
+    }
+
     Flickable {
         flickDeceleration: theme.scrollDeceleration
         pressDelay: 100  // a scroll that starts at once never "presses" the item under it
         maximumFlickVelocity: theme.scrollMaxVelocity
         anchors.fill: parent
-        contentHeight: page.insetTop + form.implicitHeight + 48 + page.insetBottom
+        anchors.topMargin: frame.contentTop
+        anchors.bottomMargin: frame.contentBottom
+        anchors.leftMargin: frame.contentSide
+        anchors.rightMargin: frame.contentSide
+        contentHeight: frame.listTop + form.implicitHeight + 48 + frame.listBottom
         boundsBehavior: Flickable.DragAndOvershootBounds
         clip: true
 
         ColumnLayout {
             id: form
             x: 24
-            y: 24 + page.insetTop
+            y: 24 + frame.listTop
             width: parent.width - 48
             spacing: 14
 
@@ -73,7 +85,12 @@ Item {
                 placeholderTextColor: theme.textFaint
                 font.pixelSize: 16
                 leftPadding: 16
-                background: Rectangle { radius: 12; color: theme.surface }
+                background: Rectangle {
+                    radius: theme.terminal ? 0 : 12
+                    color: theme.terminal ? theme.background : theme.surface
+                    border.width: theme.terminal ? 1 : 0
+                    border.color: parent.activeFocus ? theme.accent : theme.line
+                }
             }
 
             Field {

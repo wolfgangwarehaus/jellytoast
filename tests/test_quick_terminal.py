@@ -161,3 +161,17 @@ def test_library_pages_are_blocks(term):
     term.wait_idle()
     term.wait_for("rail_panel_latest")
     assert term.get("rail_panel_latest").property("title") == "recently added"
+
+
+@pytest.mark.parametrize("section, frame, title", [
+    ("song", "songsFrame", "songs"),
+    ("genre", "genresFrame", "genres"),
+    ("radio", "radioFrame", "radio"),
+    ("download", "downloadsFrame", "downloads"),
+])
+def test_other_pages_sit_in_titled_blocks(term, section, frame, title):
+    term.eval(f"win.showSection('{section}')")
+    term.wait_idle()
+    term.wait_for(frame)
+    assert term.get(frame).property("title").startswith(title)
+    assert term.eval("win.termPath") == "~/" + title

@@ -105,6 +105,9 @@ ApplicationWindow {
         if (win.onSearchPage)
             return "~/" + qsTr("search")
         var cur = stack.currentItem
+        // Settings is its own place, wherever it was opened from.
+        if (cur && cur.objectName === "settingsPage")
+            return "~/" + qsTr("settings")
         // Album / playlist pages carry their name on `album`, not `title`.
         var leaf = cur ? (cur.title || (cur.album && cur.album.name) || "") : ""
         if (stack.depth > 1 && leaf)

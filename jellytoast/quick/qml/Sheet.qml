@@ -30,9 +30,18 @@ Drawer {
             // (The window is null until the sheet is parented into the overlay.)
             behind: sheet.visible && ApplicationWindow.window ? ApplicationWindow.window.frostBehind : null
             track: sheet.position
-            radius: 18
+            radius: theme.terminal ? 0 : 18
             tint: theme.surface
             tintOpacity: 0.78
+        }
+        // The terminal look's sheet is a block: a 1 px line along its top.
+        Rectangle {
+            visible: theme.terminal
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: 1
+            color: theme.line
         }
     }
 
@@ -43,7 +52,7 @@ Drawer {
         anchors.horizontalCenter: parent.horizontalCenter
         width: 40
         height: 4
-        radius: 2
+        radius: theme.terminal ? 0 : 2
         color: theme.textFaint
     }
 

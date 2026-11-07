@@ -28,7 +28,7 @@ SwipeDelegate {
     rightPadding: 16
 
     background: Rectangle {
-        color: theme.background
+        color: theme.terminal ? theme.panel : theme.background  // rows sit in a block under the look
         Rectangle {
             anchors.fill: parent
             color: theme.text
@@ -72,7 +72,8 @@ SwipeDelegate {
             Label {
                 anchors.centerIn: parent
                 visible: !row.showCover && !row.current
-                text: row.number > 0 ? row.number : ""
+                // Zero-padded under the look: `01` lines up like a tracker.
+                text: row.number > 0 ? (theme.terminal ? ("0" + row.number).slice(-2) : row.number) : ""
                 color: theme.textDim
                 font.pixelSize: 13
                 font.features: { "tnum": 1 }

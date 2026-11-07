@@ -13,7 +13,7 @@ ItemDelegate {
     focusPolicy: Qt.NoFocus
     hoverEnabled: false
     leftPadding: 4
-    background: Rectangle { radius: 10; color: theme.text; opacity: row.pressed ? 0.08 : 0 }
+    background: Rectangle { radius: theme.terminal ? 0 : 10; color: theme.text; opacity: row.pressed ? 0.08 : 0 }
     contentItem: Row {
         spacing: 16
         Icon {
