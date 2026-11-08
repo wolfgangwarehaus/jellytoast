@@ -65,6 +65,12 @@ class _NotJellyfin(Exception):
     """Nothing Jellyfin answered at the URL."""
 
 
+
+def _cc(text: str) -> str:
+    from jellytoast.kit import chrome_case
+
+    return chrome_case(text)
+
 class _LoginCard(QFrame):
     """Login card whose body is painted in the same style the
     settings dialog uses for its window body: a rounded rect filled
@@ -95,8 +101,12 @@ class _LoginCard(QFrame):
             pass
 
     def paintEvent(self, _e):  # noqa: N802 — Qt naming
+        from jellytoast import look
         from jellytoast.ui_helpers import popup_paint_qcolor
 
+        if look.terminal():
+            self._paint_terminal()
+            return
         p = QPainter(self)
         try:
             p.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -115,14 +125,42 @@ class _LoginCard(QFrame):
         finally:
             p.end()
 
+    def _paint_terminal(self) -> None:
+        """Terminal look: a block like every other — the panel fill, a 1 px
+        bezel, and ``┤ sign in ├`` set into the top border, centred."""
+        from PySide6.QtCore import QRect
+        from PySide6.QtGui import QFontMetrics
+
+        from jellytoast import kit
+        from jellytoast import ui_helpers as _u
+
+        p = QPainter(self)
+        try:
+            w, h = self.width(), self.height()
+            p.fillRect(QRect(0, 0, w, h), kit.panel_fill())
+            line = kit.bezel_color()
+            for r in (QRect(0, 0, w, 1), QRect(0, h - 1, w, 1), QRect(0, 0, 1, h), QRect(w - 1, 0, 1, h)):
+                p.fillRect(r, line)
+            title = "\u2524 " + kit.chrome_case(self.tr("Sign in")) + " \u251c"
+            fm = QFontMetrics(self.font())
+            tw = fm.horizontalAdvance(title) + 12
+            # Just inside the top line, centred — like a settings section.
+            p.setPen(kit._qc(_u.TEXT_DIM))
+            p.drawText(QRect((w - tw) // 2, 6, tw, fm.height()), Qt.AlignmentFlag.AlignCenter, title)
+        finally:
+            p.end()
+
 
 # Shared line-edit QSS for the alternate-URL dialog rows — a trimmed
 # version of LoginView._build_field's style (no focus/submit wiring).
 # A function (not a module constant) so it re-reads the live ink/border
 # tokens on each call and the rows can re-stamp on a theme flip.
 def _dialog_field_qss() -> str:
+    from jellytoast import look
     from jellytoast import ui_helpers as _u
 
+    if look.terminal():
+        return _terminal_field_qss(TYPE_CAPTION, "7px 10px")
     return f"""
         QLineEdit {{
             background: {ink_alpha(0.06)};
@@ -133,6 +171,26 @@ def _dialog_field_qss() -> str:
             {type_qss(TYPE_CAPTION)}
         }}
         QLineEdit:focus {{ border-color: {ink_alpha(0.32)}; }}
+    """
+
+
+def _terminal_field_qss(tier, padding: str) -> str:
+    """Terminal look: a square outlined field, no fill — the line goes to
+    the accent on focus (settings and the phone use the same)."""
+    from jellytoast import kit
+    from jellytoast import ui_helpers as _u
+
+    return f"""
+        QLineEdit {{
+            background: transparent;
+            color: {_u.TEXT};
+            border: 1px solid {kit.line_color().name()};
+            border-radius: 0;
+            padding: {padding};
+            {type_qss(tier)}
+            selection-background-color: {ink_alpha(0.20)};
+        }}
+        QLineEdit:focus {{ border-color: {_u.ACCENT}; }}
     """
 
 
@@ -365,6 +423,12 @@ class LoginView(QWidget):
             SPACE_LG + 4,
         )
         card_layout.setSpacing(SPACE_SM)
+        from jellytoast import look as _look
+
+        if _look.terminal():
+            # Room for the ``┤ sign in ├`` title painted inside the top line.
+            m = card_layout.contentsMargins()
+            card_layout.setContentsMargins(m.left(), m.top() + 18, m.right(), m.bottom())
 
         title = QLabel("jellytoast")
         title.setStyleSheet(f"color: {TEXT}; {type_qss(TYPE_DISPLAY)} font-weight: 600;")
@@ -380,9 +444,13 @@ class LoginView(QWidget):
         # probe + authenticate calls go through the right provider.
         # Default to whatever was used last (persisted in
         # provider_kind) so re-login is one-click.
-        kind_cap = QLabel(self.tr("SERVER TYPE"))
+        from jellytoast import look
+        from jellytoast.kit import chrome_case
+
+        kind_cap = QLabel(chrome_case(self.tr("SERVER TYPE")))
         kind_cap.setStyleSheet(
-            f"color: {TEXT_FAINT}; {type_qss(TYPE_CAPTION)} letter-spacing: 0.6px;"
+            f"color: {TEXT_FAINT}; {type_qss(TYPE_CAPTION)}"
+            + ("" if look.terminal() else " letter-spacing: 0.6px;")
         )
         card_layout.addWidget(kind_cap)
         # Selector (jellytoast/selector.py) is the same dropdown surface
@@ -423,7 +491,9 @@ class LoginView(QWidget):
         )
 
         def _add_field(label: str, field: QWidget) -> QLabel:
-            cap = QLabel(label.upper())
+            from jellytoast.kit import chrome_case
+
+            cap = QLabel(chrome_case(label.upper()))
             cap.setStyleSheet(
                 f"color: {TEXT_FAINT}; {type_qss(TYPE_CAPTION)} letter-spacing: 0.6px;"
             )
@@ -437,7 +507,7 @@ class LoginView(QWidget):
         # Alternate-URL affordance — sits right under Server URL since
         # it's the same concept (where to reach the server). Opens the
         # failover-list manager; the label reflects how many are set.
-        self._alt_urls_btn = QPushButton(self._alt_urls_label())
+        self._alt_urls_btn = QPushButton(_cc(self._alt_urls_label()))
         self._alt_urls_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         # :focus mirrors :hover — these flat links are in the tab chain,
         # and without a visible focus state Tab appears to swallow a stop.
@@ -525,6 +595,17 @@ class LoginView(QWidget):
         self._demo_btn.clicked.connect(self._try_demo)
         card_layout.addWidget(self._demo_btn, 0, Qt.AlignmentFlag.AlignHCenter)
 
+        if look.terminal():
+            # The primary action reads ``[ sign in ]``; the quieter links
+            # stay links, in the look's lowercase.
+            from jellytoast.settings_terminal import bracket
+
+            bracket(self._submit_btn)
+            bracket(self._qc_cancel_btn)
+            for b in (self._qc_btn, self._demo_btn):
+                b.setText(chrome_case(b.text()))
+            self._subtitle.setText(chrome_case(self._subtitle.text()))
+
         # Live-accent: re-stamp the submit-button QSS + combo
         # accents on PlayerBus.theme_changed. The form bakes both
         # at construction; without this, picking a new accent
@@ -581,8 +662,17 @@ class LoginView(QWidget):
         so a fresh accent pick in Settings re-stamps cleanly. Was
         baked at construction time; _reapply_accent calls this on
         theme_changed to refresh."""
+        from jellytoast import look
         from jellytoast.ui_helpers import ACCENT as _ACCENT
 
+        if look.terminal():
+            # ``[ sign in ]`` in the accent, like every terminal action.
+            return (
+                f"QPushButton {{ background: transparent; border: none; color: {_ACCENT}; "
+                f"{type_qss(TYPE_BODY)} font-weight: 600; }} "
+                f"QPushButton:hover, QPushButton:focus {{ color: {TEXT}; }} "
+                f"QPushButton:disabled {{ color: {TEXT_FAINT}; }}"
+            )
         return flat_buttons(f"""
             QPushButton {{
                 background: {_ACCENT};
@@ -647,6 +737,12 @@ class LoginView(QWidget):
         edit.setText(initial or "")
         if password:
             edit.setEchoMode(QLineEdit.EchoMode.Password)
+        from jellytoast import look
+
+        if look.terminal():
+            edit.setStyleSheet(_terminal_field_qss(TYPE_BODY, "8px 12px"))
+            edit.returnPressed.connect(self._submit)
+            return edit
         edit.setStyleSheet(f"""
             QLineEdit {{
                 background: {ink_alpha(0.06)};
@@ -678,7 +774,7 @@ class LoginView(QWidget):
     def _open_alt_urls(self):
         dlg = _AlternateUrlsDialog(self._settings, self)
         dlg.exec()
-        self._alt_urls_btn.setText(self._alt_urls_label())
+        self._alt_urls_btn.setText(_cc(self._alt_urls_label()))
 
     @Slot()
     def _submit(self):
@@ -933,10 +1029,10 @@ class LoginView(QWidget):
     def _on_kind_changed(self, _idx: int):
         kind = self._kind_combo.currentData() or "jellyfin"
         if kind == "subsonic":
-            self._subtitle.setText(self.tr("Sign in to your Subsonic / Navidrome server"))
+            self._subtitle.setText(_cc(self.tr("Sign in to your Subsonic / Navidrome server")))
             self._server_field.setPlaceholderText("http://your.server:4533")
         else:
-            self._subtitle.setText(self.tr("Sign in to your Jellyfin server"))
+            self._subtitle.setText(_cc(self.tr("Sign in to your Jellyfin server")))
             self._server_field.setPlaceholderText("http://your.server:8096")
         self._refresh_qc_btn()
 

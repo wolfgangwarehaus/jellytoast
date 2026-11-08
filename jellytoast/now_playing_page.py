@@ -31,6 +31,7 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import (
     QColor,
+    QFont,
     QPalette,
     QPixmap,
 )
@@ -141,6 +142,11 @@ def _stamp_fav(btn, on) -> None:
     else:
         btn.setIcon(accent_icon("favorite_filled") if on else icon("favorite_outline"))
 
+
+def _cc(text: str) -> str:
+    from jellytoast.kit import chrome_case
+
+    return chrome_case(text)
 
 class NowPlayingPage(_PhonePlayerMixin, _LeftPaneMixin, _LyricsMixin, QWidget):
     """Full-screen now-playing view. Owned by JellytoastWindow; swapped
@@ -367,7 +373,13 @@ class NowPlayingPage(_PhonePlayerMixin, _LeftPaneMixin, _LyricsMixin, QWidget):
             self._vsplit.setStretchFactor(2, 1)
             self._hsplit = QSplitter(Qt.Orientation.Horizontal)
             self._hsplit.setChildrenCollapsible(False)
-            self._hsplit.addWidget(self._left_block)
+            # The left column is a splitter too, so a block moved left stacks
+            # under whatever is already there (it splits it) rather than
+            # opening a new column.
+            self._lsplit = QSplitter(Qt.Orientation.Vertical)
+            self._lsplit.setChildrenCollapsible(False)
+            self._lsplit.addWidget(self._left_block)
+            self._hsplit.addWidget(self._lsplit)
             self._hsplit.addWidget(self._vsplit)
             self._hsplit.setStretchFactor(0, 1)
             self._hsplit.setStretchFactor(1, 1)
@@ -377,7 +389,7 @@ class NowPlayingPage(_PhonePlayerMixin, _LeftPaneMixin, _LyricsMixin, QWidget):
             self._vsplit.setSizes([500, 300, 220])
             for block in self._np_blocks.values():
                 block.setJoined()
-            for sp in (self._hsplit, self._vsplit):
+            for sp in (self._hsplit, self._lsplit, self._vsplit):
                 # No gap between the modules; Qt keeps a few pixels of grab
                 # area around a handle this thin.
                 sp.setHandleWidth(0)
@@ -474,8 +486,39 @@ class NowPlayingPage(_PhonePlayerMixin, _LeftPaneMixin, _LyricsMixin, QWidget):
         self._fit_compact_cover()
 
     def _restyle_compact_tabs(self):
+        from jellytoast import look
         from jellytoast import ui_helpers as _u
 
+        if look.terminal():
+            # Lowercase words like the sidebar, the open one in the accent;
+            # no underline bar and no dark slab behind them.
+            qss = (
+                f"QPushButton {{ background: transparent; border: none; color: {_u.TEXT_DIM}; "
+                f"{type_qss(TYPE_BODY)} padding: 4px 14px; }} "
+                f"QPushButton:checked {{ color: {_u.ACCENT}; }}"
+            )
+            for btn in (self._tab_playing, self._tab_tracks):
+                btn.setStyleSheet(qss)
+                f = btn.font()
+                f.setCapitalization(QFont.Capitalization.AllLowercase)
+                btn.setFont(f)
+            bar = self._tab_playing.parentWidget()
+            if bar is not None:
+                # A strip of the panel fill with a line under it, joined to
+                # the blocks below (the flat page shows the bare window
+                # ground here otherwise — the black slab).
+                from jellytoast import kit
+
+                bar.setObjectName("jtCompactTabs")
+                bar.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+                def rgba(c):  # keeps a glass fill's alpha
+                    return f"rgba({c.red()}, {c.green()}, {c.blue()}, {c.alpha()})"
+
+                bar.setStyleSheet(
+                    f"QWidget#jtCompactTabs {{ background: {rgba(kit.panel_fill())}; "
+                    f"border-bottom: 1px solid {rgba(kit.bezel_color())}; }}"
+                )
+            return
         qss = (
             f"QPushButton {{ background: transparent; border: none; "
             f"border-bottom: 2px solid transparent; color: {ink_alpha(0.55)}; "
@@ -612,7 +655,11 @@ class NowPlayingPage(_PhonePlayerMixin, _LeftPaneMixin, _LyricsMixin, QWidget):
             # within what the block's height leaves for the info below.
             block = self._left_block
             avail_w = block.width() - 2 * 12 - 2 * 20
-            avail_h = block.height() - 2 * 12 - 170
+            # What sits under the cover (title, artist, spacing) is measured
+            # from the layout, not guessed, so the art only gives way when
+            # the block really runs out of height.
+            below = max(0, self._left_v.sizeHint().height() - self._cover.height())
+            avail_h = block.height() - 2 * 12 - below
             side = max(side, min(560, avail_w, avail_h))
         elif getattr(self, "_is_compact", False):
             sharing = self._lyrics_scroll.isVisibleTo(self._left_pane) or (
@@ -997,7 +1044,7 @@ class NowPlayingPage(_PhonePlayerMixin, _LeftPaneMixin, _LyricsMixin, QWidget):
         # kind/source-label concatenation in _refresh_track_list ("ALBUM ·
         # Currents") keeps its mixed casing — QFont's AllUppercase would
         # force-uppercase the source label too.
-        self._right_kicker = QLabel(self.tr("UP NEXT"))
+        self._right_kicker = QLabel(_cc(self.tr("UP NEXT")))
         # Bumped from TYPE_MICRO (11px) to 13px bold so the kicker
         # reads as a real heading at glance distance, brighter color
         # (0.55 → 0.78) so it doesn't disappear against the frosted
@@ -1278,7 +1325,7 @@ class NowPlayingPage(_PhonePlayerMixin, _LeftPaneMixin, _LyricsMixin, QWidget):
         the regular logic in _refresh_track_list picks the correct
         label (ALBUM / PLAYLIST / QUEUE if modified)."""
         if dragging:
-            self._right_kicker.setText(self.tr("QUEUE"))
+            self._right_kicker.setText(_cc(self.tr("QUEUE")))
         elif not self._preview_id:
             self._refresh_track_list()
 
@@ -1521,8 +1568,8 @@ class NowPlayingPage(_PhonePlayerMixin, _LeftPaneMixin, _LyricsMixin, QWidget):
             # bar now, so the kicker focuses on *what kind of content*
             # the user is looking at.
             preview_kicker = {
-                "album": self.tr("ALBUM"),
-                "playlist": self.tr("PLAYLIST"),
+                "album": _cc(self.tr("ALBUM")),
+                "playlist": _cc(self.tr("PLAYLIST")),
                 "artist": self.tr("ARTIST"),
             }.get(self._preview_kind, self.tr("BROWSING"))
             self._right_kicker.setText(f"{preview_kicker}  ·  {label}")
@@ -1552,17 +1599,17 @@ class NowPlayingPage(_PhonePlayerMixin, _LeftPaneMixin, _LyricsMixin, QWidget):
         # "QUEUE" so the label can't lie.
         is_modified = getattr(self.queue_mgr._q, "is_modified", False)
         if is_modified:
-            self._right_kicker.setText(self.tr("QUEUE"))
+            self._right_kicker.setText(_cc(self.tr("QUEUE")))
         else:
             kind_label, default_label = {
-                QueueKind.ALBUM: (self.tr("ALBUM"), "Album"),
-                QueueKind.PLAYLIST: (self.tr("PLAYLIST"), "Playlist"),
+                QueueKind.ALBUM: (_cc(self.tr("ALBUM")), "Album"),
+                QueueKind.PLAYLIST: (_cc(self.tr("PLAYLIST")), "Playlist"),
                 QueueKind.ARTIST: (self.tr("ARTIST"), "Artist"),
                 QueueKind.SHUFFLE: (self.tr("LIBRARY SHUFFLE"), "Library shuffle"),
                 QueueKind.SEARCH: (self.tr("SEARCH RESULTS"), "Search"),
-                QueueKind.MANUAL: (self.tr("QUEUE"), "Up next"),
+                QueueKind.MANUAL: (_cc(self.tr("QUEUE")), "Up next"),
                 QueueKind.INSTANT_MIX: (self.tr("INSTANT MIX"), "Instant mix"),
-            }.get(ctx.kind, (self.tr("QUEUE"), "Up next"))
+            }.get(ctx.kind, (_cc(self.tr("QUEUE")), "Up next"))
             if ctx.source_label and ctx.source_label != default_label:
                 self._right_kicker.setText(f"{kind_label}  ·  {ctx.source_label}")
             else:
@@ -2305,9 +2352,9 @@ class NowPlayingPage(_PhonePlayerMixin, _LeftPaneMixin, _LyricsMixin, QWidget):
             unit = self.tr("track") if count == 1 else self.tr("tracks")
         count_part = f"{count} {unit}"
         if total_ticks <= 0:
-            self._meta_line.setText(count_part.upper())
+            self._meta_line.setText(_cc(count_part.upper()))
         else:
-            self._meta_line.setText(f"{count_part}  ·  {self._format_runtime(total_ticks)}".upper())
+            self._meta_line.setText(_cc(f"{count_part}  ·  {self._format_runtime(total_ticks)}".upper()))
         self._meta_line.setVisible(True)
 
     @staticmethod

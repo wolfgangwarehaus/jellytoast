@@ -141,7 +141,7 @@ def test_now_playing_is_the_block_layout(term):
 def test_library_pages_are_blocks(term):
     panel = term.get("libraryPanel")
     assert panel.property("title").startswith("albums · ")
-    # Tiles are square; the artist page keeps round portraits.
+    # Tiles are square, artist portraits too (august, 2026-11-08).
     assert term.get("albumGrid").property("clip") is True
     term.tap("text:Album 001")
     term.wait_for("trackList")

@@ -165,7 +165,8 @@ class TerminalChrome(QObject):
         self.blocks = BlockHost(self)
         self.middle = middle
         self.blocks.add("nav", self.nav, middle, 0,
-                        positions={"left": lambda: 0, "right": lambda: middle.count()})
+                        positions={"left": lambda: 0, "right": lambda: middle.count()},
+                        unavailable=lambda: self.win.width() < NAV_FOLD_WIDTH)
         self.blocks.add("transport", self.np_frame, layout, layout.indexOf(self.np_frame),
                         positions={"bottom": lambda: layout.count(), "top": lambda: 1})
         self.top_frame.context_requested.connect(lambda pos: self.blocks.menu_all(pos, self.top_frame))
@@ -218,16 +219,18 @@ class TerminalChrome(QObject):
             # the first in the left column, the rest stacked on the right;
             # each can move to the other column, float or hide.
             page = win.np_page
-            hs, vs = page._hsplit, page._vsplit
+            hs, ls, vs = page._hsplit, page._lsplit, page._vsplit
             # Home first: the three column blocks live on the right.
-            sides = {"right": (vs, lambda: vs.count()), "left": (hs, lambda: 0)}
+            # "left" stacks into the left column, "right" into the right one.
+            sides = {"right": (vs, lambda: vs.count()), "left": (ls, lambda: ls.count())}
             if "now playing" not in self.blocks.names():
-                self.blocks.add("now playing", page._np_blocks["now playing"], hs, 0, 1,
-                                positions={"left": (hs, lambda: 0), "right": (vs, lambda: 0)})
+                self.blocks.add("now playing", page._np_blocks["now playing"], ls, 0, 1,
+                                positions={"left": (ls, lambda: ls.count()), "right": (vs, lambda: 0)})
                 for name in ("up next", "lyrics", "cava"):
                     self.blocks.add(name, page._np_blocks[name], vs, vs.indexOf(page._np_blocks[name]), 1,
                                     positions=sides)
                 self.blocks.bind_splitter("np", hs)
+                self.blocks.bind_splitter("np-left", ls)
                 self.blocks.bind_splitter("np-right", vs)
         # The page's modules are blocks themselves: no frame behind them.
         self.content.setFlat(on_np)
@@ -237,6 +240,15 @@ class TerminalChrome(QObject):
         for lbl, row in self.rows.items():
             row.setActive(lbl == label)
         title = label.lower() if label else "library"
+        page = getattr(win, "np_page", None)
+        if on_np and page is not None and getattr(page, "_preview_id", ""):
+            # Previewing an album / playlist, not playing it: say which.
+            from jellytoast.player_state import QueueKind
+
+            title = "playlist" if page._preview_kind == QueueKind.PLAYLIST else "album"
+            if not getattr(self, "_np_preview_hooked", False):
+                self._np_preview_hooked = True
+                page.preview_changed.connect(lambda *_: self._sync_section())
         self._set_prompt(title)
 
     def _set_prompt(self, path: str, note: str = "") -> None:
@@ -281,6 +293,7 @@ class TerminalChrome(QObject):
         from jellytoast.blocks import FLOATING
 
         win = self.win
+        self._fold(win.width())
         page = getattr(win, "np_page", None)
         if page is None or "now playing" not in self.blocks.names():
             return
@@ -312,7 +325,9 @@ class TerminalChrome(QObject):
             w.update()
 
     def _fold(self, width: int) -> None:
-        self.nav.setVisible(width >= NAV_FOLD_WIDTH)
+        # Only a docked nav folds; a hidden or floating one stays out.
+        docked = self.blocks.state("nav") == "docked" if "nav" in self.blocks.names() else True
+        self.nav.setVisible(width >= NAV_FOLD_WIDTH and docked)
 
     def _offline(self, off: bool) -> None:
         self._mode = "OFF" if off else "NOR"

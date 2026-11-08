@@ -13,9 +13,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from PySide6.QtCore import QEvent, QObject, QPoint, QRect, Qt, Signal
-from PySide6.QtGui import QAction
-from PySide6.QtWidgets import QBoxLayout, QSizeGrip, QSplitter, QWidget
+from PySide6.QtCore import QEvent, QObject, QPoint, QRect, Qt, QTimer, Signal
+from PySide6.QtGui import QAction, QPainter
+from PySide6.QtWidgets import QBoxLayout, QSplitter, QWidget
 
 from jellytoast import kit
 from jellytoast.ui_helpers import opaque_menu
@@ -30,7 +30,11 @@ class FloatingBlock(kit.TitledPanel):
 
     dock_requested = Signal()
 
-    def __init__(self, title: str, inner: QWidget):
+    _EDGE = 5  # px of frame that grabs a resize (inside the blocks' padding)
+
+    def __init__(self, title: str, inner: QWidget, label: str = ""):
+        # ``title`` is the block's own (usually empty: docked blocks carry no
+        # label), so a floating one looks like the docked one, just loose.
         super().__init__(title, None)
         from jellytoast.platform_compat import is_wayland
 
@@ -38,18 +42,67 @@ class FloatingBlock(kit.TitledPanel):
         if is_wayland():
             flags |= Qt.WindowType.Tool
         self.setWindowFlags(flags)
-        self.setWindowTitle(f"jellytoast · {title}")
+        self.setWindowTitle(f"jellytoast · {label or title}")
         # The block's own carrier takes the place of this frame's empty one.
         self.take_inner().deleteLater()
         self.put_inner(inner)
         self._press: QPoint | None = None
-        # No WM frame to resize by: a grip in the corner.
-        self._grip = QSizeGrip(self)
-        self._grip.setFixedSize(14, 14)
+        self._resize: tuple[Qt.Edge, QRect, QPoint] | None = None
+        # Same material as the docked blocks: a translucent surface with the
+        # compositor's blur behind it, so the block's own glass fill reads
+        # the same as inside the main window.
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.layout().setContentsMargins(0, 0, 0, 0)
+        # The frame's edge is ours (not the children's): grab it to resize.
+        # The blocks' own padding is wider than the grab zone, so a plain
+        # filter on this window's mouse events (below) is enough.
+        self.setMouseTracking(True)
+        self.inner.setMouseTracking(True)
+        self.setMinimumSize(160, 120)
 
-    def resizeEvent(self, e):  # noqa: N802
-        super().resizeEvent(e)
-        self._grip.move(self.width() - 15, self.height() - 15)
+    def showEvent(self, e):  # noqa: N802
+        super().showEvent(e)
+        QTimer.singleShot(0, self._apply_blur)
+
+    def _apply_blur(self) -> None:
+        from jellytoast import blur
+        from jellytoast.theme import get_active_theme
+
+        blur.apply(self, get_active_theme().blur, 0)
+
+    def paintEvent(self, e):  # noqa: N802
+        # Clear first (no ghosting on a translucent surface), then the
+        # block paints its glass fill and hairline like a docked one.
+        p = QPainter(self)
+        p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
+        p.fillRect(self.rect(), Qt.GlobalColor.transparent)
+        p.end()
+        super().paintEvent(e)
+
+    def _edges_at(self, pos: QPoint) -> Qt.Edge:
+        e, edges = self._EDGE, Qt.Edge(0)
+        if pos.x() < e:
+            edges |= Qt.Edge.LeftEdge
+        elif pos.x() >= self.width() - e:
+            edges |= Qt.Edge.RightEdge
+        if pos.y() < e:
+            edges |= Qt.Edge.TopEdge
+        elif pos.y() >= self.height() - e:
+            edges |= Qt.Edge.BottomEdge
+        return edges
+
+    @staticmethod
+    def _cursor_for(edges: Qt.Edge) -> Qt.CursorShape:
+        h = bool(edges & (Qt.Edge.LeftEdge | Qt.Edge.RightEdge))
+        v = bool(edges & (Qt.Edge.TopEdge | Qt.Edge.BottomEdge))
+        if h and v:
+            diag = (Qt.Edge.LeftEdge in edges) == (Qt.Edge.TopEdge in edges)
+            return Qt.CursorShape.SizeFDiagCursor if diag else Qt.CursorShape.SizeBDiagCursor
+        if h:
+            return Qt.CursorShape.SizeHorCursor
+        if v:
+            return Qt.CursorShape.SizeVerCursor
+        return Qt.CursorShape.ArrowCursor
 
     def release(self) -> QWidget:
         """Hand the carrier back (parentless) and close."""
@@ -60,18 +113,41 @@ class FloatingBlock(kit.TitledPanel):
     def mousePressEvent(self, e):  # noqa: N802
         if e.button() == Qt.MouseButton.LeftButton:
             handle = self.windowHandle()
+            edges = self._edges_at(e.position().toPoint())
+            if edges:
+                if handle is not None and handle.startSystemResize(edges):
+                    return
+                self._resize = (edges, self.geometry(), e.globalPosition().toPoint())
+                return
             if handle is not None and handle.startSystemMove():
                 return
             self._press = e.globalPosition().toPoint() - self.frameGeometry().topLeft()
         super().mousePressEvent(e)
 
     def mouseMoveEvent(self, e):  # noqa: N802
+        if self._resize is not None and e.buttons() & Qt.MouseButton.LeftButton:
+            edges, g0, p0 = self._resize
+            d = e.globalPosition().toPoint() - p0
+            g = QRect(g0)
+            if Qt.Edge.LeftEdge in edges:
+                g.setLeft(min(g0.left() + d.x(), g0.right() - self.minimumWidth() + 1))
+            if Qt.Edge.RightEdge in edges:
+                g.setRight(max(g0.right() + d.x(), g0.left() + self.minimumWidth() - 1))
+            if Qt.Edge.TopEdge in edges:
+                g.setTop(min(g0.top() + d.y(), g0.bottom() - self.minimumHeight() + 1))
+            if Qt.Edge.BottomEdge in edges:
+                g.setBottom(max(g0.bottom() + d.y(), g0.top() + self.minimumHeight() - 1))
+            self.setGeometry(g)
+            return
         if self._press is not None and e.buttons() & Qt.MouseButton.LeftButton:
             self.move(e.globalPosition().toPoint() - self._press)
+        elif not e.buttons():
+            self.setCursor(self._cursor_for(self._edges_at(e.position().toPoint())))
         super().mouseMoveEvent(e)
 
     def mouseReleaseEvent(self, e):  # noqa: N802
         self._press = None
+        self._resize = None
         super().mouseReleaseEvent(e)
 
     def mouseDoubleClickEvent(self, e):  # noqa: N802
@@ -118,6 +194,8 @@ class _Slot:
     # callable)`` for a place in another layout / splitter. The first is home.
     positions: dict = field(default_factory=dict)
     pos: str = ""
+    # Optional "can't show right now" check (a folded nav: window too narrow).
+    unavailable: object = None
 
     def where(self, pos: str):
         """``(holder, index)`` for a named position."""
@@ -147,6 +225,7 @@ class BlockHost(QObject):
         index: int,
         stretch: int = 0,
         positions: dict | None = None,
+        unavailable=None,
     ) -> None:
         """Register a block. ``positions`` names where it can dock
         (``{"left": lambda: 0, "right": lambda: row.count()}``); the first
@@ -156,6 +235,7 @@ class BlockHost(QObject):
             return
         slot = _Slot(name, block, layout, index, stretch, positions=positions or {})
         slot.pos = next(iter(slot.positions), "")
+        slot.unavailable = unavailable
         self._slots[name] = slot
         block.context_requested.connect(lambda pos, n=name: self.menu_for(n, pos))
         if self._restored:
@@ -182,6 +262,7 @@ class BlockHost(QObject):
         _insert(holder, target, slot.block, slot.stretch)
         slot.layout = holder
         slot.pos = pos
+        self._tidy()
         self._save()
 
     # ── the three moves ──
@@ -192,6 +273,7 @@ class BlockHost(QObject):
         elif slot.state == HIDDEN:
             slot.block.setVisible(True)
         slot.state = DOCKED
+        self._tidy()
         self._save()
 
     def float(self, name: str) -> None:
@@ -201,7 +283,7 @@ class BlockHost(QObject):
         if slot.state == HIDDEN:
             slot.block.setVisible(True)
         inner = self._take_out(slot)
-        win = FloatingBlock(slot.block.title() or name, inner)
+        win = FloatingBlock(slot.block.title(), inner, name)
         win.dock_requested.connect(lambda n=name: self.dock(n))
         if len(slot.geom) == 4:
             win.setGeometry(QRect(*slot.geom))
@@ -211,6 +293,7 @@ class BlockHost(QObject):
         slot.window = win
         slot.state = FLOATING
         win.show()
+        self._tidy()
         self._save()
 
     def hide(self, name: str) -> None:
@@ -219,6 +302,7 @@ class BlockHost(QObject):
             self._put_back(slot, self._land(slot))
         slot.block.setVisible(False)
         slot.state = HIDDEN
+        self._tidy()
         self._save()
 
     def reset(self) -> None:
@@ -231,6 +315,19 @@ class BlockHost(QObject):
 
         get_settings().block_layout = {}
         self.changed.emit()
+
+    def _tidy(self) -> None:
+        """A column with nothing visible in it gives its width back."""
+        seen = {}
+        for s in self._slots.values():
+            seen[id(s.layout)] = s.layout
+            for t in s.positions.values():
+                if isinstance(t, tuple):
+                    seen[id(t[0])] = t[0]
+        for sp in seen.values():
+            if isinstance(sp, QSplitter) and sp.parentWidget() is not None:
+                empty = not any(not sp.widget(i).isHidden() for i in range(sp.count()))
+                sp.setVisible(not empty)
 
     # ── slots ──
     def _take_out(self, slot: _Slot) -> QWidget:
@@ -352,9 +449,11 @@ class BlockHost(QObject):
         """Every block (checkable: shown / hidden), the presets, Reset layout —
         the strip menu and the tray share it."""
         for name, slot in self._slots.items():
-            act = QAction(name, menu)
+            folded = bool(slot.unavailable and slot.unavailable()) and slot.state == DOCKED
+            act = QAction(self.tr("{0} (window too narrow)").format(name) if folded else name, menu)
             act.setCheckable(True)
-            act.setChecked(slot.state != HIDDEN)
+            act.setChecked(slot.state != HIDDEN and not folded)
+            act.setEnabled(not folded)
             act.triggered.connect(lambda on, n=name: self.dock(n) if on else self.hide(n))
             menu.addAction(act)
         menu.addSeparator()

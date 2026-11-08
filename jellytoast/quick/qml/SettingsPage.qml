@@ -20,7 +20,8 @@ Item {
         color: theme.textDim
         font.pixelSize: theme.px(12)
         font.weight: Font.DemiBold
-        font.letterSpacing: 1
+        font.letterSpacing: theme.terminal ? 0 : 1
+        font.capitalization: theme.terminal ? Font.AllLowercase : Font.MixedCase
     }
 
     // A row showing a choice; tap to pick from `options` ({label, value}).
@@ -110,6 +111,7 @@ Item {
                 objectName: "signOutButton"
                 Layout.leftMargin: 24
                 text: qsTr("Sign out")
+                bracket: true
                 onClicked: confirm.open()
             }
 
@@ -369,6 +371,7 @@ Item {
                 }
                 PillButton {
                     objectName: "lastfmButton"
+                    bracket: true
                     text: scrobbling.lastfmConnected ? qsTr("Disconnect")
                           : scrobbling.lastfmWaiting ? qsTr("Cancel") : qsTr("Connect")
                     onClicked: scrobbling.lastfmConnected ? scrobbling.disconnectLastfm()
@@ -419,11 +422,18 @@ Item {
                     leftPadding: 12
                     echoMode: TextInput.PasswordEchoOnEdit
                     inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
-                    background: Rectangle { radius: 10; color: theme.surface }
+                    // Terminal look: a square outlined field, like desktop's.
+                    background: Rectangle {
+                        radius: theme.terminal ? 0 : 10
+                        color: theme.terminal ? "transparent" : theme.surface
+                        border.width: theme.terminal ? 1 : 0
+                        border.color: lbToken.activeFocus ? theme.accent : theme.line
+                    }
                 }
                 PillButton {
                     objectName: "listenbrainzConnect"
                     text: qsTr("Connect")
+                    bracket: true
                     enabled: lbToken.text.trim() !== ""
                     onClicked: scrobbling.connectListenbrainz(lbToken.text)
                 }
@@ -475,6 +485,7 @@ Item {
                 Layout.leftMargin: 24
                 Layout.topMargin: 8
                 text: qsTr("Use the classic interface")
+                bracket: true
                 onClicked: {
                     prefs.useClassicUi()
                     toast.show(qsTr("Restart jellytoast to switch"))

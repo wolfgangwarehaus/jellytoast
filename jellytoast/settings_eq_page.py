@@ -2,7 +2,7 @@
 parametric curve editor, AutoEQ import, and presets.
 
 Extracted from ``settings_dialog.py`` (2026-06-02) to shrink the dialog
-god-file; mirrors the ``settings_colors_page`` extraction. The page is a
+god-file. The page is a
 self-contained ``QWidget`` that owns every EQ widget, the ~30 handlers,
 the 30 ms settle timer, and the slider double-click ``eventFilter``. It
 reads/writes the shared ``Settings`` object passed in and talks to the
@@ -74,6 +74,12 @@ _LINEAR_PHASE_INFO = (
     "local playback, not casting."
 )
 
+
+
+def _terminal() -> bool:
+    from jellytoast import look
+
+    return look.terminal()
 
 class EqSettingsPage(QWidget):
     """The Equalizer section of the Settings → Playback page, as a
@@ -221,7 +227,8 @@ class EqSettingsPage(QWidget):
         else:
             self._eq_preset_combo.setFixedWidth(120)
             preset_row.addWidget(self._eq_preset_combo)
-            preset_row.addStretch(1)
+            if not _terminal():
+                preset_row.addStretch(1)
 
         self._eq_save_btn = QPushButton(self.tr("Save…"))
         self._eq_save_btn.clicked.connect(self._on_eq_save_preset)
@@ -230,7 +237,8 @@ class EqSettingsPage(QWidget):
         self._eq_delete_btn = QPushButton(self.tr("Delete"))
         self._eq_delete_btn.clicked.connect(self._on_eq_delete_preset)
         preset_row.addWidget(self._eq_delete_btn)
-        if phone:
+        if phone or _terminal():
+            # Terminal look: Save / Delete sit left, beside the preset.
             preset_row.addStretch(1)
 
         wv.addLayout(preset_row)
@@ -400,13 +408,15 @@ class EqSettingsPage(QWidget):
             f"color: {TEXT_DIM}; {type_qss(TYPE_CAPTION)}"
         )
         self._autoeq_status.setWordWrap(True)  # a long profile name wraps
-        autoeq_row.addWidget(self._autoeq_status, 1)
+        autoeq_row.addWidget(self._autoeq_status, 0 if _terminal() else 1)
         self._autoeq_import_btn = QPushButton(self.tr("Import…"))
         self._autoeq_import_btn.clicked.connect(self._on_autoeq_import_clicked)
         autoeq_row.addWidget(self._autoeq_import_btn)
         self._autoeq_clear_btn = QPushButton(self.tr("Clear"))
         self._autoeq_clear_btn.clicked.connect(self._on_autoeq_clear_clicked)
         autoeq_row.addWidget(self._autoeq_clear_btn)
+        if _terminal():
+            autoeq_row.addStretch(1)
         wv.addLayout(autoeq_row)
         self._refresh_autoeq_status()
 
@@ -1191,18 +1201,21 @@ class EqSettingsPage(QWidget):
         return super().eventFilter(obj, event)
 
     # ── Dialog-helper reimplementations ─────────────────────────────────
-    # The page is self-contained (mirrors settings_colors_page) and
+    # The page is self-contained and
     # reuses these trivial builders rather than reaching back into the
     # dialog. Kept byte-identical to SettingsDialog's versions.
     def _section_header(self, text: str) -> QLabel:
+        from jellytoast.settings_terminal import mark_header
+
         label = QLabel(text)
         label.setFont(font(TYPE_MICRO))
         label.setStyleSheet(f"color: {TEXT_FAINT};")
-        return label
+        return mark_header(label)
 
     def _field_label(self, text: str) -> QLabel:
         label = QLabel(text)
         label.setStyleSheet(f"color: {TEXT_DIM}; {type_qss(TYPE_BODY)}")
+        label.setProperty("_jt_field", True)  # terminal look lines these up
         return label
 
     def _select_combo_by_data(self, combo: QComboBox, key: str):

@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 )
 
 from jellytoast import autostart as _autostart
+from jellytoast import look
 from jellytoast.design_tokens import (
     TYPE_BODY,
     TYPE_CAPTION,
@@ -213,6 +214,27 @@ class _GeneralPageMixin:
         self._general_ctrl_h = _CTRL_H
         self._general_change_btn_w = _CHANGE_BTN_W
 
+        v.addSpacing(12)
+
+        # ── Libraries ─────────────────────────────────────────────────
+        # Which of the server's music libraries are loaded (it used to be a
+        # dropdown on the top bar). Only a server with 2+ shows the section.
+        from jellytoast import library_selection as _ls
+
+        libs = _ls.available_libraries()
+        if len(libs) >= 2:
+            v.addWidget(self._section_header(QCoreApplication.translate("SettingsDialog", "LIBRARIES")))
+            chosen = set(_ls.selected_ids())
+            self._library_checks: dict[str, WrapCheckBox] = {}
+            for lib in libs:
+                lid = str(lib.get("Id") or "")
+                cb = WrapCheckBox(str(lib.get("Name") or lid))
+                cb.setChecked(not chosen or lid in chosen)  # none chosen = all
+                cb.toggled.connect(lambda _on, _l=lid: self._on_library_check(_l))
+                v.addWidget(cb)
+                self._library_checks[lid] = cb
+            v.addSpacing(12)
+
         # Section gaps below were 18 — trimmed to 12 to claw back
         # vertical budget on the fixed-height General page so the
         # Home-page combo at the bottom isn't clipped.
@@ -246,6 +268,37 @@ class _GeneralPageMixin:
 
         # No mini player on a phone shell (see app._show_mini).
         self._mini_check.setVisible(not is_mobile_shell())
+
+        v.addSpacing(12)
+
+        # ── Home page ─────────────────────────────────────────────────
+        # The view jellytoast lands on at launch. Section header alone
+        # labels what the combo does, so no inline label needed.
+        v.addWidget(self._section_header(QCoreApplication.translate("SettingsDialog", "HOME PAGE")))
+
+        self._home_combo = _Selector()
+        for label, key in HOME_DESTINATIONS:
+            self._home_combo.addItem(label, key)
+        self._select_combo_by_data(self._home_combo, self.s.home_destination)
+        self._home_combo.currentIndexChanged.connect(
+            lambda _: setattr(
+                self.s, "home_destination", self._home_combo.currentData() or "albums"
+            )
+        )
+        # Same fixedHeight as the ghost buttons above — see the
+        # _CTRL_H comment in the button row. sizeHint() can't be
+        # relied on here because nested children aren't polished
+        # against the dialog QSS until they're shown.
+        self._home_combo.setFixedHeight(self._general_ctrl_h)
+        # Match the Change-server-URL button width exactly so the two
+        # outlined chips read as a balanced visual pair across the
+        # General page.
+        self._home_combo.setMinimumWidth(self._general_change_btn_w)
+        home_row = QHBoxLayout()
+        home_row.setContentsMargins(0, 6, 0, 0)
+        home_row.addWidget(self._home_combo)
+        home_row.addStretch(1)
+        v.addLayout(home_row)
 
         v.addSpacing(12)
 
@@ -287,21 +340,11 @@ class _GeneralPageMixin:
         # A mobile shell shows no tray; close keeps playing in the background
         # on its own there (see app._close_hides_window), so the toggle is moot.
         self._tray_check.setVisible(not is_mobile_shell())
-        # Both WINDOW rows (mini on top, hide to tray) are desktop-only.
-        window_header.setVisible(not is_mobile_shell())
-
-        v.addSpacing(12)
-
-        # ── Notifications ─────────────────────────────────────────────
-        # Only offered where a notification backend is actually wired up
-        # (notify-send on Linux, WinRT toasts on Windows) — hidden where
-        # notify() would be a silent no-op anyway.
+        # Notifications — only offered where a backend is wired up
+        # (notify-send on Linux, WinRT toasts on Windows).
         from jellytoast import notifications as _notifications
 
         if _notifications.is_supported():
-            v.addWidget(
-                self._section_header(QCoreApplication.translate("SettingsDialog", "NOTIFICATIONS"))
-            )
             self._track_notify_check = WrapCheckBox(
                 QCoreApplication.translate(
                     "SettingsDialog", "Show a notification when the track changes"
@@ -312,56 +355,10 @@ class _GeneralPageMixin:
                 lambda val: setattr(self.s, "notify_on_track_change", val)
             )
             v.addWidget(self._track_notify_check)
+        # The WINDOW rows are desktop-only, but the notification row isn't.
+        window_header.setVisible(not is_mobile_shell() or _notifications.is_supported())
 
-            v.addSpacing(12)
-
-        # ── Libraries ─────────────────────────────────────────────────
-        # Which of the server's music libraries are loaded (it used to be a
-        # dropdown on the top bar). Only a server with 2+ shows the section.
-        from jellytoast import library_selection as _ls
-
-        libs = _ls.available_libraries()
-        if len(libs) >= 2:
-            v.addWidget(self._section_header(QCoreApplication.translate("SettingsDialog", "LIBRARIES")))
-            chosen = set(_ls.selected_ids())
-            self._library_checks: dict[str, WrapCheckBox] = {}
-            for lib in libs:
-                lid = str(lib.get("Id") or "")
-                cb = WrapCheckBox(str(lib.get("Name") or lid))
-                cb.setChecked(not chosen or lid in chosen)  # none chosen = all
-                cb.toggled.connect(lambda _on, _l=lid: self._on_library_check(_l))
-                v.addWidget(cb)
-                self._library_checks[lid] = cb
-            v.addSpacing(12)
-
-        # ── Home page ─────────────────────────────────────────────────
-        # The view jellytoast lands on at launch. Section header alone
-        # labels what the combo does, so no inline label needed.
-        v.addWidget(self._section_header(QCoreApplication.translate("SettingsDialog", "HOME PAGE")))
-
-        self._home_combo = _Selector()
-        for label, key in HOME_DESTINATIONS:
-            self._home_combo.addItem(label, key)
-        self._select_combo_by_data(self._home_combo, self.s.home_destination)
-        self._home_combo.currentIndexChanged.connect(
-            lambda _: setattr(
-                self.s, "home_destination", self._home_combo.currentData() or "albums"
-            )
-        )
-        # Same fixedHeight as the ghost buttons above — see the
-        # _CTRL_H comment in the button row. sizeHint() can't be
-        # relied on here because nested children aren't polished
-        # against the dialog QSS until they're shown.
-        self._home_combo.setFixedHeight(self._general_ctrl_h)
-        # Match the Change-server-URL button width exactly so the two
-        # outlined chips read as a balanced visual pair across the
-        # General page.
-        self._home_combo.setMinimumWidth(self._general_change_btn_w)
-        home_row = QHBoxLayout()
-        home_row.setContentsMargins(0, 6, 0, 0)
-        home_row.addWidget(self._home_combo)
-        home_row.addStretch(1)
-        v.addLayout(home_row)
+        v.addSpacing(12)
 
         # ── Updates ───────────────────────────────────────────────────
         # In-app update check (updates.py). Shown only on MANUAL install
@@ -402,7 +399,8 @@ class _GeneralPageMixin:
                     ),
                 )
             )
-            up_row.addStretch(1)
+            if not look.terminal():
+                up_row.addStretch(1)
             self._update_check_now = QPushButton(
                 QCoreApplication.translate("SettingsDialog", "Check now")
             )
@@ -416,6 +414,9 @@ class _GeneralPageMixin:
                 v.addWidget(self._update_check_now, 0, Qt.AlignmentFlag.AlignLeft)
             else:
                 up_row.addWidget(self._update_check_now)
+                if look.terminal():
+                    # Buttons sit left, right after what they act on.
+                    up_row.addStretch(1)
 
         # ── Diagnostics ───────────────────────────────────────────────
         # One-click support report (diagnostics.collect_report): versions,
@@ -499,6 +500,26 @@ class _GeneralPageMixin:
         if dot is None:
             return
         color, tip = self._CONN_DOT_STATES.get(state, self._CONN_DOT_STATES["checking"])
+        if look.terminal():
+            # A word, not an unexplained coloured square: "● online".
+            from jellytoast import ui_helpers as _u
+
+            words = {
+                "checking": (_u.TEXT_FAINT, QCoreApplication.translate("SettingsDialog", "checking…")),
+                "reachable": (_u.SECOND, QCoreApplication.translate("SettingsDialog", "online")),
+                "issue": (_u.WARN_FG, QCoreApplication.translate("SettingsDialog", "slow")),
+                "disconnected": (_u.ERROR_FG, QCoreApplication.translate("SettingsDialog", "offline")),
+                "signed_out": (_u.TEXT_FAINT, QCoreApplication.translate("SettingsDialog", "signed out")),
+            }
+            fg, word = words.get(state, words["checking"])
+            dot.setMinimumSize(0, 0)
+            dot.setMaximumSize(16777215, 16777215)
+            dot.setText("● " + word)
+            dot.setStyleSheet(
+                f"QLabel {{ color: {fg}; background: transparent; {type_qss(TYPE_CAPTION)} }}"
+            )
+            dot.setToolTip(tip)
+            return
         # 8×8 with border-radius 4 → circle.
         dot.setStyleSheet(f"QLabel {{ background: {color}; border-radius: {rad(4)}px; }}")
         dot.setToolTip(tip)
@@ -578,7 +599,7 @@ class _GeneralPageMixin:
             "QLineEdit#serverUrlField { "
             "background: transparent; "
             "border: 1px solid transparent; "
-            "padding: 6px 12px; "
+            f"padding: {'6px 12px 6px 0' if look.terminal() else '6px 12px'}; "
             f"color: {TEXT}; "
             "}"
         )

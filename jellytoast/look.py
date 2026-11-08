@@ -1,7 +1,8 @@
 """The terminal look (the 0.3 redesign — docs/redesign/PLAN.md): one switch
 both front ends read.
 
-Settings → Display → Look picks it (``settings.look``, read once at boot
+The terminal look is the default (august, 2026-11-08); Classic stays an
+option. Settings → Display → Look picks it (``settings.look``, read once at boot
 like the font scale — it takes effect on the next start); ``JT_LOOK=terminal``
 / ``JT_LOOK=classic`` in the environment overrides the setting (the rig,
 tests, a quick comparison). Off, every token and widget behaves as the
@@ -12,7 +13,8 @@ from __future__ import annotations
 
 import os
 
-LOOKS: tuple[tuple[str, str], ...] = (("classic", "Classic"), ("terminal", "Terminal"))
+LOOKS: tuple[tuple[str, str], ...] = (("terminal", "Terminal"), ("classic", "Classic"))
+DEFAULT = "terminal"
 
 _resolved: bool | None = None
 
@@ -23,9 +25,9 @@ def _from_settings() -> bool:
     try:
         from jellytoast.settings_migration import open_qsettings
 
-        return open_qsettings().value("ui/look", "classic", type=str) == "terminal"
+        return open_qsettings().value("ui/look", DEFAULT, type=str) != "classic"
     except Exception:
-        return False
+        return DEFAULT == "terminal"
 
 
 def terminal() -> bool:

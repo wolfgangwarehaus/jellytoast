@@ -464,6 +464,79 @@ def menu_item_vpad(desktop: int) -> int:
     return 14 if is_mobile_shell() else desktop
 
 
+def terminal_menu_qss(*, checkable: bool = False, selector: str = "QMenu", fill: str = "") -> str:
+    """Every menu and dropdown under the terminal look: a block like the
+    rest of the look — square, a 1 px outline, the body mono size, the
+    hovered row in the accent with no wash, and a checked row marked with
+    the accent ``▸`` (the nav's marker) instead of a tick. ``selector``
+    scopes it (a tray / dialog stylesheet that styles other widgets too);
+    ``fill`` overrides the popup fill (the global stylesheet, built at
+    import before ``popup_body_fill`` exists)."""
+    from jellytoast.design_tokens import TYPE_BODY, type_qss
+    from jellytoast.icons import ascii_png_path
+
+    m = selector
+    marker = ""
+    if checkable:
+        mark = ascii_png_path("\u25b8", ACCENT, 12, 16)
+        marker = (
+            f"{m}::indicator {{ width: 12px; height: 16px; margin-left: 6px; }}"
+            f"{m}::indicator:checked {{ image: url({mark}); }}"
+            f"{m}::indicator:unchecked {{ image: none; }}"
+        )
+    return f"""
+        {m} {{
+            background-color: {fill or popup_body_fill()};
+            color: {TEXT};
+            border: 1px solid {BORDER};
+            border-radius: 0;
+            padding: 4px 0;
+            {type_qss(TYPE_BODY)}
+        }}
+        {m}::item {{
+            background-color: transparent;
+            padding: {menu_item_vpad(4)}px 14px {menu_item_vpad(4)}px {4 if checkable else 14}px;
+            border-radius: 0;
+        }}
+        {m}::item:selected {{ color: {ACCENT}; background: transparent; }}
+        {m}::item:disabled {{ color: {TEXT_FAINT}; }}
+        {m}::separator {{ height: 1px; background: {BORDER}; margin: 4px 0; }}
+        {marker}
+    """
+
+
+def terminal_list_popup_qss(selector: str = "QComboBox QAbstractItemView") -> str:
+    """A combo box under the terminal look: closed, plain text and a ``v``
+    like the Selector (``albums v``); open, the same block as
+    ``terminal_menu_qss``."""
+    from jellytoast.design_tokens import TYPE_BODY, type_qss
+    from jellytoast.icons import ascii_png_path
+
+    arrow = ascii_png_path("v", TEXT, 12, 16)
+    arrow_hot = ascii_png_path("v", ACCENT, 12, 16)
+    return f"""
+        QComboBox {{
+            background: transparent; color: {TEXT};
+            border: 1px solid transparent; border-radius: 0;
+            padding: 4px 22px 4px 0; {type_qss(TYPE_BODY)}
+        }}
+        QComboBox:hover {{ color: {ACCENT}; border-color: transparent; }}
+        QComboBox:focus {{ border-color: {ACCENT}; }}
+        QComboBox:disabled {{ color: {TEXT_FAINT}; }}
+        QComboBox::drop-down {{ border: none; width: 18px; subcontrol-position: right center; }}
+        QComboBox::down-arrow {{ image: url({arrow}); width: 12px; height: 16px; }}
+        QComboBox::down-arrow:hover {{ image: url({arrow_hot}); }}
+        {selector} {{
+            background: {POPUP_OPAQUE_FILL}; color: {TEXT};
+            border: 1px solid {BORDER}; border-radius: 0; padding: 4px 0;
+            outline: 0; {type_qss(TYPE_BODY)}
+            selection-background-color: transparent; selection-color: {ACCENT};
+        }}
+        {selector}::item {{ padding: 4px 14px; min-height: 18px; border-radius: 0; margin: 0; }}
+        {selector}::item:hover, {selector}::item:selected {{ color: {ACCENT}; background: transparent; }}
+    """
+
+
 def _build_global_style() -> str:
     # Radii flow through the rad()-resolved tokens so the "Square corners"
     # setting zeros every corner here in lockstep with the rest of the UI.
@@ -635,7 +708,17 @@ QToolTip {{
     background: transparent; color: {TEXT};
     border: none; padding: 4px 8px; border-radius: {RADIUS_MD}px;
 }}
-""")
+""" + _terminal_popup_rules())
+
+
+def _terminal_popup_rules() -> str:
+    """The terminal look's menus and combo lists, appended to the global
+    stylesheet so they win over its rounded rules above."""
+    from jellytoast import look
+
+    if not look.terminal():
+        return ""
+    return terminal_menu_qss(fill=POPUP_OPAQUE_FILL) + terminal_list_popup_qss()
 
 
 # Initial value — rebuilt by refresh_theme() when the accent changes.
@@ -2830,7 +2913,9 @@ def opaque_menu(parent=None, *, menu_cls=None, blur_corner_radius: int = 4) -> "
             # its (1-bit, aliased) rounded edge tucks UNDER the menu's
             # smooth antialiased QSS corner instead of peeking past it as a
             # jagged sliver — that mismatch is what read as "weird corners".
-            apply_elevated_blur(m, corner_radius=blur_corner_radius + 2)
+            from jellytoast import look
+
+            apply_elevated_blur(m, corner_radius=0 if look.terminal() else blur_corner_radius + 2)
 
         menu.aboutToShow.connect(
             lambda m=menu: QTimer.singleShot(0, lambda: _do_blur(m))
@@ -2838,6 +2923,11 @@ def opaque_menu(parent=None, *, menu_cls=None, blur_corner_radius: int = 4) -> "
     else:
         _harden_popup_opacity(menu)
     a_r, a_g, a_b = _hex_to_rgb(ACCENT)
+    from jellytoast import look
+
+    if look.terminal():
+        menu.setStyleSheet(terminal_menu_qss())
+        return menu
     # Frosty fill when blur is verified behind the menu (lets the blur lift
     # through), opaque otherwise — mirrors the WA_TranslucentBackground gate
     # above so the menu's paint and its surface translucency agree.

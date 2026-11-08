@@ -139,6 +139,14 @@ class _SongsSection(QWidget):
         self._view.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._view.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._view.setViewportMargins(SPACE_LG, 0, SPACE_LG, 0)
+        from jellytoast import look
+
+        self._col_header = None
+        if look.terminal():
+            from jellytoast.songs_view import SongsHeader
+
+            self._col_header = SongsHeader(self._view, self._delegate, self)
+            outer.addWidget(self._col_header)
         outer.addWidget(self._view)
 
         self._view.clicked.connect(self._on_view_clicked)

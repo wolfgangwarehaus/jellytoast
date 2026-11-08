@@ -9,6 +9,7 @@ runtime.
 """
 
 from PySide6.QtCore import QCoreApplication, Qt
+from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QKeySequenceEdit,
@@ -21,15 +22,11 @@ from PySide6.QtWidgets import (
 from jellytoast.design_tokens import (
     TYPE_BODY,
     TYPE_CAPTION,
-    rad,
     type_qss,
 )
 from jellytoast.ui_helpers import (
     ERROR_FG,
     TEXT,
-    TEXT_DIM,
-    TEXT_FAINT,
-    ink_alpha,
 )
 
 
@@ -50,6 +47,7 @@ class _HotkeysPageMixin:
 
         # action_id -> (QKeySequenceEdit, warning QLabel, default_seq)
         self._hotkey_edits: dict = {}
+        self._hotkey_resets: dict = {}
         # action_id -> human label, for the conflict message.
         self._hotkey_labels = {e["action_id"]: e["label"] for e in _hotkeys.registry_actions()}
 
@@ -66,43 +64,6 @@ class _HotkeysPageMixin:
         reset_all.clicked.connect(self._on_hotkeys_reset_all)
         v.addWidget(reset_all, 0, Qt.AlignmentFlag.AlignLeft)
 
-        v.addSpacing(8)
-        v.addWidget(
-            self._section_header(QCoreApplication.translate("SettingsDialog", "Media keys"))
-        )
-        v.addLayout(
-            self._hotkey_row(
-                QCoreApplication.translate("SettingsDialog", "Play / Pause"),
-                QCoreApplication.translate("SettingsDialog", "Media Play"),
-            )
-        )
-        v.addLayout(
-            self._hotkey_row(
-                QCoreApplication.translate("SettingsDialog", "Next track"),
-                QCoreApplication.translate("SettingsDialog", "Media Next"),
-            )
-        )
-        v.addLayout(
-            self._hotkey_row(
-                QCoreApplication.translate("SettingsDialog", "Previous track"),
-                QCoreApplication.translate("SettingsDialog", "Media Previous"),
-            )
-        )
-        note = QLabel(
-            QCoreApplication.translate(
-                "SettingsDialog",
-                "Media keys route through MPRIS and your desktop's own "
-                "shortcut settings — they can't be rebound here.",
-            )
-        )
-        note.setWordWrap(True)
-        # Wrap to the page's content width (no maxWidth): capping the render
-        # width while the layout sizes the label's HEIGHT for the wider column
-        # under-allocated it, so the extra wrapped lines overflowed into the row
-        # above. The narrower dialog keeps this from running awkwardly wide.
-        note.setStyleSheet(f"color: {TEXT_FAINT}; {type_qss(TYPE_CAPTION)}")
-        v.addSpacing(6)
-        v.addWidget(note)
         v.addStretch(1)
         return page
 
@@ -128,15 +89,19 @@ class _HotkeysPageMixin:
         # Narrow Settings (a phone, or opened from a narrow window) needs
         # the room, so no trailing indent there.
         narrow = getattr(self, "_compact", False) or is_mobile_shell()
-        row.setContentsMargins(0, 0, 0 if narrow else 140, 0)
+        row.setContentsMargins(0, 0, 0 if narrow else 40, 0)
         row.setSpacing(8)
         name = QLabel(entry["label"])
         name.setStyleSheet(f"color: {TEXT}; {type_qss(TYPE_BODY)}")
         # Wraps rather than forcing the row past a narrow page.
         name.setWordWrap(True)
+        if not narrow:
+            name.setMinimumWidth(190)  # "Focus search (slash)" on one line
         row.addWidget(name, 1)
 
         edit = QKeySequenceEdit()
+        if not narrow:
+            edit.setMinimumWidth(166)  # "Ctrl+Shift+L" in full
         try:
             # One chord per action — no multi-step sequences.
             edit.setMaximumSequenceLength(1)
@@ -160,7 +125,19 @@ class _HotkeysPageMixin:
         col.addWidget(warn)
 
         self._hotkey_edits[action_id] = (edit, warn, entry["default_seq"])
+        self._hotkey_resets[action_id] = reset_btn
+        self._sync_hotkey_reset(action_id)
         return wrap
+
+    def _sync_hotkey_reset(self, action_id: str) -> None:
+        """A row's Reset only lights up once its shortcut differs from the
+        default, so the column shows at a glance what you've changed."""
+        btn = self._hotkey_resets.get(action_id)
+        if btn is None:
+            return
+        edit, _warn, default_seq = self._hotkey_edits[action_id]
+        default = QKeySequence(default_seq or "")
+        btn.setEnabled(edit.keySequence() != default)
 
     def _hotkey_snapshot(self) -> dict:
         """Live page state — every row's *current* sequence, including
@@ -196,6 +173,7 @@ class _HotkeysPageMixin:
             return
         warn.setVisible(False)
         _hotkeys.set_sequence(action_id, seq)
+        self._sync_hotkey_reset(action_id)
         PlayerBus.get().hotkeys_changed.emit()
 
     def _on_hotkey_reset(self, action_id: str):
@@ -208,6 +186,7 @@ class _HotkeysPageMixin:
         edit.setKeySequence(_hotkeys.get_sequence(action_id, default_seq))
         edit.blockSignals(False)
         warn.setVisible(False)
+        self._sync_hotkey_reset(action_id)
         PlayerBus.get().hotkeys_changed.emit()
 
     def _on_hotkeys_reset_all(self):
@@ -220,28 +199,5 @@ class _HotkeysPageMixin:
             edit.setKeySequence(_hotkeys.get_sequence(aid, default_seq))
             edit.blockSignals(False)
             warn.setVisible(False)
+            self._sync_hotkey_reset(aid)
         PlayerBus.get().hotkeys_changed.emit()
-
-    def _hotkey_row(self, label: str, keys: str) -> QHBoxLayout:
-        row = QHBoxLayout()
-        # Trailing right margin matches `_editable_hotkey_row` so the
-        # binding chips line up under the Reset buttons above rather
-        # than drifting all the way to the page's right edge.
-        from jellytoast.platform_compat import is_mobile_shell
-
-        # Narrow Settings (a phone, or opened from a narrow window) needs
-        # the room, so no trailing indent there.
-        narrow = getattr(self, "_compact", False) or is_mobile_shell()
-        row.setContentsMargins(0, 0, 0 if narrow else 140, 0)
-        name = QLabel(label)
-        name.setStyleSheet(f"color: {TEXT}; {type_qss(TYPE_BODY)}")
-        row.addWidget(name)
-        row.addStretch(1)
-        binding = QLabel(keys)
-        binding.setStyleSheet(
-            f"color: {TEXT_DIM}; {type_qss(TYPE_CAPTION)}"
-            f"background: {ink_alpha(0.06)}; padding: 3px 9px; "
-            f"border-radius: {rad(5)}px;"
-        )
-        row.addWidget(binding)
-        return row

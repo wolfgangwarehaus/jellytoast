@@ -23,7 +23,9 @@ from PySide6.QtWidgets import (
     QDialog,
     QFrame,
     QHBoxLayout,
+    QKeySequenceEdit,
     QLabel,
+    QLineEdit,
     QListWidget,
     QListWidgetItem,
     QPushButton,
@@ -36,6 +38,7 @@ from PySide6.QtWidgets import (
 )
 
 from jellytoast import look
+from jellytoast import settings_terminal as _st
 from jellytoast.design_tokens import (
     RADIUS_WINDOW,
     TYPE_BODY,
@@ -88,6 +91,7 @@ from jellytoast.ui_helpers import (
     hover_css,
     ink_alpha,
     item_hover_css,
+    terminal_list_popup_qss,
 )
 
 
@@ -201,7 +205,8 @@ class SettingsDialog(
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
 
-        outer.addWidget(self._build_titlebar())
+        self._titlebar = self._build_titlebar()
+        outer.addWidget(self._titlebar)
 
         body = QWidget()
         body.setStyleSheet("background: transparent;")
@@ -212,6 +217,11 @@ class SettingsDialog(
         # right pane visible room rather than touching the sidebar's
         # selected-row chip.
         body_h.setSpacing(12)
+        if look.terminal():
+            # Joined blocks: the sidebar and the pages meet at one line
+            # (paintEvent), the blocks run to the dialog's edges.
+            body_h.setContentsMargins(1, 0, 1, 1)
+            body_h.setSpacing(1)
 
         self.nav = QListWidget()
         # Never show a horizontal scrollbar on the sidebar — if a wide/large
@@ -226,6 +236,10 @@ class SettingsDialog(
         # whole dialog unreachable by keyboard past the first control.
         self.nav.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.nav.setStyleSheet(self._nav_qss())
+        if look.terminal():
+            self.nav.setFont(font(TYPE_BODY))
+            self.nav.setItemDelegate(_st.NavDelegate(self.nav))
+            self.nav.setMouseTracking(True)
         body_h.addWidget(self.nav)
 
         self.stack = QStackedWidget()
@@ -266,12 +280,10 @@ class SettingsDialog(
         self._add_page("Display", self._build_display)
         self._add_page("Hotkeys", self._build_hotkeys)
         self._add_page("Scrobbling", self._build_scrobbling)
-        # The per-token "Colors" editor (jellytoast.settings_colors_page) is
-        # intentionally NOT registered as a page — it's a hidden power-user
-        # subsystem with no UI entry point. Its persisted overrides still apply
-        # at boot via color_tokens.load_persisted_overrides(); the accent
-        # picker + screen eyedropper on the Display page remain the only colour
-        # controls users see.
+        # Colour overrides saved by the old per-token editor (removed
+        # 2026-11-08) still apply at boot via
+        # color_tokens.load_persisted_overrides(); the accent picker + screen
+        # eyedropper on the Display page are the colour controls.
 
         # Width the sidebar to its longest label in the ACTIVE font now that
         # every page (and thus every nav row) has been registered — a fixed
@@ -404,7 +416,14 @@ class SettingsDialog(
         (it was a fixed 128px tuned for Inter)."""
         fm = self.nav.fontMetrics()
         text_w = max(
-            (fm.horizontalAdvance(self.nav.item(i).text()) for i in range(self.nav.count())),
+            (
+                fm.horizontalAdvance(
+                    _st.nav_text(self.nav.item(i).text(), i, True)
+                    if look.terminal()
+                    else self.nav.item(i).text()
+                )
+                for i in range(self.nav.count())
+            ),
             default=96,
         )
         # item h-padding (14+14) + list padding (4+4) + generous breathing so a
@@ -416,6 +435,19 @@ class SettingsDialog(
         """Sidebar nav QSS — bakes TEXT / TEXT_DIM / ink_alpha(), so
         rebuilt on a live theme switch (see `_rebuild_pages_for_theme`,
         which re-applies it — the nav isn't a page)."""
+        if look.terminal():
+            return f"""
+            QListWidget {{
+                background: transparent; border: none; outline-style: none;
+                padding: 10px 6px;
+            }}
+            QListWidget::item {{
+                color: {TEXT}; padding: 4px 8px; margin: 0; border: none; border-radius: 0;
+            }}
+            QListWidget::item:hover {{ {item_hover_css(ink_alpha(0.05), TEXT)} }}
+            QListWidget::item:selected {{ {item_hover_css(ink_alpha(0.10), TEXT)} }}
+            QListWidget::item:focus {{ border: none; }}
+        """
         return f"""
             QListWidget {{
                 background: transparent;
@@ -462,6 +494,9 @@ class SettingsDialog(
         # Narrow Settings (360 px): 12 px sides so the pages' widest rows fit.
         side = 12 if self._compact else 20
         v.setContentsMargins(side, 15, side, 14)
+        if look.terminal():
+            # The sections run edge to edge, one panel (settings_terminal).
+            v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(0)
         if expand:
             self.stack.addWidget(wrap)
@@ -507,6 +542,8 @@ class SettingsDialog(
             else:
                 layout.addWidget(content)
                 layout.addStretch(1)
+            if look.terminal():
+                _st.dress(content, self._compact)
             self._built_pages.add(idx)
             # Force Qt to polish the lazy-built widgets against the
             # dialog's stylesheet immediately. Without this, combos
@@ -594,14 +631,14 @@ class SettingsDialog(
     # ── Title bar ──────────────────────────────────────────────────────
     def _build_titlebar(self) -> QWidget:
         tb = QWidget()
-        tb.setFixedHeight(46)
+        tb.setFixedHeight(38 if look.terminal() else 46)
         tb.setObjectName("jtSettingsTitle")
         tb.setStyleSheet("""
             QWidget#jtSettingsTitle { background: transparent; }
             QWidget#jtSettingsTitle QLabel { background: transparent; }
         """)
         h = QHBoxLayout(tb)
-        h.setContentsMargins(20, 0, 8, 0)
+        h.setContentsMargins(14 if look.terminal() else 20, 0, 8, 0)
         h.setSpacing(10)
 
         cog = QLabel()
@@ -610,7 +647,7 @@ class SettingsDialog(
         h.addWidget(cog)
         self._title_cog = cog
 
-        title = QLabel(self.tr("Settings"))
+        title = QLabel(self.tr("Settings").lower() if look.terminal() else self.tr("Settings"))
         title.setStyleSheet(f"color: {TEXT}; {type_qss(TYPE_SUBHEAD)}")
         h.addWidget(title)
         self._title_label = title
@@ -740,11 +777,12 @@ class SettingsDialog(
         label = QLabel(text)
         label.setFont(font(TYPE_MICRO))
         label.setStyleSheet(f"color: {TEXT_FAINT};")
-        return label
+        return _st.mark_header(label)
 
     def _field_label(self, text: str) -> QLabel:
         label = QLabel(text)
         label.setStyleSheet(f"color: {TEXT_DIM}; {type_qss(TYPE_BODY)}")
+        label.setProperty("_jt_field", True)  # terminal look lines these up
         return label
 
     def _info_button(self, title: str, text: str, tooltip: str | None = None) -> QToolButton:
@@ -953,6 +991,7 @@ class SettingsDialog(
                 border-radius: {rad(6)}px;
                 padding: 6px 12px;
                 min-height: 22px;
+                {type_qss(TYPE_BODY) if look.terminal() else ""}
             }}
             QLineEdit:focus, QKeySequenceEdit:focus {{
                 border-color: rgba({_ar},{_ag},{_ab},0.85);
@@ -1027,7 +1066,7 @@ class SettingsDialog(
             QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{
                 background: none;
             }}
-        """))
+        """ + (terminal_list_popup_qss() if look.terminal() else "")))
 
     def _reapply_dialog_accent_styling(self, accent_only: bool = False):
         """Rebuild every QSS string in the dialog that bakes ACCENT.
@@ -1060,7 +1099,9 @@ class SettingsDialog(
 
             _ar2, _ag2, _ab2 = _hex_to_rgb(_ACCENT_NOW)
             self._theme_restart_notice.setStyleSheet(
-                f"color: {TEXT}; "
+                _st.notice_qss(accent=True)
+                if look.terminal()
+                else f"color: {TEXT}; "
                 f"background: rgba({_ar2},{_ag2},{_ab2},0.18); "
                 f"border-radius: {rad(6)}px; "
                 f"padding: 10px 14px; "
@@ -1148,8 +1189,8 @@ class SettingsDialog(
 
         want_blur = get_active_theme().blur
         if force_refresh and want_blur:
-            blur.apply(self, False, corner_radius=self.BODY_RADIUS)
-        blur.apply(self, want_blur, corner_radius=self.BODY_RADIUS)
+            blur.apply(self, False, corner_radius=0 if look.terminal() else self.BODY_RADIUS)
+        blur.apply(self, want_blur, corner_radius=0 if look.terminal() else self.BODY_RADIUS)
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
@@ -1191,6 +1232,18 @@ class SettingsDialog(
         if e.key() == Qt.Key.Key_Escape:
             self.reject()
             return
+        # Terminal look: 1–9 open the page with that number (the sidebar
+        # shows them), unless a text field has the keys.
+        if (
+            look.terminal()
+            and Qt.Key.Key_1 <= e.key() <= Qt.Key.Key_9
+            and not e.modifiers() & ~Qt.KeyboardModifier.KeypadModifier
+            and not isinstance(QApplication.focusWidget(), (QLineEdit, QKeySequenceEdit))
+        ):
+            row = e.key() - Qt.Key.Key_1
+            if row < self.nav.count():
+                self.nav.setCurrentRow(row)
+                return
         super().keyPressEvent(e)
 
     def paintEvent(self, e):
@@ -1202,13 +1255,14 @@ class SettingsDialog(
             p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
 
             path = QPainterPath()
+            radius = 0 if look.terminal() else self.BODY_RADIUS
             path.addRoundedRect(
                 0.0,
                 0.0,
                 float(self.width()),
                 float(self.height()),
-                self.BODY_RADIUS,
-                self.BODY_RADIUS,
+                radius,
+                radius,
             )
             # Read live from ui_helpers — the `from … import` binding is
             # frozen at import, but refresh_theme() rebinds the module
@@ -1219,5 +1273,8 @@ class SettingsDialog(
             p.setBrush(QColor(*_uih.body_color_tuple("dialog")))
             p.setPen(Qt.PenStyle.NoPen)
             p.drawPath(path)
+            if look.terminal():
+                p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+                _st.paint_chrome(self, p, self._titlebar, None if self._compact else self.nav)
         finally:
             p.end()

@@ -115,9 +115,12 @@ class TrayController(QObject):
         """Tray context-menu QSS. Reads tokens + accent rgba live so
         the color editor / accent picker update the menu in place.
         Built per-call so theme_changed re-stamps see new values."""
+        from jellytoast import look
         from jellytoast import ui_helpers as _u
         from jellytoast.theme import _hex_to_rgb
 
+        if look.terminal():
+            return _u.terminal_menu_qss()
         ar, ag, ab = _hex_to_rgb(_u.ACCENT)
         return f"""
             QMenu {{

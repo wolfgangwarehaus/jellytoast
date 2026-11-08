@@ -488,6 +488,9 @@ class _VolumeSliderPopup(QFrame):
         self._locked = locked
         self.slider.setEnabled(not locked)
         self.slider.setStyleSheet(self._slider_qss(locked=locked))
+        if _look.terminal():
+            # No column of x's for a control that can't move.
+            self.slider.setVisible(not locked)
         if locked:
             self.slider.setToolTip(
                 self.tr(
@@ -1236,9 +1239,14 @@ class VolumeButton(IconButton):
         size: int = 36,
         popup_height: int | None = None,
         popup_align: str = "center",
+        readout: bool = False,
     ):
         super().__init__(parent)
         self.bus = bus
+        # Terminal look only: no slider popup, no x-meter — just the words
+        # ``vol 26`` (click mutes, scroll adjusts). The compact mini player
+        # shows it in its bottom-right corner on hover.
+        self._readout = readout
         self._volume = 80
         self._popup_height = popup_height
         # "center" — popup centered over the button (now-playing bar).
@@ -1258,6 +1266,14 @@ class VolumeButton(IconButton):
         self._hide_timer.setSingleShot(True)
         self._hide_timer.setInterval(180)
         self._hide_timer.timeout.connect(self._maybe_hide_popup)
+        # Terminal look: the level shows inline as a row of x/X after the
+        # word, only for a moment (hover, scroll, any volume change).
+        self._btn_size = size
+        self._meter_on = False
+        self._meter_timer = QTimer(self)
+        self._meter_timer.setSingleShot(True)
+        self._meter_timer.setInterval(1400)
+        self._meter_timer.timeout.connect(self._meter_off)
 
         # Icon scales with the button — 18 of 36 in the bar (50%), so
         # keep that ratio when callers shrink it for the mini player.
@@ -1297,6 +1313,8 @@ class VolumeButton(IconButton):
         # rather than ``bit_perfect_changed`` (the raw setting flag).
         self.bus.bit_perfect_active_changed.connect(self._on_bit_perfect_active_changed)
         self._refresh_tooltip_for_bit_perfect()
+        if readout:
+            self.setToolTip("")
 
     def _set_face(self) -> None:
         """The button's face: the speaker icon, or on the terminal look the
@@ -1313,15 +1331,144 @@ class VolumeButton(IconButton):
         self.setIcon(QIcon())
         font = dt.font(dt.TYPE_BODY)
         self.setFont(font)
-        self.setText("mute" if silent else f"vol {self._volume}")
-        self.setFixedWidth(QFontMetrics(font).horizontalAdvance("vol 100") + 12)
+        pinned = bool(getattr(getattr(self, "bus", None), "bit_perfect_active", False))
+        self.setText("mute" if self._muted else "vol bit" if pinned else "mute" if silent else f"vol {self._volume}")
+        if self._readout:
+            font = dt.font(dt.TYPE_TINY)
+            self.setFont(font)
+            fm = QFontMetrics(font)
+            self.setFixedWidth(fm.horizontalAdvance("vol 100") + 8)
+            self.setFixedHeight(fm.height() + 4)
+            self.setStyleSheet(
+                f"QPushButton{{background:transparent;color:{u.ACCENT if self._muted else u.TEXT_DIM if pinned else u.TEXT_DIM};"
+                f"border:none;border-radius:0;padding:0 4px;text-align:left;}}"
+                f"QPushButton:hover{{color:{u.TEXT_DIM if pinned and not self._muted else u.ACCENT};}}"
+            )
+            return
+        fm = QFontMetrics(font)
+        # Reserve room for the momentary meter so nothing shifts when it shows.
+        if self._vertical():
+            # text + a gap each side of the x column (centred between the
+            # numbers and the edge) — no extra right padding.
+            self.setFixedWidth(fm.horizontalAdvance("vol 100") + self._meter_w(fm) + 5 + 14)
+        else:
+            self.setFixedWidth(
+                fm.horizontalAdvance("vol 100") + fm.horizontalAdvance(" ") + self._meter_w(fm) + 12
+            )
+        if self._vertical():
+            from jellytoast import design_tokens as _dt
+
+            self.setFixedHeight(
+                max(self._btn_size, QFontMetrics(_dt.font(_dt.TYPE_TINY)).height() * self._V_CELLS + 4)
+            )
         self.setStyleSheet(
-            f"QPushButton{{background:transparent;color:{u.ACCENT if self._muted else u.TEXT};"
-            f"border:1px solid transparent;border-radius:0;padding:0 4px;}}"
-            f"QPushButton:hover{{color:{u.ACCENT};}}"
+            f"QPushButton{{background:transparent;color:{u.ACCENT if self._muted else u.TEXT_DIM if pinned else u.TEXT};"
+            f"border:1px solid transparent;border-radius:0;padding:0 4px;text-align:left;}}"
+            f"QPushButton:hover{{color:{u.TEXT_DIM if pinned and not self._muted else u.ACCENT};}}"
             f"QPushButton:pressed{{background:{u.WASH_PRESSED};}}"
             f"QPushButton:focus{{border:1px solid {u.ACCENT};}}"
         )
+
+    _METER_CELLS = 10
+    _V_CELLS = 4
+
+    def _vertical(self) -> bool:
+        # The bar's button (36) stacks the meter in a column; the mini
+        # player's small one keeps the compact horizontal row.
+        return self._btn_size >= 30
+
+    def _meter_font(self):
+        from jellytoast import design_tokens as dt
+
+        return dt.font(dt.TYPE_TINY) if self._vertical() else self.font()
+
+    def _meter_w(self, fm) -> int:
+        if self._vertical():
+            from PySide6.QtGui import QFontMetrics
+
+            return QFontMetrics(self._meter_font()).horizontalAdvance("X")
+        return fm.horizontalAdvance("X" * self._METER_CELLS)
+
+    def _meter_cells(self) -> int:
+        return self._V_CELLS if self._vertical() else self._METER_CELLS
+
+    def _flash_meter(self) -> None:
+        if self._readout or getattr(self.bus, "bit_perfect_active", False):
+            return
+        self._meter_on = True
+        self._meter_timer.start()
+        self.update()
+
+    def _meter_off(self) -> None:
+        if self.underMouse() or self.hasFocus():
+            self._meter_timer.start()
+            return
+        self._meter_on = False
+        self.update()
+
+    def _meter_left(self) -> int:
+        from PySide6.QtGui import QFontMetrics
+
+        fm = QFontMetrics(self.font())
+        return 4 + 1 + fm.horizontalAdvance("vol 100") + fm.horizontalAdvance(" ")
+
+    def paintEvent(self, e):
+        super().paintEvent(e)
+        if not (_look.terminal() and self._meter_on) or getattr(
+            self.bus, "bit_perfect_active", False
+        ):
+            return
+        from PySide6.QtGui import QColor, QFontMetrics, QPainter
+
+        from jellytoast import ui_helpers as u
+
+        font = self._meter_font()
+        fm = QFontMetrics(font)
+        cw = fm.horizontalAdvance("X")
+        n = self._meter_cells()
+        filled = 0 if self._muted else round(self._volume / 100 * n)
+        p = QPainter(self)
+        p.setFont(font)
+        x = self._meter_left()
+        if self._vertical():
+            text_end = 5 + QFontMetrics(self.font()).horizontalAdvance("vol 100")
+            x = text_end + (self.width() - text_end - cw) // 2
+        dim = QColor(u.TEXT)
+        dim.setAlphaF(0.35)
+        if self._vertical():
+            ch = fm.height()
+            top = (self.height() - ch * n) // 2
+        else:
+            y = (self.height() + fm.ascent() - fm.descent()) // 2
+        for i in range(n):  # i = 0 is the lowest / leftmost cell
+            on = i < filled
+            p.setPen(QColor(u.ACCENT) if on else dim)
+            if self._vertical():
+                ry = top + (n - 1 - i) * ch
+                p.drawText(x, ry + fm.ascent(), "x")
+            else:
+                p.drawText(x + i * cw, y, "x")
+        p.end()
+
+    def _meter_set_from_pos(self, pos) -> bool:
+        from PySide6.QtGui import QFontMetrics
+
+        fm = QFontMetrics(self._meter_font())
+        cw = fm.horizontalAdvance("X")
+        left = self._meter_left()
+        n = self._meter_cells()
+        if self._vertical():
+            ch = fm.height()
+            top = (self.height() - ch * n) // 2
+            if not (left <= pos.x() and top <= pos.y() < top + ch * n):
+                return False
+            cell = n - 1 - int((pos.y() - top) // ch)
+        else:
+            if not (left <= pos.x() < left + cw * n):
+                return False
+            cell = int((pos.x() - left) // cw)
+        self.bus.volume_changed.emit(int(round((cell + 1) / n * 100)))
+        return True
 
     def set_cast_manager(self, cm):
         """Wire the CastManager so the popup can switch to the per-
@@ -1346,7 +1493,10 @@ class VolumeButton(IconButton):
 
     @Slot(int)
     def _on_volume_state(self, v: int):
+        changed = v != self._volume
         self._volume = v
+        if changed and _look.terminal() and not self._want_group_popup():
+            self._flash_meter()
         self._sync_popup_value(v)
         # Reaching zero by dragging/scrolling (not the mute button) is still
         # silence — show the muted glyph so the icon matches what the user
@@ -1403,6 +1553,7 @@ class VolumeButton(IconButton):
         when the user has bit-perfect checked but the new source is
         lossy in the first place."""
         self._refresh_tooltip_for_bit_perfect()
+        self._set_face()
         if self._popup is None or isinstance(self._popup, _GroupVolumePopup):
             return
         self._popup.set_locked(active)
@@ -1429,10 +1580,28 @@ class VolumeButton(IconButton):
             e.accept()
             return
         self._touch_press = False
+        if (
+            _look.terminal()
+            and self._meter_on
+            and e.button() == Qt.MouseButton.LeftButton
+            and self._meter_set_from_pos(e.position())
+        ):
+            self._flash_meter()
+            e.accept()
+            return
         super().mousePressEvent(e)
 
     def mouseReleaseEvent(self, e):
         from jellytoast import touch
+
+        if (
+            _look.terminal()
+            and self._meter_on
+            and not touch.is_touch_event(e)
+            and self._meter_left() <= e.position().x()
+        ):
+            e.accept()
+            return
 
         if getattr(self, "_touch_press", False) or touch.is_touch_event(e):
             self._touch_press = False
@@ -1486,6 +1655,11 @@ class VolumeButton(IconButton):
         )
 
     def _show_popup(self):
+        if self._readout and _look.terminal():
+            return
+        if _look.terminal() and not self._want_group_popup():
+            self._flash_meter()
+            return
         # Resolve the host lazily — at construction time the button
         # isn't parented yet, so self.window() returns the button
         # itself. By first show, the bar is in the window's layout and

@@ -69,6 +69,16 @@ from jellytoast.ui_helpers import (
 # ── Add / Edit dialog ───────────────────────────────────────────────────────
 
 
+def _terminal_brackets(*buttons) -> None:
+    """``[ edit ]`` — the terminal look's text buttons (settings_terminal)."""
+    from jellytoast import look
+
+    if look.terminal():
+        from jellytoast.settings_terminal import bracket
+
+        for b in buttons:
+            bracket(b)
+
 class _StationFormDialog(FrostedDialog):
     """Modal form for creating or editing a station. Name + Stream URL
     are required; Home page URL is optional. The dialog only validates
@@ -211,6 +221,7 @@ class _PopularStationRow(QFrame):
         self._add_btn.setEnabled(not already_added)
         self._add_btn.clicked.connect(lambda: self.add_requested.emit(self._preset))
         row.addWidget(self._add_btn, 0, Qt.AlignmentFlag.AlignVCenter)
+        _terminal_brackets(self._add_btn)
 
     def mark_added(self) -> None:
         """Flip the button to its added/disabled state — called after
@@ -295,7 +306,9 @@ class _PopularPickerDialog(FrostedDialog):
                 seen_order.append(cat)
 
         for cat in seen_order:
-            header = QLabel(cat.upper())
+            from jellytoast.kit import chrome_case
+
+            header = QLabel(chrome_case(cat.upper()))
             header.setStyleSheet(
                 f"{type_qss(TYPE_CAPTION)} color: {_u.TEXT_FAINT}; "
                 "letter-spacing: 1px; padding-top: 6px; background: transparent;"
@@ -376,6 +389,7 @@ class _StationRow(QFrame):
         self._remove_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._remove_btn.clicked.connect(self._on_remove)
         row.addWidget(self._remove_btn, 0, Qt.AlignmentFlag.AlignVCenter)
+        _terminal_brackets(self._edit_btn, self._remove_btn)
 
         self._apply_styling()
 
@@ -508,6 +522,7 @@ class RadioView(QWidget):
         self._add_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._add_btn.clicked.connect(self._on_add)
         header.addWidget(self._add_btn)
+        _terminal_brackets(self._browse_btn, self._add_btn)
         page.addWidget(self._header_row)
 
         # Scroll surface — same shape the downloads library view uses.

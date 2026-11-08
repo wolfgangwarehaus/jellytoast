@@ -528,6 +528,8 @@ ApplicationWindow {
                 iconName: modelData.icon
                 text: modelData.label
                 tint: current ? theme.accent : theme.text
+                // Lowercase like desktop's sidebar (the text stays as is).
+                font.capitalization: theme.terminal ? Font.AllLowercase : Font.MixedCase
                 onClicked: {
                     sectionSheet.close()
                     if (!current || stack.depth > 1)

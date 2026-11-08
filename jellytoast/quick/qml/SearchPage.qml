@@ -56,6 +56,15 @@ Item {
         color: theme.textDim
         text: qsTr("No matches")
     }
+    // Before the first keystroke: say what the page is for instead of a
+    // blank panel (desktop shows the same hint).
+    Label {
+        objectName: "searchHint"
+        anchors.centerIn: parent
+        visible: results.query.trim() === "" && results.count === 0
+        color: theme.textDim
+        text: theme.terminal ? qsTr("type to search your library").toLowerCase() : qsTr("Type to search your library")
+    }
     BusyIndicator {
         anchors.top: list.top
         anchors.topMargin: 16
@@ -88,7 +97,7 @@ Item {
             bottomPadding: 4
             text: section
             color: theme.textDim
-            font.capitalization: Font.AllUppercase  // like every other heading
+            font.capitalization: theme.terminal ? Font.AllLowercase : Font.AllUppercase  // like every other heading
             font.pixelSize: theme.px(12)
             font.weight: Font.DemiBold
             font.letterSpacing: 1

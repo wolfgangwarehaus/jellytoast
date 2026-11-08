@@ -335,9 +335,10 @@ AUDIO_QUALITIES = [
 # machine otherwise (Tailscale / remote / self-signed host).
 CAST_ROUTING_MODES = [
     # (radio label, faint hint suffix or None, setting value)
-    ("Auto", None, "auto"),
-    ("Network cast", "(normal mode)", "direct"),
-    ("Route locally", "(offline, special case)", "proxy"),
+    ("Auto", "(picks for each server)", "auto"),
+    ("Direct", "(the device streams from the server)", "direct"),
+    # Tailscale, self-signed certs, another VLAN, offline downloads.
+    ("Relay through this computer", "(when the device can't reach the server)", "proxy"),
 ]
 
 
@@ -435,7 +436,9 @@ class _AboutDialog(QDialog):
         h.setContentsMargins(16, 0, 8, 0)
         h.setSpacing(10)
 
-        title = QLabel(self.tr("About jellytoast"))
+        from jellytoast import look
+
+        title = QLabel(self.tr("About jellytoast").lower() if look.terminal() else self.tr("About jellytoast"))
         title.setStyleSheet(f"color: {TEXT}; {type_qss(TYPE_CAPTION)}")
         h.addWidget(title)
         self._tb_title = title
@@ -460,6 +463,7 @@ class _AboutDialog(QDialog):
         h.addWidget(close_btn)
         self._tb_close = close_btn
 
+        self._jt_titlebar = tb
         tb.mousePressEvent = self._titlebar_press
         return tb
 
@@ -499,12 +503,24 @@ class _AboutDialog(QDialog):
             return
         super().keyPressEvent(e)
 
+    def _jt_paint_terminal(self) -> bool:
+        from jellytoast import look
+
+        if not look.terminal():
+            return False
+        from jellytoast import kit
+
+        kit.paint_block_window(self, getattr(self, "_jt_titlebar", None))
+        return True
+
     def paintEvent(self, _e):  # noqa: N802 — Qt naming
         """Paint the dialog body as a rounded rect filled with the
         active theme's ``popup_opaque_fill`` token (translucent on
         frosted themes, opaque on solid). Pairs with the KWin
         noborder rule + compositor blur to read as one of the
         elevated frosted surfaces."""
+        if self._jt_paint_terminal():
+            return
         p = QPainter(self)
         try:
             p.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -531,6 +547,12 @@ class _AboutDialog(QDialog):
 
     def showEvent(self, e):  # noqa: N802 — Qt naming
         super().showEvent(e)
+        from jellytoast import look
+
+        if look.terminal():
+            from jellytoast.settings_terminal import bracket_dialog_buttons
+
+            bracket_dialog_buttons(self)
         # Install compositor blur on frosted themes so the translucent
         # popup_paint_qcolor fill composites over a blurred wallpaper
         # backdrop — the same lifted-glass look the tooltip uses.

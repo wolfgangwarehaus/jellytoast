@@ -33,7 +33,7 @@ def _bar(monkeypatch):
     # jellytoast.icons; the classic look is what this test exercises.
     from jellytoast import icons
 
-    monkeypatch.delenv("JT_LOOK", raising=False)
+    monkeypatch.setenv("JT_LOOK", "classic")
     monkeypatch.setattr(icons, "icon", lambda name, *a, **k: ("icon", name))
     monkeypatch.setattr(icons, "accent_icon", lambda name, *a, **k: ("accent", name))
     bar = NowPlayingBar.__new__(NowPlayingBar)

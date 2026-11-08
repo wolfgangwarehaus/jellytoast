@@ -14,7 +14,7 @@ Item {
     // Asked-for radius; the terminal look squares everything but the round
     // (artist) covers, which stay circles.
     property int radius: 8
-    readonly property int effectiveRadius: theme.terminal && radius < width / 2 ? 0 : radius
+    readonly property int effectiveRadius: theme.terminal ? 0 : radius  // portraits too (august, 2026-11-08: square everywhere)
     property int pixels: 512
     // Faint glyph on the placeholder (art missing or still loading), like
     // the desktop grids: "user" for artists, a music note otherwise.

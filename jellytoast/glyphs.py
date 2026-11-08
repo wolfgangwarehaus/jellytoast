@@ -13,7 +13,7 @@ GLYPHS: dict[str, str] = {
     "favorite": "<3", "favorite_outline": "<3", "favorite_filled": "<3",
     "download": "dl", "downloaded": "ok",
     "cast": "cast", "airplay": "ap", "speaker": "spk", "speaker_group": "spk+", "tv": "tv", "phone": "ph",
-    "moon": "zz", "miniplayer": "mini", "open_window": "^", "expand": "^",
+    "moon": "zz", "miniplayer": "mini", "open_window": "[]", "expand": "^",
     "volume": "vol", "volume_muted": "mute", "visualizer": "viz",
     "lyrics": "lyr", "queue": "q", "close": "x", "add": "+",
     "check": "ok", "check_filled": "ok", "chevron_down": "v",

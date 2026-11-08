@@ -1027,9 +1027,12 @@ class JtTopBar(QWidget):
         light's (0.80, near-white) painted opaque. Read live off the module
         (NOT an import-time binding) so dark↔light + accent + blur-status changes
         apply on the next open without rebuilding the bar."""
+        from jellytoast import look
         from jellytoast import ui_helpers as _u
         from jellytoast.theme import _hex_to_rgb, get_active_theme
 
+        if look.terminal():
+            return _u.terminal_menu_qss(checkable=checkable)
         _ar, _ag, _ab = _hex_to_rgb(get_active_theme().accent)
         left = 22 if checkable else 14
         # Checkable menus (sort / library): replace Qt's tiny native check

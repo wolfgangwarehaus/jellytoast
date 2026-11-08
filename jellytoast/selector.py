@@ -305,6 +305,8 @@ class Selector(QPushButton):
             p.setFont(self.font())
             p.setPen(QColor(tint))
             x = self.fontMetrics().horizontalAdvance(self.text() + " ")
+            if not self.icon().isNull():  # a swatch strip before the name
+                x += self.iconSize().width() + 4
             p.drawText(self.rect().adjusted(x + 4, 0, 0, 0), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), "v")
             p.end()
             return
@@ -361,8 +363,20 @@ class Selector(QPushButton):
             if self._tooltips:
                 # QMenu suppresses action tooltips unless asked.
                 menu.setToolTipsVisible(True)
+            from jellytoast import look
+
+            terminal = look.terminal()
+            if terminal:
+                # The current choice marked like the nav and the top-bar
+                # menus: an accent ▸ in the indicator column.
+                from jellytoast.ui_helpers import terminal_menu_qss
+
+                menu.setStyleSheet(terminal_menu_qss(checkable=True))
             for i, (label, _data) in enumerate(self._items):
                 action = menu.addAction(label)
+                if terminal:
+                    action.setCheckable(True)
+                    action.setChecked(i == self._current_index)
                 tip = self._tooltips.get(i)
                 if tip:
                     action.setToolTip(tip)
@@ -448,6 +462,9 @@ class Selector(QPushButton):
         except Exception:
             _ar, _ag, _ab = (255, 255, 255)
 
+        from jellytoast import look
+
+        terminal = look.terminal()
         lw = QListWidget()
         lw.setObjectName("jtSelectorList")
         lw.setFrameShape(QFrame.Shape.NoFrame)
@@ -465,7 +482,8 @@ class Selector(QPushButton):
                 {type_qss(TYPE_BODY)}
             }}
             QListWidget#jtSelectorList::item {{
-                color: {TEXT}; padding: 7px 14px; border-radius: {rad(6)}px;
+                color: {TEXT}; padding: {"4px 14px" if terminal else "7px 14px"};
+                border-radius: {0 if terminal else rad(6)}px;
             }}
             QListWidget#jtSelectorList::item:hover {{ {item_hover_css(ink_alpha(0.06))} }}
             QListWidget#jtSelectorList::item:selected {{
@@ -474,6 +492,8 @@ class Selector(QPushButton):
             """
         )
         for i, (label, _data) in enumerate(self._items):
+            if terminal:  # the current choice marked like the nav: ▸
+                label = f"{'▸' if i == self._current_index else ' '} {label}"
             it = QListWidgetItem(label)
             tip = self._tooltips.get(i)
             if tip:

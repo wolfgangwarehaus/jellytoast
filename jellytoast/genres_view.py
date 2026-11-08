@@ -168,6 +168,12 @@ class _GenreDelegate(QStyledItemDelegate):
         tile = QRect(x, y, cell.width() - SPACE_LG, self.TILE_HEIGHT)
 
         hovered = bool(option.state & QStyle.StateFlag.State_MouseOver)
+        from jellytoast import look
+
+        if look.terminal():
+            self._paint_terminal(painter, option, index, tile, name, hovered)
+            painter.restore()
+            return
         # Gradient stops swap on hover so the tile "lights up".
         grad = QLinearGradient(QPoint(tile.x(), tile.y()), QPoint(tile.right(), tile.bottom()))
         if hovered:
@@ -216,6 +222,37 @@ class _GenreDelegate(QStyledItemDelegate):
         )
 
         painter.restore()
+
+
+    def _paint_terminal(self, painter, option, index, tile, name, hovered):
+        """The terminal look: an outlined square cell, not a filled accent
+        card — a genre reads like any other panel, the accent marks the one
+        under the pointer or the keyboard cursor (``▸ indie``)."""
+        from jellytoast import kit
+        from jellytoast import ui_helpers as _u
+
+        view = getattr(self, "_view", None) or getattr(option, "widget", None)
+        active = hovered or keyboard_cursor_active(view, index)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+        painter.fillRect(tile, kit.panel_fill())
+        pen = QPen(QColor(_u.ACCENT) if active else kit.line_color())
+        pen.setWidth(1)
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawRect(tile.adjusted(0, 0, -1, -1))
+        f = QFont(self._title_font)
+        f.setBold(False)
+        f.setWeight(QFont.Weight.Medium)
+        painter.setFont(f)
+        fm = QFontMetrics(f)
+        text_rect = tile.adjusted(SPACE_LG, SPACE_MD, -SPACE_LG, -SPACE_MD)
+        label = ("\u25b8 " if active else "") + name
+        painter.setPen(QColor(_u.ACCENT if active else _u.TEXT))
+        painter.drawText(
+            text_rect,
+            int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+            fm.elidedText(label, Qt.TextElideMode.ElideRight, text_rect.width()),
+        )
 
 
 # ── View ─────────────────────────────────────────────────────────────────

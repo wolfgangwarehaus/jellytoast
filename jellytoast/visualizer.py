@@ -288,6 +288,34 @@ def _pcm_to_mono_float(raw: bytes, sample_format, channels: int) -> NDArray:
 # monitor-style backend.
 
 
+_MM_WARM = False
+
+# Largest compressed body fetched speculatively while the visualizer is
+# hidden (typical FLAC ~25-40 MB). Bigger ones wait for the real start().
+_PREFETCH_MAX_BYTES = 48 * 1024 * 1024
+
+
+def prewarm_multimedia() -> None:
+    """Load the QtMultimedia plugin + ffmpeg backend (and numpy) once.
+
+    First QAudioDecoder construction costs ~1s on the GUI thread. The app
+    calls this at idle after startup when the visualizer is the saved
+    Now Playing pane, so opening Now Playing doesn't pay it; start() calls
+    it too as the fallback. Idempotent.
+    """
+    global _MM_WARM
+    if _MM_WARM:
+        return
+    _MM_WARM = True
+    try:
+        _numpy_available()
+        from PySide6.QtMultimedia import QAudioDecoder
+
+        QAudioDecoder().deleteLater()
+    except ImportError:
+        pass
+
+
 class QtDecodeTap(QObject):
     """In-process visualizer audio source — QtMultimedia's
     ``QAudioDecoder`` decoding the SAME stream mpv plays.
@@ -363,6 +391,10 @@ class QtDecodeTap(QObject):
         self._dec = None  # QAudioDecoder
         self._reply = None  # QNetworkReply
         self._body = None  # QByteArray — the complete compressed body
+        # Fetch the next body while stopped (hidden) so show is instant.
+        # Set by the engine; off for standalone taps.
+        self.prefetch = False
+        self._prefetch_gave_up = False
         self._srcbuf = None  # QBuffer wrapping _body for the decoder
         self._drain_timer = None  # QTimer, created on first decode
         # One restart in flight at a time — the worker keeps detecting
@@ -391,13 +423,10 @@ class QtDecodeTap(QObject):
         # construction costs ~1s once per process, which otherwise
         # lands on the first track's bars (scenario test 2026-06-12 —
         # 1.1s first track, 40ms every track after).
-        try:
-            from PySide6.QtMultimedia import QAudioDecoder
-
-            QAudioDecoder(self).deleteLater()
-        except ImportError:
-            pass
-        if self._source and self._dec is None:
+        prewarm_multimedia()
+        if self._source and self._dec is None and self._reply is None:
+            # (An in-flight prefetch decodes on completion now that we're
+            # started — don't issue a second fetch.)
             self._begin_decode(max(0, self._target_ms))
 
     def stop(self, *, fast: bool = False) -> None:
@@ -415,7 +444,8 @@ class QtDecodeTap(QObject):
         # decodes straight from RAM instead of re-fetching the whole file
         # before the bars can move. The decoder and any in-flight fetch go.
         self._teardown_decoder()
-        self._abort_fetch()
+        if not self.prefetch:
+            self._abort_fetch()
 
     def clear(self) -> None:
         """Playback stopped — drop the source so the tap goes silent."""
@@ -468,6 +498,11 @@ class QtDecodeTap(QObject):
                 source, start_ms, live,
             )
         if self._started and self._source:
+            self._begin_decode(max(0, int(start_ms)))
+        elif self.prefetch and self._source.startswith(("http://", "https://")):
+            # Hidden: fetch the compressed body only (no decode, no CPU) so
+            # showing the visualizer starts the decoder from RAM instead
+            # of waiting on the download first. Capped — see _PREFETCH_MAX_BYTES.
             self._begin_decode(max(0, int(start_ms)))
 
     def set_target_ms(self, ms: int) -> None:
@@ -563,6 +598,11 @@ class QtDecodeTap(QObject):
             # intermediate bytes() copy of each chunk (readAll already returns a
             # fresh buffer that drains QNAM).
             spool.extend(reply.readAll())
+            if not self._started and len(spool) > _PREFETCH_MAX_BYTES:
+                # Too big to hold speculatively; the real start() will
+                # fetch it (abort() ends in finished(error) → ignored below).
+                self._prefetch_gave_up = True
+                reply.abort()
 
         def _complete():
             if self._reply is not reply:
@@ -570,6 +610,15 @@ class QtDecodeTap(QObject):
             self._reply = None
             reply.deleteLater()
             _accumulate()
+            if getattr(self, "_prefetch_gave_up", False) and not self._started:
+                self._prefetch_gave_up = False
+                return
+            self._prefetch_gave_up = False
+            if (
+                not self._started
+                and reply.error() != QNetworkReply.NetworkError.NoError
+            ):
+                return  # speculative fetch failed; start() will try for real
             if reply.error() != QNetworkReply.NetworkError.NoError or not spool:
                 # Cap the body-fetch retry the same way the decode-error path
                 # is capped (_MAX_RETRIES) — otherwise a persistently down /
@@ -609,6 +658,8 @@ class QtDecodeTap(QObject):
                     self._now() - getattr(self, "_dbg_t0", self._now()),
                 )
             spool.clear()
+            if not self._started:
+                return  # prefetch only — start() decodes from this body
             # Decode from the LIVE target — the download took real
             # time and the track kept playing meanwhile.
             self._start_decoder(max(0, self._target_ms))
@@ -1059,6 +1110,7 @@ class VisualizerEngine(QObject):
             # QtMultimedia decode of mpv's own stream (zero external
             # deps — Qt's bundled ffmpeg libs ship with PySide6).
             self._parallel_tap = QtDecodeTap(sample_rate=sample_rate, parent=self)
+            self._parallel_tap.prefetch = True
             self._owned_tap = self._parallel_tap
             self._tap = self._parallel_tap
         else:

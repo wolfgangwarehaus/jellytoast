@@ -445,6 +445,35 @@ MeterChars = tuple[str, str, str]
 METER_CHARS: MeterChars = ("x", ">", "·")  # played, head, to come
 
 
+def paint_block_window(w: QWidget, titlebar: QWidget | None = None) -> None:
+    """A top-level window (dialog, picker) in the terminal look: a joined
+    block — square, the panel fill, a 1 px bezel, and a line under its
+    title bar when it has one. Call from ``paintEvent``."""
+    p = QPainter(w)
+    try:
+        p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
+        p.fillRect(w.rect(), panel_fill())
+        p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
+        line = bezel_color()
+        ww, hh = w.width(), w.height()
+        for r in (QRect(0, 0, ww, 1), QRect(0, hh - 1, ww, 1), QRect(0, 0, 1, hh), QRect(ww - 1, 0, 1, hh)):
+            p.fillRect(r, line)
+        if titlebar is not None and titlebar.isVisible():
+            y = titlebar.mapTo(w, QPoint(0, titlebar.height())).y()
+            p.fillRect(QRect(0, y, ww, 1), line)
+    finally:
+        p.end()
+
+
+def chrome_case(text: str) -> str:
+    """The terminal look writes its own words (labels, kickers, status
+    lines) in lowercase (august, 2026-11-08); Classic keeps the text as
+    given. Music names and other content never go through this."""
+    from jellytoast import look
+
+    return text.lower() if look.terminal() else text
+
+
 def paint_char_meter(p: QPainter, rect: QRect, value: float, fill_css: str) -> bool:
     """The terminal look's meter: a run of ``x`` for what's played, ``>``
     at the head, ``·`` for what's left, one character per cell. False off
@@ -708,15 +737,19 @@ class CavaView(QWidget):
     in-process decode of the stream, ~12 %/core — runs only while the view
     is on screen, so a hidden or floated-then-closed block costs nothing."""
 
+    # The FFT is too coarse for the lowest bands at 50 Hz: bands 0 and 2
+    # hold no bin at 44.1/48 kHz and sit at zero forever. Don't draw them.
+    _KEEP = tuple(i for i in range(32) if i not in (0, 2))
+
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
-        self.bars = CavaBars([0.0] * 32)
+        self.bars = CavaBars([0.0] * len(self._KEEP))
         self.bars.gap = 2
         lay.addWidget(self.bars)
         self._engine = None
-        self._shown: list[float] = [0.0] * 32
+        self._shown: list[float] = [0.0] * len(self._KEEP)
         from jellytoast.player_state import PlayerBus
 
         PlayerBus.get().visualizer_bands_changed.connect(self._on_bands)
@@ -724,10 +757,13 @@ class CavaView(QWidget):
     def _on_bands(self, bands) -> None:
         if not bands or not self.isVisible():
             return
-        n = len(self._shown)
-        raw = [min(1.0, max(0.0, float(v))) for v in bands[:n]] + [0.0] * max(0, n - len(bands))
-        # Quick rise, slow fall: what makes cava read as alive.
-        self._shown = [max(r, s * 0.82) for r, s in zip(raw, self._shown, strict=True)]
+        raw = [min(1.0, max(0.0, float(bands[i]))) if i < len(bands) else 0.0 for i in self._KEEP]
+        # Eased rise, slow fall: alive but calm (50 Hz feed, so these are
+        # per-20 ms steps).
+        self._shown = [
+            s + (r - s) * 0.35 if r > s else s + (r - s) * 0.06
+            for r, s in zip(raw, self._shown, strict=True)
+        ]
         self.bars.setLevels(self._shown)
 
     def showEvent(self, e):  # noqa: N802

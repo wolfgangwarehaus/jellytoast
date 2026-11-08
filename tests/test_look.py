@@ -10,7 +10,7 @@ import pytest
 def test_switch_reads_the_env(monkeypatch):
     from jellytoast import look
 
-    monkeypatch.delenv("JT_LOOK", raising=False)
+    monkeypatch.setenv("JT_LOOK", "classic")  # terminal is the default now
     assert not look.terminal()
     assert look.font_families()[0] == "Inter"
     monkeypatch.setenv("JT_LOOK", "terminal")
@@ -27,8 +27,8 @@ def test_terminal_look_is_square_with_its_own_scale(monkeypatch):
     # Two sizes only: text 13, small 11.
     assert {t.size_px for t in tiers.values()} == {13, 11}
     assert tiers["display"].weight == 600
-    assert tiers["body"].size_px == 13 and tiers["label" if "label" in tiers else "micro"].uppercase
-    monkeypatch.delenv("JT_LOOK")
+    assert tiers["body"].size_px == 13 and tiers["micro"].lowercase and not tiers["micro"].uppercase
+    monkeypatch.setenv("JT_LOOK", "classic")
     classic = {t.name: t for t in dt._make_type_tokens()}
     assert classic["display"].size_px == 22  # main's scale untouched
 
@@ -38,7 +38,7 @@ def test_font_stack_follows_the_look(monkeypatch, isolated_settings):
 
     monkeypatch.setenv("JT_LOOK", "terminal")
     assert u._ui_font_family_stack().startswith("'JetBrains Mono'")
-    monkeypatch.delenv("JT_LOOK")
+    monkeypatch.setenv("JT_LOOK", "classic")
     assert u._ui_font_family_stack().startswith("'Inter'")
 
 
@@ -391,7 +391,11 @@ def test_the_look_is_a_setting_the_env_overrides(monkeypatch, isolated_settings)
 
     monkeypatch.delenv("JT_LOOK", raising=False)
     look.reset_cache()
-    assert get_settings().look == "classic" and not look.terminal()
+    # Terminal is the default look (august, 2026-11-08); Classic is the option.
+    assert get_settings().look == "terminal" and look.terminal()
+    get_settings().look = "classic"
+    look.reset_cache()
+    assert not look.terminal()
     get_settings().look = "terminal"
     look.reset_cache()
     assert look.terminal()
@@ -402,7 +406,7 @@ def test_the_look_is_a_setting_the_env_overrides(monkeypatch, isolated_settings)
     look.reset_cache()
     assert look.terminal()
     get_settings().look = "nonsense"
-    assert get_settings().look == "classic"
+    assert get_settings().look == "terminal"
     look.reset_cache()
 
 

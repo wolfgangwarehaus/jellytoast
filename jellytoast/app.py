@@ -931,6 +931,22 @@ class JellytoastWindow(_NavMixin, _SessionMixin, _CastDispatcherMixin, _ShuffleP
             return
         QTimer.singleShot(self._REVEAL_DELAY_MS, self._actually_show_window)
 
+    def _prebuild_now_playing(self):
+        try:
+            self._ensure_np_page()
+            # The visualizer's first start() warms QtMultimedia (~1s on
+            # the GUI thread) — pay that now, not on the first open.
+            from jellytoast.settings import get_settings
+
+            if get_settings().np_left_pane_mode == "visualizer":
+                from jellytoast.visualizer import prewarm_multimedia
+
+                prewarm_multimedia()
+        except Exception:
+            # Fine — _show_now_playing will build it (and surface the
+            # error) on first open.
+            logger.debug("now-playing prebuild failed", exc_info=True)
+
     def _actually_show_window(self):
         if self.isVisible():
             return
@@ -946,6 +962,10 @@ class JellytoastWindow(_NavMixin, _SessionMixin, _CastDispatcherMixin, _ShuffleP
             disarm_stall_tracebacks()
 
         QTimer.singleShot(0, _boot_done)
+        # Build the Now Playing page while the user is still looking at
+        # the library, so opening it later is a stack flip, not a
+        # 30-80ms widget-tree build. A beat after show so boot isn't slowed.
+        QTimer.singleShot(1200, self._prebuild_now_playing)
         # Windows frameless: add the native sizing frame now the HWND exists
         # (deferred past show() — Qt 6.8+ re-runs native setup that would
         # clobber an earlier call, same as blur.apply). This is what makes

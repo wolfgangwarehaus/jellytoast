@@ -9,5 +9,7 @@ Label {
     color: theme.textDim
     font.pixelSize: theme.px(12)
     font.weight: Font.DemiBold
-    font.letterSpacing: 1
+    font.letterSpacing: theme.terminal ? 0 : 1
+    // Terminal look: its own words are lowercase, like the panel titles.
+    font.capitalization: theme.terminal ? Font.AllLowercase : Font.MixedCase
 }

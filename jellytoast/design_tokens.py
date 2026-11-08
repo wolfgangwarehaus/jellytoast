@@ -93,6 +93,9 @@ class TypeTier:
     # almost exclusively by the MICRO tier for ALL-CAPS kicker labels.
     letter_spacing_em: float = 0.0
     uppercase: bool = False
+    # The terminal look's kicker labels read like its panel titles and
+    # sidebar ("top songs", "latest"), all lowercase (august, 2026-11-08).
+    lowercase: bool = False
 
 
 def _make_type_tokens() -> "tuple[TypeTier, ...]":
@@ -114,7 +117,7 @@ def _make_type_tokens() -> "tuple[TypeTier, ...]":
             TypeTier("body", size_px=_fs(13), weight=400),
             TypeTier("caption", size_px=_fs(11), weight=400),
             TypeTier("tiny", size_px=_fs(11), weight=400),
-            TypeTier("micro", size_px=_fs(11), weight=500, letter_spacing_em=0.10, uppercase=True),
+            TypeTier("micro", size_px=_fs(11), weight=500, lowercase=True),
         )
     return (
         TypeTier("display", size_px=_fs(22), weight=700),
@@ -170,6 +173,8 @@ def font(tier: TypeTier) -> QFont:
         )
     if tier.uppercase:
         f.setCapitalization(QFont.Capitalization.AllUppercase)
+    elif tier.lowercase:
+        f.setCapitalization(QFont.Capitalization.AllLowercase)
     return f
 
 

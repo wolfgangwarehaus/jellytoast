@@ -90,7 +90,7 @@ class FrostedDialog(QDialog):
         outer.addWidget(body, 1)
 
     def _build_titlebar(self, title: str, icon_name: str) -> QWidget:
-        from jellytoast.design_tokens import TYPE_CAPTION, TYPE_SUBHEAD, type_qss
+        from jellytoast.design_tokens import TYPE_BODY, TYPE_CAPTION, TYPE_SUBHEAD, type_qss
         from jellytoast.ui_helpers import TEXT, TEXT_DIM, WASH_HOVER, hover_css
 
         tb = QWidget()
@@ -111,12 +111,19 @@ class FrostedDialog(QDialog):
             glyph.setPixmap(icon(icon_name).pixmap(QSize(18, 18)))
             h.addWidget(glyph)
 
-        lbl = QLabel(title)
-        lbl.setStyleSheet(f"color: {TEXT}; {type_qss(TYPE_SUBHEAD)}")
+        from jellytoast import look
+
+        term = look.terminal()
+        lbl = QLabel(title.lower() if term else title)
+        # Terminal look: the settings dialog's title bar — a lowercase name
+        # at body size, an ``x`` close, a line under the bar (paintEvent).
+        lbl.setStyleSheet(
+            f"color: {TEXT}; {type_qss(TYPE_BODY if term else TYPE_SUBHEAD)}"
+        )
         h.addWidget(lbl)
         h.addStretch(1)
 
-        close_btn = QPushButton("✕")
+        close_btn = QPushButton("x" if term else "✕")
         close_btn.setFixedSize(36, 28)
         close_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         close_btn.setStyleSheet(
@@ -128,6 +135,7 @@ class FrostedDialog(QDialog):
         h.addWidget(close_btn)
 
         tb.mousePressEvent = self._titlebar_press
+        self._titlebar = tb
         return tb
 
     def _titlebar_press(self, e):
@@ -146,6 +154,20 @@ class FrostedDialog(QDialog):
 
     def showEvent(self, e):
         super().showEvent(e)
+        from jellytoast import look
+
+        if look.terminal():
+            from jellytoast.settings_terminal import bracket_dialog_buttons
+
+            bracket_dialog_buttons(self)
+        # A word-wrapped message needs more height than the first layout
+        # pass gave it at this width (DeviceBusyDialog's text was cut off
+        # top and bottom): grow to the layout's height-for-width.
+        lay = self.layout()
+        if lay is not None and lay.hasHeightForWidth():
+            need = lay.totalHeightForWidth(self.width())
+            if need > self.height():
+                self.resize(self.width(), need)
         QTimer.singleShot(0, self._apply_blur)
 
     def _apply_blur(self):
@@ -155,6 +177,11 @@ class FrostedDialog(QDialog):
         blur.apply(self, get_active_theme().blur, corner_radius=self.BODY_RADIUS)
 
     def paintEvent(self, e):
+        from jellytoast import look
+
+        if look.terminal():
+            self._paint_terminal()
+            return
         p = QPainter(self)
         try:
             p.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -177,6 +204,12 @@ class FrostedDialog(QDialog):
             p.drawPath(path)
         finally:
             p.end()
+
+
+    def _paint_terminal(self) -> None:
+        from jellytoast import kit
+
+        kit.paint_block_window(self, getattr(self, "_titlebar", None))
 
 
 class DialogButtons(QWidget):
@@ -214,6 +247,13 @@ class DialogButtons(QWidget):
         self.accept_button.setDefault(True)
         self.accept_button.clicked.connect(self.accepted.emit)
         row.addWidget(self.accept_button)
+        from jellytoast import look
+
+        if look.terminal():
+            from jellytoast.settings_terminal import bracket
+
+            bracket(self.cancel_button)
+            bracket(self.accept_button)
         PlayerBus.get().theme_changed.connect(self._restamp)
 
     def _restamp(self, *_a) -> None:

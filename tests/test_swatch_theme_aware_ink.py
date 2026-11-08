@@ -4,8 +4,6 @@ Two swatches drew their outline in a hardcoded color:
 
 * ``settings_dialog._AccentSwatch`` selection ring was hardcoded black —
   invisible against the dark default theme's dialog body (#2, medium).
-* ``settings_colors_page._Swatch`` definition outline was hardcoded
-  translucent white — invisible on light-fill tokens in a light theme (#3).
 
 Both now paint with theme-aware ink (``jellytoast.theme.ink_rgb`` → white on
 dark, near-black on light), which reads ``ui_helpers.TEXT`` at paint time.
@@ -18,7 +16,6 @@ regardless of the active theme's ink.
 """
 
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice
-from PySide6.QtGui import QColor
 
 import jellytoast.ui_helpers as ui_helpers
 
@@ -46,16 +43,4 @@ def test_accent_swatch_selection_ring_is_theme_aware(qapp, monkeypatch):
     assert on_dark != on_light, (
         "accent swatch selection ring must change with theme ink "
         "(regression: was hardcoded black, invisible on the dark default)"
-    )
-
-
-def test_color_token_swatch_outline_is_theme_aware(qapp, monkeypatch):
-    from jellytoast.settings_colors_page import _Swatch
-
-    sw = _Swatch(QColor("#ffffff"))  # a light-fill token — the #3 case
-    on_dark = _render_under_ink(sw, monkeypatch, "#ffffff")
-    on_light = _render_under_ink(sw, monkeypatch, "#000000")
-    assert on_dark != on_light, (
-        "color-token swatch outline must change with theme ink "
-        "(regression: was hardcoded white, invisible on light-fill tokens)"
     )

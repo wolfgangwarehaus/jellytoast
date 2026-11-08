@@ -220,6 +220,32 @@ class _SongRowDelegate(QStyledItemDelegate):
         w = option.rect.width() if option.rect.width() > 0 else 200
         return QSize(w, self.ROW_HEIGHT)
 
+    def column_rects(self, rect: QRect):
+        """Title / artist / album / duration cells of a row ``rect`` (the
+        wide layout). Shared with ``SongsHeader`` so the headings sit over
+        their columns exactly."""
+        cols_x = rect.x() + self.LEFT_PAD + self.THUMB_SIZE - 1 + self.COL_GAP
+        cols_right = rect.right() - self.RIGHT_PAD - self.DURATION_W - self.COL_GAP
+        cols_w = max(0, cols_right - cols_x)
+        title_w = int(cols_w * 3 / 7)
+        artist_w = int(cols_w * 2 / 7)
+        album_w = cols_w - title_w - artist_w
+        title_rect = QRect(cols_x, rect.y(), title_w, rect.height())
+        artist_rect = QRect(
+            title_rect.right() + self.COL_GAP,
+            rect.y(),
+            max(0, artist_w - self.COL_GAP),
+            rect.height(),
+        )
+        album_rect = QRect(
+            artist_rect.right() + self.COL_GAP,
+            rect.y(),
+            max(0, album_w - self.COL_GAP),
+            rect.height(),
+        )
+        duration_rect = QRect(cols_right + self.COL_GAP, rect.y(), self.DURATION_W, rect.height())
+        return title_rect, artist_rect, album_rect, duration_rect
+
     def paint(self, painter, option, index):
         item = index.data(_SongsListModel.ItemRole)
         if item is None:
@@ -299,30 +325,7 @@ class _SongRowDelegate(QStyledItemDelegate):
             self._paint_stacked(painter, rect, item, cols_x, cols_right, _TEXT, _ink)
             painter.restore()
             return
-        cols_w = max(0, cols_right - cols_x)
-        title_w = int(cols_w * 3 / 7)
-        artist_w = int(cols_w * 2 / 7)
-        album_w = cols_w - title_w - artist_w
-
-        title_rect = QRect(cols_x, rect.y(), title_w, rect.height())
-        artist_rect = QRect(
-            title_rect.right() + self.COL_GAP,
-            rect.y(),
-            max(0, artist_w - self.COL_GAP),
-            rect.height(),
-        )
-        album_rect = QRect(
-            artist_rect.right() + self.COL_GAP,
-            rect.y(),
-            max(0, album_w - self.COL_GAP),
-            rect.height(),
-        )
-        duration_rect = QRect(
-            cols_right + self.COL_GAP,
-            rect.y(),
-            self.DURATION_W,
-            rect.height(),
-        )
+        title_rect, artist_rect, album_rect, duration_rect = self.column_rects(rect)
 
         # Fonts + metrics cached on the delegate (`_build_fonts`) and
         # rebuilt on `PlayerBus.theme_changed`.
@@ -421,6 +424,61 @@ class _SongRowDelegate(QStyledItemDelegate):
 
 
 # ── View ─────────────────────────────────────────────────────────────────
+
+
+class SongsHeader(QWidget):
+    """Column headings over a song list in the terminal look: ``title ·
+    artist · album · time`` in the dim colour, each over its column (the
+    delegate's own ``column_rects``), with a line under them. Hidden while
+    the rows stack (phone width) or the list is empty."""
+
+    LABELS = ("title", "artist", "album", "time")
+
+    def __init__(self, view: QListView, delegate: "_SongRowDelegate", parent=None):
+        super().__init__(parent)
+        self._view = view
+        self._delegate = delegate
+        self.setFixedHeight(24)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        view.viewport().installEventFilter(self)
+        self.setVisible(False)
+
+    def eventFilter(self, obj, event):  # noqa: N802
+        from PySide6.QtCore import QEvent
+
+        if event.type() in (QEvent.Type.Resize, QEvent.Type.Show, QEvent.Type.Paint):
+            self.sync()
+        return False
+
+    def sync(self) -> None:
+        vp = self._view.viewport()
+        model = self._view.model()
+        want = (
+            vp.width() >= self._delegate.STACK_BELOW
+            and model is not None
+            and model.rowCount() > 0
+        )
+        if want != self.isVisible():
+            self.setVisible(want)
+        elif want:
+            self.update()
+
+    def paintEvent(self, event):  # noqa: N802
+        from jellytoast import kit
+        from jellytoast import ui_helpers as _u
+
+        vp = self._view.viewport()
+        x = vp.mapTo(self.window(), QPoint(0, 0)).x() - self.mapTo(self.window(), QPoint(0, 0)).x()
+        row = QRect(x, 0, vp.width(), self.height() - 1)
+        cells = self._delegate.column_rects(row)
+        p = QPainter(self)
+        p.setFont(self._delegate._caption_font)
+        p.setPen(QColor(_u.TEXT_DIM))
+        for i, (label, cell) in enumerate(zip(self.LABELS, cells, strict=True)):
+            align = Qt.AlignmentFlag.AlignRight if i == 3 else Qt.AlignmentFlag.AlignLeft
+            p.drawText(cell, int(align | Qt.AlignmentFlag.AlignVCenter), self.tr(label))
+        p.fillRect(QRect(0, self.height() - 1, self.width(), 1), kit.line_color())
+        p.end()
 
 
 class _SongsListView(QListView):
@@ -618,6 +676,9 @@ class SongsView(QWidget):
         self._content_stack.setStyleSheet("background: transparent;")
         self._content_stack.addWidget(self._view)
         self._content_stack.addWidget(self._empty_state)
+        if look.terminal():
+            self._col_header = SongsHeader(self._view, self._delegate, self)
+            outer.addWidget(self._col_header)
         outer.addWidget(self._content_stack, 1)
         self._initial_load_complete = False
 

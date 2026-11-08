@@ -195,10 +195,13 @@ class _NavMixin:
                 preview_kind="playlist",
             )
 
-    def _show_now_playing(self, preview_id: str = "", preview_kind: str = "album"):
-        # Lazy-build on first open. From the second open onward this is
-        # just a stack flip; the page subscribes to the bus continuously
-        # once it exists, so it stays in sync.
+    def _ensure_np_page(self) -> None:
+        """Build the Now Playing page if it doesn't exist yet.
+
+        Called from an idle timer shortly after startup (see app.py) so
+        the first click is just a stack flip, and from _show_now_playing
+        as the fallback if the user beats the timer.
+        """
         if self.np_page is None:
             self.np_page = NowPlayingPage(self.queue_mgr, self)
             # Phone width: the page carries the controls the bar steps out.
@@ -236,6 +239,9 @@ class _NavMixin:
 
             self.np_page.preview_changed.connect(_sync_top_bar_label)
             self.content_stack.addWidget(self.np_page)
+
+    def _show_now_playing(self, preview_id: str = "", preview_kind: str = "album"):
+        self._ensure_np_page()
         # preview_id != "" → browse mode (preview an album/playlist
         # without disturbing the live queue). Empty → live mode.
         if preview_id:

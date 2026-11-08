@@ -56,6 +56,13 @@ for _mobile_var in ("PLASMA_PLATFORM", "QT_QUICK_CONTROLS_MOBILE"):
 if "PHOSH" in os.environ.get("XDG_CURRENT_DESKTOP", "").upper():
     os.environ["XDG_CURRENT_DESKTOP"] = "GNOME"
 
+# The terminal look is the app's default (2026-11-08), but most of this suite
+# was written for — and still guards — the Classic look, which stays an
+# option. Pin Classic unless the run says otherwise; terminal tests set
+# JT_LOOK=terminal themselves (test_look, test_quick_terminal, …), and
+# test_look checks the real default with the variable removed.
+os.environ.setdefault("JT_LOOK", "classic")
+
 # Tests must not depend on the developer's DISPLAY either: on a live Wayland
 # session the Qt Quick tests open real windows and need the compositor to
 # draw frames — with the monitor asleep (late-night runs) KWin stops, and

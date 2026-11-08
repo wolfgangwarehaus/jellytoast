@@ -63,7 +63,7 @@ Drawer {
             // (The window is null until the sheet is parented into the overlay.)
             behind: sheet.visible && ApplicationWindow.window ? ApplicationWindow.window.frostBehind : null
             track: sheet.position
-            radius: 18
+            radius: theme.terminal ? 0 : 18
             tint: theme.surface
             tintOpacity: 0.78
         }
@@ -94,8 +94,11 @@ Drawer {
             Layout.fillWidth: true
             text: qsTr("Play on")
             color: theme.text
-            font.pixelSize: theme.px(20)
+            // Terminal look: a sheet title is a panel title — body size,
+            // lowercase ("play on"), like the other sheets' headings.
+            font.pixelSize: theme.terminal ? theme.sizeBody : theme.px(20)
             font.weight: Font.DemiBold
+            font.capitalization: theme.terminal ? Font.AllLowercase : Font.MixedCase
         }
         BusyIndicator {
             Layout.preferredWidth: 26; Layout.preferredHeight: 26
@@ -162,8 +165,10 @@ Drawer {
                 Layout.fillWidth: true
                 Layout.preferredHeight: cardCol.implicitHeight + 32
                 Layout.bottomMargin: 14
-                radius: 18
-                color: theme.raised
+                radius: theme.terminal ? 0 : 18
+                color: theme.terminal ? "transparent" : theme.raised
+                border.width: theme.terminal ? 1 : 0
+                border.color: theme.line
 
                 ColumnLayout {
                     id: cardCol
@@ -176,7 +181,7 @@ Drawer {
                         spacing: 14
                         Rectangle {
                             Layout.preferredWidth: 52; Layout.preferredHeight: 52
-                            radius: 26
+                            radius: theme.terminal ? 0 : 26
                             color: theme.accent
                             Icon {
                                 anchors.centerIn: parent
@@ -328,8 +333,9 @@ Drawer {
                 leftPadding: 4
                 color: theme.textDim
                 font.pixelSize: theme.px(12)
-                font.letterSpacing: 1.0
+                font.letterSpacing: theme.terminal ? 0 : 1.0
                 font.weight: Font.DemiBold
+                font.capitalization: theme.terminal ? Font.AllLowercase : Font.MixedCase
             }
 
             component DeviceRow: ItemDelegate {
@@ -347,7 +353,7 @@ Drawer {
                 // glyph, 16 px gap, 10 px corners — plus a detail line.
                 leftPadding: 4
                 background: Rectangle {
-                    radius: 10
+                    radius: theme.terminal ? 0 : 10
                     color: drow.current ? theme.accent : theme.text
                     opacity: drow.current ? 0.12 : (drow.pressed ? 0.08 : 0)
                 }

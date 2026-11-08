@@ -14,12 +14,13 @@ developer-facing history lives in [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
 
 - Terminal look, second pass: the window chrome is drawn in characters — `< > ~ cfg` in the top bar, `[ > play ]` buttons, `rnd |< || >| rpt` transport, `xxxx>····` progress meters; no labels on the blocks and no status bar (the prompt line carries the path and a pending `g…` chord). Now Playing is four modules — art + info (bigger art), up next, lyrics, cava — in resizable splitters; each can move to the other column, float or hide. The mini player follows.
 - Album art can be drawn in characters: Settings → Display → Album art, six styles (shape, tint, ramp, braille, block, palette), in the theme's colours. Live on the phone; the desktop picks it up on the next start.
-- **A new look: Terminal.** Settings → Display → Look. Blocks with their
+- **A new look: Terminal, and it's the default.** Blocks with their
   names set into the border, a monospace face (JetBrains Mono, bundled),
   square corners, block meters for seek and volume, a `❯ ~/albums` prompt
   line up top and a status strip along the bottom. Works with every theme
-  (Catppuccin, Gruvbox, Nord…) and with Frosted glass on or off. The
-  classic look stays; pick either and restart.
+  (Catppuccin, Gruvbox, Nord…) and with Frosted glass on or off. Prefer the
+  old one? Settings → Display → Look → Classic, then restart.
+- Terminal look, polish pass: sign-in, dialogs, the cast picker, settings and the phone all match now — lowercase labels, `[ bracketed ]` buttons, square art, column headings on song lists, and settings buttons on the left.
 - **Autumn, a new theme.** Coffee brown, cream and rust, with a Paper light
   twin. It's the Terminal look's own pair, but it works with the classic
   look too.

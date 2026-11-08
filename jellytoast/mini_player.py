@@ -7,8 +7,8 @@ Two modes:
 The mini player is frameless, always-on-top, and draggable.
 """
 
-from PySide6.QtCore import QPoint, QSize, Qt, QTimer, Slot
-from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPixmap
+from PySide6.QtCore import QPoint, QRectF, QSize, Qt, QTimer, Slot
+from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
@@ -284,7 +284,7 @@ class _CompactBar(QWidget):
         # whole right side reads as a tidy card. Marquees only when the title
         # is too long for the strip.
         self.title = _MarqueeLabel()
-        self.title.setText(self.tr("Nothing playing"))
+        self.title.setText(_kit.chrome_case(self.tr("Nothing playing")))
         # TYPE_CAPTION carries the 12px size; the 500-weight override
         # gives the title a slight emphasis over the subtitle without
         # promoting it to TYPE_BODY (which would push to 13px). Idle
@@ -341,6 +341,9 @@ class _CompactBar(QWidget):
         controls_row.setSpacing(2)
         self.prev_btn = _icon_button("prev", 30)
         self.play_btn = _icon_button("play", 36, icon_size=18)
+        if _look.terminal():
+            # Same height as prev / next so the characters share a centreline.
+            self.play_btn.setFixedHeight(30)
         self.next_btn = _icon_button("next", 30)
         self.prev_btn.clicked.connect(lambda: self.bus.prev_track.emit())
         self.play_btn.clicked.connect(lambda: self.bus.pause_toggled.emit())
@@ -493,7 +496,7 @@ class _ExpandedPanel(QWidget):
         right.setSpacing(2)
 
         self.title = _MarqueeLabel()
-        self.title.setText(self.tr("Nothing playing"))
+        self.title.setText(_kit.chrome_case(self.tr("Nothing playing")))
         # Mirrors the compact panel's idle styling — matches the
         # inactive icon color (#a8a8a8) so the placeholder pairs
         # visually with the transport buttons. FloatingMiniPlayer
@@ -540,6 +543,9 @@ class _ExpandedPanel(QWidget):
         controls_row.setSpacing(2)
         self.prev_btn = _icon_button("prev", 30)
         self.play_btn = _icon_button("play", 36, icon_size=18)
+        if _look.terminal():
+            # Same height as prev / next so the characters share a centreline.
+            self.play_btn.setFixedHeight(30)
         self.next_btn = _icon_button("next", 30)
         self.prev_btn.clicked.connect(lambda: self.bus.prev_track.emit())
         self.play_btn.clicked.connect(lambda: self.bus.pause_toggled.emit())
@@ -801,6 +807,13 @@ class FloatingMiniPlayer(QWidget):
         self.window_controls.adjustSize()
         self.window_controls.hide()
 
+        # Terminal look, compact bar: no volume button in the cluster — a
+        # plain ``vol 26`` in the bottom-right corner, only while hovering.
+        self.vol_readout = VolumeButton(
+            self.bus, parent=self.container, size=20, readout=True
+        )
+        self.vol_readout.hide()
+
         # Top-right close overlay — same hover lifecycle as the
         # bottom-right control row. Single-button frame so the
         # positioning math stays trivial.
@@ -909,7 +922,21 @@ class FloatingMiniPlayer(QWidget):
         # cache to invalidate. Mirrors the main window's body resolution.
         from jellytoast import ui_helpers as _uih
 
-        if _uih.frosted_fallback_active():
+        if _look.terminal():
+            # Terminal look: the mini player is one more block, so it paints
+            # exactly what the main window's blocks paint — the panel fill
+            # (glass tint on real blur, the opaque card tone without it) and
+            # the 1 px bezel. No faux-frost grain, which read lighter grey
+            # than the main window when blur is off.
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(_kit.panel_fill())
+            p.drawPath(body_path)
+            pen = QPen(_kit.bezel_color())
+            pen.setWidth(1)
+            p.setPen(pen)
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRect(QRectF(rect).adjusted(0.5, 0.5, -0.5, -0.5))
+        elif _uih.frosted_fallback_active():
             # No-real-blur fallback: paint the same dark frosted material as the
             # main window instead of a flat near-opaque body, a pinch more
             # transparent so it reads as glass. See blur/_faux_frost.py.
@@ -1077,11 +1104,15 @@ class FloatingMiniPlayer(QWidget):
         self.close_overlay.show()
         self.close_overlay.raise_()
         self._position_window_controls()
+        if _look.terminal():
+            self.vol_readout.show()
+            self.vol_readout.raise_()
 
     def leaveEvent(self, event):
         super().leaveEvent(event)
         self.window_controls.hide()
         self.close_overlay.hide()
+        self.vol_readout.hide()
         # The right-edge volume popup fills most of the player's right
         # slice; it relies on its own leaveEvent to start the hide-grace
         # timer, but Wayland sometimes doesn't deliver the popup-side
@@ -1100,7 +1131,69 @@ class FloatingMiniPlayer(QWidget):
             return False
         return pos.x() <= self.RESIZE_HIT and pos.y() >= self.height() - self.RESIZE_HIT
 
+    def _restyle_close(self) -> None:
+        """Close button QSS for the current mode: expanded = theme-aware disc
+        over the cover; compact = plain; compact on the terminal look = a
+        small grey x."""
+        from jellytoast import design_tokens as dt
+        from jellytoast import ui_helpers as _uih
+
+        if _look.terminal():
+            # ^ [] x — one row, same size, same grey, accent on hover.
+            qss = (
+                f"QPushButton{{background:transparent;border:none;padding:0;"
+                f"color:{_uih.TEXT_DIM};}}"
+                f"QPushButton:hover{{color:{_uih.ACCENT};}}"
+            )
+            for b in (self.toggle_btn, self.open_btn, self.close_btn):
+                b.setMinimumSize(22, 20)
+                b.setMaximumSize(22, 20)
+                b.setFont(dt.font(dt.TYPE_TINY))
+                b.setStyleSheet(qss)
+            return
+        if _look.terminal():
+            for b in (self.toggle_btn, self.open_btn):
+                b.setMinimumSize(20, 20)
+                b.setMaximumSize(16777215, 20)
+                _kit.stamp(b, b.property("_jt_icon"))
+        self.close_btn.setFixedSize(_CLOSE_BTN_SIZE, _CLOSE_BTN_SIZE)
+        self.close_btn.setStyleSheet(
+            _close_btn_qss() if self._mode == "expanded" else _icon_btn_qss()
+        )
+
     def _position_window_controls(self):
+        if _look.terminal():
+            # Close in the top-right corner, the toggle / open pair just left
+            # of it, and the volume readout alone in the bottom-right.
+            self.volume_btn.hide()
+            # Mid-resize the layouts haven't caught up with the window yet:
+            # settle them first so the corners are the real corners.
+            self.outer_layout.activate()
+            self.inner_layout.activate()
+            page = self.compact if self._mode == "compact" else self.expanded
+            if page.layout() is not None:
+                page.layout().activate()
+            self.window_controls.adjustSize()
+            self.close_overlay.adjustSize()
+            cw = self.width()
+            top = 1 if self._mode == "compact" else self.height() - self.EXPANDED_BOTTOM_DELTA + 1
+            self.close_overlay.move(cw - self.close_overlay.width() - 6, top)
+            self.window_controls.move(
+                self.close_overlay.x() - self.window_controls.width() - 2,
+                top + (self.close_overlay.height() - self.window_controls.height()) // 2,
+            )
+            # Vertically centred on the transport row, like the old cluster.
+            play = (self.compact if self._mode == "compact" else self.expanded).play_btn
+            cy = (
+                play.mapTo(self.container, play.rect().center()).y()
+                if play.height() > 0
+                else self.height() - 20
+            )
+            self.vol_readout.move(
+                cw - self.vol_readout.width() - 8, cy - self.vol_readout.height() // 2
+            )
+            return
+        self.volume_btn.show()
         # Bottom-right of the bar in both modes. Since toggle_mode pins
         # the window's bottom-right to a fixed screen pivot, anchoring
         # the popup here means it stays at the *exact same screen point*
@@ -1245,7 +1338,7 @@ class FloatingMiniPlayer(QWidget):
             self.toggle_btn.setProperty("_jt_icon", "view_tall")
             # Compact: plain close button — it sits over the flat bar,
             # not album art, so no circular disc.
-            self.close_btn.setStyleSheet(_icon_btn_qss())
+            self._restyle_close()
         else:
             # Aspect locked: H = W + bar height. Capped by
             # EXPANDED_MAX_WIDTH so a drag overshoot can't push the
@@ -1267,7 +1360,7 @@ class FloatingMiniPlayer(QWidget):
             _kit.stamp(self.toggle_btn, "view_flat")
             self.toggle_btn.setProperty("_jt_icon", "view_flat")
             # Expanded: circular disc — the X floats over the cover.
-            self.close_btn.setStyleSheet(_close_btn_qss())
+            self._restyle_close()
         self._position_window_controls()
 
     # ── Bus signals ─────────────────────────────────────────────────────────
@@ -1481,9 +1574,7 @@ class FloatingMiniPlayer(QWidget):
 
         # 4. Close button — rebuild its QSS for the current mode
         #    (expanded = theme-aware disc; compact = plain pill).
-        self.close_btn.setStyleSheet(
-            _close_btn_qss() if self._mode == "expanded" else _icon_btn_qss()
-        )
+        self._restyle_close()
 
         # 5. Repaint the body (MINI_BODY_COLOR opacity differs per
         #    theme — read live at paint time) and re-blur for frosted.
@@ -1600,7 +1691,7 @@ class FloatingMiniPlayer(QWidget):
     @Slot()
     def _on_stopped(self):
         for panel in (self.compact, self.expanded):
-            panel.title.setText(self.tr("Nothing playing"))
+            panel.title.setText(_kit.chrome_case(self.tr("Nothing playing")))
             # Idle state — match inactive icon color (#a8a8a8) so
             # the title pairs with the transport buttons next to it.
             panel.title.setStyleSheet(f"color: {IDLE_TEXT}; {type_qss(TYPE_CAPTION)} font-weight: 500;")
@@ -1615,12 +1706,12 @@ class FloatingMiniPlayer(QWidget):
     @Slot()
     def _on_paused(self):
         for p in (self.compact, self.expanded):
-            p.play_btn.setIcon(icon("play"))
+            _kit.stamp(p.play_btn, "play")
 
     @Slot()
     def _on_resumed(self):
         for p in (self.compact, self.expanded):
-            p.play_btn.setIcon(icon("pause"))
+            _kit.stamp(p.play_btn, "pause")
 
     @Slot(int)
     def _on_position(self, ms: int):

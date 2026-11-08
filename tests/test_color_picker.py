@@ -34,20 +34,6 @@ def test_eyedropper_icon_is_registered(qapp):
     assert not icon("eyedropper").isNull()
 
 
-def test_colors_page_has_eyedropper_button(qapp):
-    from PySide6.QtWidgets import QPushButton
-
-    from jellytoast.settings_colors_page import build_colors_page
-
-    page = build_colors_page()
-    tips = [
-        b.toolTip()
-        for b in page.findChildren(QPushButton)
-        if "screen" in b.toolTip().lower()
-    ]
-    assert tips, "Colors page must expose a 'pick from screen' eyedropper button"
-
-
 def test_accent_row_has_eyedropper_swatch(qapp):
     from jellytoast.settings_dialog import SettingsDialog, _EyedropperSwatch
 

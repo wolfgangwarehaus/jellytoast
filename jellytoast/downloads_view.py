@@ -579,6 +579,13 @@ class DownloadsView(QWidget):
         # Queue-level pause/resume — primary action for the page. Sits
         # right under the storage read-out so it reads as "the queue is
         # the second thing about your downloads worth knowing".
+        from jellytoast.settings_terminal import mark_header
+
+        offline_header = mark_header(QLabel(self.tr("OFFLINE")))
+        offline_header.setFont(font(TYPE_MICRO))
+        offline_header.setStyleSheet(f"color: {TEXT_FAINT};")
+        outer.addWidget(offline_header)
+
         pause_row = QHBoxLayout()
         pause_row.setContentsMargins(0, 0, 0, 0)
         pause_row.setSpacing(SPACE_SM)
@@ -711,6 +718,7 @@ class DownloadsView(QWidget):
         dq_row.setContentsMargins(0, 0, 0, 0)
         dq_row.setSpacing(SPACE_SM)
         dq_label = QLabel(self.tr("Download quality:"))
+        dq_label.setProperty("_jt_field", True)
         dq_label.setStyleSheet(f"{type_qss(TYPE_BODY)} color: {TEXT};")
         dq_row.addWidget(dq_label)
         self._dq_combo = _Selector()
@@ -730,7 +738,9 @@ class DownloadsView(QWidget):
         # cover-art cache (LRU-capped at 200 MB in `image_cache`). Each
         # row pairs its size readout with the matching destructive
         # action so the user can act on what they're reading.
-        cache_header = QLabel(self.tr("CACHE"))
+        from jellytoast.settings_terminal import mark_header
+
+        cache_header = mark_header(QLabel(self.tr("CACHE")))
         cache_header.setFont(font(TYPE_MICRO))
         cache_header.setStyleSheet(f"color: {TEXT_FAINT};")
         outer.addWidget(cache_header)
@@ -741,9 +751,15 @@ class DownloadsView(QWidget):
         # The readouts wrap (and take the stretch) so a phone-width page
         # squeezes them instead of pushing the buttons off the edge.
         self._storage.setWordWrap(True)
-        downloads_row.addWidget(self._storage, 1)
-        downloads_row.addWidget(self._clear_all_btn)
-        outer.addLayout(downloads_row)
+        from jellytoast import look
+
+        if look.terminal():
+            outer.addWidget(self._storage)
+            outer.addWidget(self._clear_all_btn, 0, Qt.AlignmentFlag.AlignLeft)
+        else:
+            downloads_row.addWidget(self._storage, 1)
+            downloads_row.addWidget(self._clear_all_btn)
+            outer.addLayout(downloads_row)
 
         self._cache_size_label = QLabel(self.tr("Album art: calculating…"))
         self._cache_size_label.setStyleSheet(f"{type_qss(TYPE_BODY)} color: {TEXT_DIM};")
@@ -760,9 +776,16 @@ class DownloadsView(QWidget):
         cache_row.setContentsMargins(0, 0, 0, 0)
         cache_row.setSpacing(SPACE_SM)
         self._cache_size_label.setWordWrap(True)
-        cache_row.addWidget(self._cache_size_label, 1)
-        cache_row.addWidget(self._clear_cache_btn)
-        outer.addLayout(cache_row)
+        from jellytoast import look
+
+        if look.terminal():
+            # Buttons sit left: the readout, then its action under it.
+            outer.addWidget(self._cache_size_label)
+            outer.addWidget(self._clear_cache_btn, 0, Qt.AlignmentFlag.AlignLeft)
+        else:
+            cache_row.addWidget(self._cache_size_label, 1)
+            cache_row.addWidget(self._clear_cache_btn)
+            outer.addLayout(cache_row)
         # Trailing stretch sits AFTER the cache section so the whole page
         # packs to the top — the cache header reads directly under the
         # download-quality row instead of being shoved to the bottom with a

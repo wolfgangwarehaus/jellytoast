@@ -205,7 +205,7 @@ Item {
                 width: parent ? parent.width : 300
                 SheetHeading {
                     visible: index === 0 || popularSheet.items[index - 1].category !== modelData.category
-                    text: modelData.category.toUpperCase()
+                    text: theme.terminal ? modelData.category.toLowerCase() : modelData.category.toUpperCase()
                     font.pixelSize: theme.px(11)
                 }
                 SheetRow {

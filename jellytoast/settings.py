@@ -2264,12 +2264,16 @@ class Settings:
     def look(self) -> str:
         # "classic" or "terminal" (docs/redesign/PLAN.md). Read at boot by
         # jellytoast.look, so a change applies on the next start.
-        v = self._s.value("ui/look", "classic", type=str)
-        return v if v in ("classic", "terminal") else "classic"
+        from jellytoast.look import DEFAULT
+
+        v = self._s.value("ui/look", DEFAULT, type=str)
+        return v if v in ("classic", "terminal") else DEFAULT
 
     @look.setter
     def look(self, v: str):
-        self._s.setValue("ui/look", v if v in ("classic", "terminal") else "classic")
+        from jellytoast.look import DEFAULT
+
+        self._s.setValue("ui/look", v if v in ("classic", "terminal") else DEFAULT)
 
     @property
     def ascii_art(self) -> str:

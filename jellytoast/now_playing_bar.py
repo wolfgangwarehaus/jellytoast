@@ -103,6 +103,11 @@ from jellytoast.volume_button import VolumeButton
 _BAR_SOURCE_PX = 324
 
 
+def _cc(text: str) -> str:
+    from jellytoast.kit import chrome_case
+
+    return chrome_case(text)
+
 class _MiniProgress(QWidget):
     """The mini player's playback position: a thin accent line along the
     bar's top edge (seeking lives on Now Playing)."""
@@ -285,7 +290,7 @@ class NowPlayingBar(QWidget):
         # cluster enough that "Artist · Album (Anniversary edition…)"
         # would otherwise get cut off mid-word. Stays static when the
         # text fits.
-        self.title = MarqueeLabel(self.tr("Nothing playing"))
+        self.title = MarqueeLabel(_cc(self.tr("Nothing playing")))
         # Idle title color matches the inactive icon color
         # (icons.ICON_DIM = #a8a8a8) so "Nothing playing" reads at
         # the same visual weight as the transport buttons next to
@@ -561,7 +566,7 @@ class NowPlayingBar(QWidget):
         # displays where the rightmost pixels can sit off-screen. The
         # right cluster's leading stretch absorbs the extra space, so
         # the seek bar's centering is unaffected.
-        right_row.setContentsMargins(0, 0, 48, 0)
+        right_row.setContentsMargins(0, 0, 40, 0)
         right_row.setSpacing(8)
         right_row.addStretch(1)
         right_row.addWidget(self.mini_btn, 0, Qt.AlignmentFlag.AlignVCenter)
@@ -759,7 +764,7 @@ class NowPlayingBar(QWidget):
         text.setContentsMargins(0, 0, 0, 0)
         text.setSpacing(4)
         text.addStretch(1)
-        self.mini_title = MarqueeLabel(self.tr("Nothing playing"))
+        self.mini_title = MarqueeLabel(_cc(self.tr("Nothing playing")))
         self.mini_artist = MarqueeLabel("")
         text.addWidget(self.mini_title)
         text.addWidget(self.mini_artist)
@@ -799,7 +804,7 @@ class NowPlayingBar(QWidget):
     def _refresh_mini(self) -> None:
         if not hasattr(self, "mini_title"):
             return  # mid-construction
-        self.mini_title.setText(self._track_title or self.tr("Nothing playing"))
+        self.mini_title.setText(self._track_title or _cc(self.tr("Nothing playing")))
         self.mini_artist.setText(self._track_subtitle or "")
         self.mini_artist.setVisible(bool(self._track_subtitle))
         self._style_mini()
@@ -1467,7 +1472,7 @@ class NowPlayingBar(QWidget):
             self.streaming_info.setText("")
             self._position_streaming_info()
             return
-        self.streaming_info.setText("  ·  ".join(segments))
+        self.streaming_info.setText(_cc("  ·  ".join(segments)))
         self._position_streaming_info()
 
     @Slot()
@@ -1837,7 +1842,7 @@ class NowPlayingBar(QWidget):
         # Text content per mode. Title always carries the song name (or
         # the placeholder) so the row is never blank when visible.
         is_idle = not bool(self._track_title)
-        self.title.setText(self._track_title or self.tr("Nothing playing"))
+        self.title.setText(self._track_title or _cc(self.tr("Nothing playing")))
         # Idle title matches the inactive icon color (#a8a8a8 — see
         # icons.ICON_DIM) so the placeholder visually pairs with the
         # transport buttons next to it instead of competing with real

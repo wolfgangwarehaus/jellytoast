@@ -29,6 +29,7 @@ ItemDelegate {
             color: row.tint
             elide: Text.ElideRight
             font.pixelSize: theme.px(16)
+            font.capitalization: row.font.capitalization
         }
     }
 }

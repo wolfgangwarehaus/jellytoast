@@ -387,6 +387,30 @@ blocks keep a whole outline.
 
 **Then: 0.3.0.**
 
+## 6g. Settings in the terminal look (2026-11-08)
+
+`jellytoast/settings_terminal.py` re-dresses each page after it builds (Classic
+untouched): every section header opens a `SectionBox`, and the page is one
+panel cut into sections (august's call) — no gaps, each section draws only the
+divider under it (carried across the scrollbar gutter), the title just inside,
+centred — buttons read `[ sign out ]`, sliders and the EQ draw in characters,
+inner headers become quiet lowercase labels, notices are outlined boxes. The
+dialog itself is joined blocks (title bar / numbered sidebar / pages, one
+line between); 1–9 jump to a page. Headers are found by `mark_header()`.
+Cut the same day: the hidden per-token Colors page, the hidden Last.fm UI
+(backend kept), and the read-only Hotkeys → Media keys rows.
+
+## 6h. Default look + Impeccable pass (2026-11-08)
+
+Terminal is the default look (`look.DEFAULT`); Classic stays an option in
+Settings → Display → Look and on the phone. A profile that never picked a
+look gets Terminal, including upgrades from 0.2.x; an explicit Classic pick
+is kept. The transport words (`rnd |< > >| rpt zz`) stay as they are.
+Impeccable pass decisions: all lowercase for the look's own words, square
+everywhere (portraits too), settings buttons left, song-list headings, mini
+player painted as a block, one dialog frame (`kit.paint_block_window`).
+Not converted yet: the smart playlist editor and the alternate-URLs window.
+
 ## 7. Open
 
 - Prompt-line commands (`play voyager`, `cast kitchen`) — parked.
