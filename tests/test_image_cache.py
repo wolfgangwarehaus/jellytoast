@@ -59,7 +59,8 @@ class TestRoundTrip:
         image_cache.flush_pending_writes()
         files = list(isolated_cache.iterdir())
         assert len(files) == 1
-        assert files[0].suffix == ".png"
+        # An opaque copy (square corners) is a JPEG; a rounded one a PNG.
+        assert files[0].suffix == ".jpg"
         # Filename is a 40-char SHA1 hex digest.
         assert len(files[0].stem) == 40
 
@@ -86,9 +87,12 @@ class TestEviction:
     def test_evicts_oldest_when_over_cap(self, qapp, isolated_cache, monkeypatch):
         """Force the eviction path with a tiny cap so we can verify
         oldest-first eviction without filling 200MB."""
-        monkeypatch.setattr(image_cache, "_DISK_CACHE_MAX_BYTES", 200)
-        # Each PNG is ~100B for a 16x16 solid color, so 5 entries
-        # well over the 200B cap.
+        # A cap of ~2.5 files: 5 entries are well over it.
+        image_cache.put("probe", _make_pix())
+        image_cache.flush_pending_writes()
+        one = next(isolated_cache.iterdir()).stat().st_size
+        next(isolated_cache.iterdir()).unlink()
+        monkeypatch.setattr(image_cache, "_DISK_CACHE_MAX_BYTES", int(one * 2.5))
         for i in range(5):
             image_cache.put(f"k-{i}", _make_pix(color=f"#{i:02x}{i:02x}{i:02x}"))
             image_cache.flush_pending_writes()
@@ -179,3 +183,104 @@ class TestClear:
         # Give any un-drained late write the chance to resurrect a file.
         time.sleep(0.2)
         assert list(isolated_cache.iterdir()) == []
+
+
+class TestSizedCopyFormats:
+    def test_rounded_copy_stays_png_and_reads_back(self, qapp, isolated_cache):
+        img = QImage(16, 16, QImage.Format.Format_ARGB32_Premultiplied)
+        img.fill(QColor("#ff0000"))
+        img.setPixelColor(0, 0, QColor(0, 0, 0, 0))  # a rounded corner
+        image_cache.put("album-2|r=8", QPixmap.fromImage(img))
+        image_cache.flush_pending_writes()
+        assert [f.suffix for f in isolated_cache.iterdir()] == [".png"]
+        assert image_cache.get("album-2|r=8") is not None
+
+    def test_an_older_png_copy_still_reads(self, qapp, isolated_cache):
+        _make_pix().toImage().save(str(image_cache._filename("old|r=0")), "PNG")
+        assert image_cache.get("old|r=0") is not None
+        assert image_cache.get_image("old|r=0") is not None
+
+
+class TestRawFormatsAndWriter:
+    """Raw sources are JPEG (fast to write, small), PNG only when they have
+    transparency, older PNG caches still read; and writes run on ONE
+    background thread so scrolling a grid can't take every core
+    (2026-11-11: two cores in zlib on a OnePlus 6T)."""
+
+    def _img(self, alpha=False):
+        fmt = QImage.Format.Format_ARGB32 if alpha else QImage.Format.Format_RGB32
+        img = QImage(64, 64, fmt)
+        img.fill(0x80336699 if alpha else 0xFF336699)
+        return img
+
+    def test_raw_is_written_as_jpeg(self, qapp, isolated_cache):
+        image_cache.put_raw("album:1", self._img())
+        image_cache.flush_pending_writes()
+        files = list(isolated_cache.iterdir())
+        assert [f.suffix for f in files] == [".jpg"]
+        got = image_cache.get_raw("album:1")
+        assert got is not None and got.width() == 64
+
+    def test_raw_with_transparency_stays_png(self, qapp, isolated_cache):
+        image_cache.put_raw("album:2", self._img(alpha=True))
+        image_cache.flush_pending_writes()
+        assert [f.suffix for f in isolated_cache.iterdir()] == [".png"]
+        assert image_cache.get_raw("album:2").hasAlphaChannel()
+
+    def test_an_older_png_raw_still_reads(self, qapp, isolated_cache):
+        legacy = image_cache._raw_filename("album:3").with_suffix(".png")
+        self._img().save(str(legacy), "PNG")
+        assert image_cache.get_raw("album:3") is not None
+
+    def test_writes_use_one_thread(self, qapp, isolated_cache):
+        assert image_cache._writer().maxThreadCount() == 1
+        for i in range(10):
+            image_cache.put_raw(f"album:w{i}", self._img())
+        assert image_cache.flush_pending_writes()
+        assert len(list(isolated_cache.iterdir())) == 10
+
+
+class TestPngToJpegConversion:
+    """Old caches (all PNG) are converted once in the background: opaque
+    covers become JPEG, rounded ones stay PNG, a marker stops rescans,
+    and sign-out's clear() stops a running conversion."""
+
+    def _png(self, cache, name, rounded=False):
+        img = QImage(32, 32, QImage.Format.Format_ARGB32_Premultiplied)
+        img.fill(QColor("#336699"))
+        if rounded:
+            img.setPixelColor(0, 0, QColor(0, 0, 0, 0))
+        img.save(str(cache / name), "PNG")
+
+    def test_converts_opaque_and_keeps_rounded(self, qapp, isolated_cache, monkeypatch):
+        monkeypatch.setattr(image_cache, "_MIGRATE_BATCH", 3)  # several batches
+        for i in range(7):
+            self._png(isolated_cache, f"{'a' * 39}{i}.png")
+        self._png(isolated_cache, "raw_" + "b" * 40 + ".png")
+        self._png(isolated_cache, "c" * 40 + ".png", rounded=True)
+        image_cache.convert_pngs_to_jpeg()
+        assert image_cache.flush_pending_writes(timeout_s=10)
+        names = sorted(p.name for p in isolated_cache.iterdir())
+        assert sum(n.endswith(".jpg") for n in names) == 8  # 7 sized + the raw
+        assert ("c" * 40 + ".png") in names  # rounded: still PNG
+        assert ".jpeg-migrated" in names
+        # The converted files are real JPEGs of the same picture.
+        jpg = QImage(str(isolated_cache / ("a" * 39 + "0.jpg")))
+        assert not jpg.isNull() and jpg.width() == 32
+        assert abs(jpg.pixelColor(16, 16).blue() - 0x99) < 8
+
+    def test_marker_stops_a_rescan(self, qapp, isolated_cache):
+        (isolated_cache / ".jpeg-migrated").touch()
+        self._png(isolated_cache, "d" * 40 + ".png")
+        image_cache.convert_pngs_to_jpeg()
+        assert image_cache.flush_pending_writes(timeout_s=5)
+        assert (isolated_cache / ("d" * 40 + ".png")).exists()
+
+    def test_clear_stops_a_running_conversion(self, qapp, isolated_cache, monkeypatch):
+        monkeypatch.setattr(image_cache, "_MIGRATE_BATCH", 1)
+        for i in range(30):
+            self._png(isolated_cache, f"{'e' * 38}{i:02d}.png")
+        image_cache.convert_pngs_to_jpeg()
+        image_cache.clear()
+        assert image_cache.flush_pending_writes(timeout_s=5)
+        assert not any(p.suffix in (".png", ".jpg") for p in isolated_cache.iterdir())

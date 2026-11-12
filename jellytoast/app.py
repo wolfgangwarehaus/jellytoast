@@ -966,6 +966,11 @@ class JellytoastWindow(_NavMixin, _SessionMixin, _CastDispatcherMixin, _ShuffleP
         # the library, so opening it later is a stack flip, not a
         # 30-80ms widget-tree build. A beat after show so boot isn't slowed.
         QTimer.singleShot(1200, self._prebuild_now_playing)
+        # Old covers cached as PNG become JPEG, once, in the background
+        # (cheaper to read back — jellytoast.image_cache).
+        from jellytoast import image_cache
+
+        QTimer.singleShot(20000, image_cache.convert_pngs_to_jpeg)
         # Windows frameless: add the native sizing frame now the HWND exists
         # (deferred past show() — Qt 6.8+ re-runs native setup that would
         # clobber an earlier call, same as blur.apply). This is what makes

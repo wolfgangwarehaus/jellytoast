@@ -271,14 +271,25 @@ def build_engine(app, *, start_core: bool = True):
     # nothing, so the caller can fall back to the classic window cleanly.
     if start_core and engine.rootObjects():
         _start_core_and_attach(app, engine)
-        # Warm the visualizer's QtMultimedia once the UI has settled, so
-        # the first Now Playing doesn't pay ~1 s (more on a phone) for it.
-        from PySide6.QtCore import QTimer
-
-        QTimer.singleShot(4000, bridge["visualizer"].prewarm)
+        _schedule_idle_work(engine)
         if signed_in:
             bridge["albums"].reload()
     return engine
+
+
+def _schedule_idle_work(engine) -> None:
+    """Background jobs once the UI is up and the core is running (both
+    start paths: build_engine(start_core=True) and run()'s first frame)."""
+    from PySide6.QtCore import QTimer
+
+    from jellytoast import image_cache
+
+    # Warm the visualizer's QtMultimedia once the UI has settled, so the
+    # first Now Playing doesn't pay ~1 s (more on a phone) for it.
+    QTimer.singleShot(4000, engine._jt_keep[1]["visualizer"].prewarm)
+    # Old covers cached as PNG become JPEG, once, in the background
+    # (cheaper to read back while scrolling — jellytoast.image_cache).
+    QTimer.singleShot(20000, image_cache.convert_pngs_to_jpeg)
 
 
 def _start_core_and_attach(app, engine) -> None:
@@ -364,6 +375,7 @@ def run(app) -> "int | None":
     def _after_first_frame():
         _mark("quick: first frame rendered")
         _start_core_and_attach(app, engine)
+        _schedule_idle_work(engine)
 
     _FirstFrameRelay(win, _after_first_frame)
     if os.environ.get("JT_QML_RELOAD") == "1":
