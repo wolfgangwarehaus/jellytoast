@@ -40,3 +40,25 @@ def test_frosted_glass_starts_off_on_a_phone_but_a_choice_stays(qapp, isolated_s
     st.frosted = True  # chosen in Settings
     _apply_phone_frost_default()
     assert st.frosted is True  # stays
+
+
+def test_render_switch(monkeypatch):
+    """JT_RENDER picks Qt Quick's renderer; an exported Qt variable wins."""
+    from jellytoast import boot_env
+
+    for var in ("JT_RENDER", "QSG_RHI_BACKEND", "QT_QUICK_BACKEND"):
+        monkeypatch.delenv(var, raising=False)
+    assert boot_env._apply_render_backend() == "auto"
+    assert "QSG_RHI_BACKEND" not in __import__("os").environ
+
+    monkeypatch.setenv("JT_RENDER", "vulkan")
+    assert boot_env._apply_render_backend() == "vulkan"
+    assert __import__("os").environ["QSG_RHI_BACKEND"] == "vulkan"
+
+    monkeypatch.delenv("QSG_RHI_BACKEND")
+    monkeypatch.setenv("JT_RENDER", "software")
+    assert boot_env._apply_render_backend() == "software"
+    assert __import__("os").environ["QT_QUICK_BACKEND"] == "software"
+
+    monkeypatch.setenv("JT_RENDER", "vulkan")  # QT_QUICK_BACKEND already set
+    assert boot_env._apply_render_backend() == "env"

@@ -153,6 +153,27 @@ if _qt_plugin_added:
     )
 
 
+def _apply_render_backend() -> str:
+    """Pick Qt Quick's renderer before the app exists (the phone UI).
+
+    ``JT_RENDER`` = ``vulkan`` | ``opengl`` | ``software`` | ``auto`` (the
+    default: Qt's own pick — desktop OpenGL on Linux). An exported
+    ``QSG_RHI_BACKEND`` / ``QT_QUICK_BACKEND`` always wins. Measured on a
+    OnePlus 6T (bare 60 fps scene): OpenGL 18%, Vulkan 12.6%, software
+    39% (all on the UI thread, and shaders don't run — the UI falls back).
+    Returns what was chosen, for the log."""
+    choice = (os.environ.get("JT_RENDER") or "auto").strip().lower()
+    if os.environ.get("QSG_RHI_BACKEND") or os.environ.get("QT_QUICK_BACKEND"):
+        return "env"
+    if choice == "software":
+        os.environ["QT_QUICK_BACKEND"] = "software"
+    elif choice in ("vulkan", "opengl"):
+        os.environ["QSG_RHI_BACKEND"] = choice
+    else:
+        choice = "auto"
+    return choice
+
+
 def _setup_hidpi() -> None:
     """High-DPI scaffolding for Qt 6 / PySide6.
 

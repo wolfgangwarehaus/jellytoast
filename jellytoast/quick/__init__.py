@@ -374,6 +374,11 @@ def run(app) -> "int | None":
 
     def _after_first_frame():
         _mark("quick: first frame rendered")
+        try:
+            api = win.rendererInterface().graphicsApi()
+            logger.warning("renderer in use: %s", getattr(api, "name", api))
+        except Exception:
+            pass
         _start_core_and_attach(app, engine)
         _schedule_idle_work(engine)
 
@@ -442,6 +447,9 @@ def main() -> None:
     arm_stall_tracebacks()
     boot._enable_faulthandler()
     boot._setup_hidpi()
+    render = boot._apply_render_backend()
+    if render != "auto":
+        logger.warning("renderer: %s (JT_RENDER / QSG_RHI_BACKEND / QT_QUICK_BACKEND)", render)
     from jellytoast.settings import warm_keyring_async
 
     warm_keyring_async()

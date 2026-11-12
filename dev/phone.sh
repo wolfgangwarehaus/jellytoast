@@ -65,6 +65,8 @@ start_app() {
     # Profiling: PYTHONPERFSUPPORT=1 dev/phone.sh restart lets `perf` on the
     # phone name Python functions, not just the interpreter's C frames.
     [ -n "${PYTHONPERFSUPPORT:-}" ] && env_args="$env_args PYTHONPERFSUPPORT=1"
+    # Renderer trials: JT_RENDER=vulkan dev/phone.sh restart (boot_env).
+    [ -n "${JT_RENDER:-}" ] && env_args="$env_args JT_RENDER=$JT_RENDER"
     # A user service, so it lives in the Plasma session (WAYLAND_DISPLAY etc.
     # come from the user manager) and its stderr — QML warnings — lands in
     # the journal for `log`.
