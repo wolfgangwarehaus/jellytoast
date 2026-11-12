@@ -527,8 +527,12 @@ class MprisService(QObject):
 
     @Slot(int)
     def _on_position(self, ms: int):
+        # Store it directly, no hop to the D-Bus loop: update_position only
+        # assigns an int that clients poll (Position emits no signal), and
+        # an attribute assignment is atomic under the GIL. The hop cost a
+        # closure, a lock and a loop wakeup on every tick (2026-11-11).
         if self._player:
-            self._schedule(lambda: self._player.update_position(ms))
+            self._player.update_position(ms)
 
     @Slot(int)
     def _on_seek_requested(self, ms: int):

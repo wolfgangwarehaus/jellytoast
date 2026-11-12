@@ -308,6 +308,7 @@ class MpvController(_CastTransportMixin, QObject):
         # Replaces the old 10s wall-clock timer that double-reported
         # during pause and lagged the actual playhead by up to 10s.
         self._last_reported_position_ms = -1
+        self._last_saved_position_ms = -1
 
         # Per-play session bookkeeping for Jellyfin's Sessions/Playing
         # reports. Jellyfin pairs Start → Progress → Stop calls by the
@@ -486,7 +487,8 @@ class MpvController(_CastTransportMixin, QObject):
             audio_display="no",  # no album-art on its own video output
             hwdec="auto-safe",
             cache="yes",
-            demuxer_max_bytes="100MiB",
+            demuxer_max_bytes=self.DEMUXER_MAX_BYTES,
+            demuxer_max_back_bytes=self.DEMUXER_MAX_BACK_BYTES,
             volume=self.settings.volume if volume is None else int(volume),
             replaygain=self.settings.replaygain,
             replaygain_clip="no",
@@ -655,12 +657,22 @@ class MpvController(_CastTransportMixin, QObject):
             return
         ids.add(id(handle))
 
+        # time-pos changes many times a second; each change was a queued hop
+        # to the GUI thread running every position_updated slot. Pass one
+        # on per POSITION_STEP_MS of movement, or on any backward jump (a
+        # seek back, a new track) — crossfade and the sleep fade need no
+        # finer (2026-11-11, phone CPU). Runs on mpv's thread.
+        last = [-(10**9)]
+
         @handle.property_observer("time-pos")
         def _on_time(_name, value):
             if handle is not self._mpv:
                 return
             if value is not None:
-                self._emit_position.emit(int(value * 1000))
+                ms = int(value * 1000)
+                if ms < last[0] or ms - last[0] >= self.POSITION_STEP_MS:
+                    last[0] = ms
+                    self._emit_position.emit(ms)
 
         @handle.property_observer("duration")
         def _on_dur(_name, value):
@@ -739,6 +751,11 @@ class MpvController(_CastTransportMixin, QObject):
         self.bus.eq_changed.connect(self.apply_eq)
         self.bus.audio_exclusive_changed.connect(self.set_audio_exclusive)
         self.bus.audio_output_device_changed.connect(self.set_audio_output_device)
+        # Cached per-tick crossfade check (_crossfade_possible): re-read
+        # after either setting changes.
+        self._crossfade_possible_cache = None
+        self.bus.crossfade_changed.connect(self._forget_crossfade_possible)
+        self.bus.audio_output_device_changed.connect(self._forget_crossfade_possible)
         # Re-apply the EQ filter at the head of every new track —
         # mpv's filter graph survives loadfile-replace in current
         # builds, but the `gapless_audio=weak` path occasionally
@@ -1204,6 +1221,7 @@ class MpvController(_CastTransportMixin, QObject):
             return
         if self._mpv is None:
             return
+        self._persist_position()
         self._abort_crossfade()
         try:
             self._mpv.stop()
@@ -1225,16 +1243,9 @@ class MpvController(_CastTransportMixin, QObject):
         when the user hasn't enabled crossfade in Settings, a cast is
         active (the research doc §2 calls this out: crossfade is
         local-playback only), or mpv isn't available."""
-        if not self.settings.crossfade_enabled:
+        if not self._crossfade_possible():
             return None
         if self._cast_active():
-            return None
-        # Raw ALSA (hw:) output is exclusive by nature — one open at a
-        # time. A fade needs BOTH handles playing through the overlap,
-        # so the sibling's open would fail mid-fade and kill the
-        # incoming track. Route those users through the ordinary
-        # gapless path instead (docs/research/audio_output_routing.md).
-        if self.settings.audio_output_device.startswith("alsa/"):
             return None
         if self._mpv is None:
             return None
@@ -1250,6 +1261,29 @@ class MpvController(_CastTransportMixin, QObject):
                 parent=self,
             )
         return self._crossfader
+
+    def _crossfade_possible(self) -> bool:
+        """Crossfade on in Settings, and an output that can take a second
+        stream. Called on every position tick, so cached: QSettings reads
+        aren't free (each crosses into Qt and converts a QVariant). The
+        cache is dropped when either setting announces a change on the
+        bus, and re-read on the next tick.
+
+        Raw ALSA (hw:) output is exclusive by nature — one open at a time.
+        A fade needs BOTH handles playing through the overlap, so the
+        sibling's open would fail mid-fade and kill the incoming track.
+        Those users get the ordinary gapless path instead
+        (docs/research/audio_output_routing.md)."""
+        cached = getattr(self, "_crossfade_possible_cache", None)
+        if cached is None:
+            cached = bool(self.settings.crossfade_enabled) and not (
+                self.settings.audio_output_device.startswith("alsa/")
+            )
+            self._crossfade_possible_cache = cached
+        return cached
+
+    def _forget_crossfade_possible(self, *_args) -> None:
+        self._crossfade_possible_cache = None
 
     def _swap_active_handle(self, new_handle) -> None:
         """Crossfader-driven swap. The new handle is already playing the
@@ -2368,6 +2402,17 @@ class MpvController(_CastTransportMixin, QObject):
     # ── Property observer slots (run on Qt thread) ──────────────────────────
 
     PROGRESS_REPORT_DELTA_MS = 5_000
+    # mpv's stream cache: ahead of the play position, and kept behind it for
+    # seeking back (mpv's own default behind is 50 MiB). A FLAC fits whole;
+    # the phone UI lowers both (quick/__init__.py _apply_phone_budgets).
+    DEMUXER_MAX_BYTES = "100MiB"
+    DEMUXER_MAX_BACK_BYTES = "50MiB"
+    # How far playback moves between resume-position saves (plus a save on
+    # pause / stop / quit).
+    RESUME_SAVE_DELTA_MS = 30_000
+    # Smallest forward step of mpv's time-pos passed on as a position update
+    # (see _attach_handle_observers).
+    POSITION_STEP_MS = 100
 
     @Slot(int)
     def _on_position(self, ms: int):
@@ -2376,8 +2421,7 @@ class MpvController(_CastTransportMixin, QObject):
         self.bus.position_updated.emit(ms)
         # Forward to Jellyfin only when the head has moved a noticeable
         # chunk — and reset the anchor on backwards jumps (seek) so the
-        # next forward step still gates correctly. Persist resume
-        # position on the same gate so disk writes stay 5s-paced.
+        # next forward step still gates correctly.
         prev = self._last_reported_position_ms
         if prev < 0 or abs(ms - prev) >= self.PROGRESS_REPORT_DELTA_MS:
             self._last_reported_position_ms = ms
@@ -2389,9 +2433,13 @@ class MpvController(_CastTransportMixin, QObject):
             # moves only.
             if prev < 0 or (ms - prev) >= self.PROGRESS_REPORT_DELTA_MS:
                 self._report_progress()
-            if np.item_id:
-                self.settings.saved_position_ms = ms
-                self.settings.saved_position_item_id = np.item_id
+        # The resume position: every RESUME_SAVE_DELTA_MS of movement (any
+        # direction), plus on pause / stop / quit (_persist_position). Each
+        # write rewrites the whole settings file on this thread — it was
+        # every 5 s (2026-11-11).
+        saved = getattr(self, "_last_saved_position_ms", -1)
+        if np.item_id and (saved < 0 or abs(ms - saved) >= self.RESUME_SAVE_DELTA_MS):
+            self._persist_position(ms)
         cf = self._ensure_crossfader()
         # When an end-of-track sleep timer is pending, the current track must
         # play out and the queue stop — NOT crossfade into the next track.
@@ -2405,6 +2453,20 @@ class MpvController(_CastTransportMixin, QObject):
             duration_ms = int(np.duration or self._current_duration_ms or 0)
             cf.on_position(ms, duration_ms)
         self._arm_sleep_eot_fade_if_due(ms, np)
+
+    def _persist_position(self, ms: Optional[int] = None) -> None:
+        """Save where the current track is, for resume after a restart."""
+        np = get_now_playing()
+        if not np.item_id:
+            return
+        if ms is None:
+            ms = int(np.position or 0)
+        self._last_saved_position_ms = int(ms)
+        try:
+            self.settings.saved_position_ms = int(ms)
+            self.settings.saved_position_item_id = np.item_id
+        except Exception:
+            logger.debug("couldn't save the resume position", exc_info=True)
 
     def _arm_sleep_eot_fade_if_due(self, ms: int, np) -> None:
         """When the sleep timer has fired and we're waiting for the
@@ -2471,6 +2533,7 @@ class MpvController(_CastTransportMixin, QObject):
             if not path:
                 return
         if paused:
+            self._persist_position()  # paused: keep the exact spot
             self.bus.playback_paused.emit()
         else:
             self.bus.playback_resumed.emit()
@@ -2668,6 +2731,7 @@ class MpvController(_CastTransportMixin, QObject):
     # ── Cleanup ─────────────────────────────────────────────────────────────
 
     def shutdown(self):
+        self._persist_position()  # quitting: keep the exact spot
         if self._crossfader is not None:
             try:
                 self._crossfader.shutdown()

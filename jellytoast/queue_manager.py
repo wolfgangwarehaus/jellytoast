@@ -638,6 +638,13 @@ class QueueManager(QObject):
             return self._q.original_items[self._q.play_order[0]]
         return None
 
+    def next_now_playing(self) -> Optional[NowPlaying]:
+        """What plays after the current track (a NowPlaying, or None) —
+        for consumers that start late and missed the last
+        ``queue_prefetch_request`` (the phone's visualizer)."""
+        item = self._peek_next_item()
+        return self._build_now_playing(item) if item else None
+
     def _emit_prefetch(self):
         """Emit the next-track NowPlaying (or None) so MpvController can
         keep mpv's playlist primed for gapless transitions. Cheap to
@@ -818,7 +825,18 @@ class QueueManager(QObject):
         }
 
         def _fetch():
-            return self._radio_fetch_batch(seed_kind, seed_id, genre_name, offset)
+            batch = self._radio_fetch_batch(seed_kind, seed_id, genre_name, offset)
+            if not batch:
+                # Empty primary path — the random-library fallback (§5.3),
+                # here on the worker: it used to run in _on_refill_result,
+                # a blocking network call on the GUI thread. Subsonic
+                # ignores an empty parent id; Jellyfin then scopes to all
+                # libraries.
+                try:
+                    batch = list(get_provider().get_random_audio_items("", limit=_RADIO_REFILL_BATCH))
+                except Exception:
+                    batch = []
+            return batch
 
         gen = self._refill_gen
         async_io.run_async(
@@ -852,9 +870,8 @@ class QueueManager(QObject):
         gen: int = 0,
     ) -> None:
         """Provider call returned (on GUI thread). Dedupe, append, trim,
-        emit. If the batch is empty, fall back to a random-library
-        scoop scoped to the seed's library; if that's also empty, fire
-        ``radio_exhausted`` and stop.
+        emit. An empty batch means the random-library fallback (tried on
+        the worker) was empty too: fire ``radio_exhausted`` and stop.
 
         ``gen`` is the refill-generation token captured at dispatch
         time. A clear() between dispatch and callback will have bumped
@@ -865,19 +882,11 @@ class QueueManager(QObject):
         if gen != self._refill_gen:
             return
         if not batch:
-            # Empty primary path — try the random-library fallback (§5.3).
-            # Subsonic ignores parent_id when empty; Jellyfin scopes by
-            # the seed's parent library if we had it cached, but we
-            # don't track that here — empty parent works on both.
-            try:
-                fallback = list(get_provider().get_random_audio_items("", limit=_RADIO_REFILL_BATCH))
-            except Exception:
-                fallback = []
-            if not fallback:
-                self._refilling = False
-                self.bus.radio_exhausted.emit()
-                return
-            batch = fallback
+            # Both the primary path and the random-library fallback (run
+            # on the worker, see _maybe_refill_radio) came back empty.
+            self._refilling = False
+            self.bus.radio_exhausted.emit()
+            return
         # Dedupe against ids already played AND ids currently in the
         # queue. Order-preserving so the provider's intended sequence
         # survives. Empty ids (malformed items) get dropped.
