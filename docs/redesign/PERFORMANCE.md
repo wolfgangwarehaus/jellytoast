@@ -156,6 +156,22 @@ Benefit is for the phone; effort / risk are rough.
 4. The backend switch + auto fallback (§3.1–3.3), then the Vulkan trial.
 5. The rest, measured one at a time on the 6T.
 
+## 6b. Scrolling (album grid, 2026-11-11)
+
+Scrolling into uncached and cached albums on the 6T, whole app:
+
+| Build | Total | Notes |
+|---|---|---|
+| Start | ~200% | 75% of samples in `image_cache` PNG writes (zlib), 8 pool threads |
+| One low-priority writer, raw → JPEG | 150% | writer saturated: sized copies still PNG |
+| Opaque sized copies → JPEG, old cache converted | 128% | reads now JPEG; decoding the full-size raw for every tile |
+| **Exact-size copy looked up before the raw** | **96.5%** | no writes or scaling while scrolling cached covers |
+
+The raw-first lookup (`ui_helpers.load_image_async._disk_lookup`) decoded
+the up-to-1280 px original for every tile, smooth-scaled it on the GUI
+thread and wrote the sized copy again. What's left is spread out: UI thread
+~31% (Python + QML), render ~25% + GPU driver ~12%, small JPEG decodes.
+
 ## 7. How to measure
 
 - CPU per thread: `top -H -p $(pgrep -f "python3 -m jellytoast")` on the

@@ -1573,14 +1573,19 @@ def load_image_async(
     # thread. A miss falls through to the original offline-gate +
     # network path via the continuation below.
     def _disk_lookup():
+        # The exact copy first: it's this size already, small to decode,
+        # and needs no scaling or re-save. Raw first decoded the full-size
+        # original (up to 1280 px) for every tile, smooth-scaled it on the
+        # GUI thread and wrote the copy AGAIN — scrolling a cached grid on
+        # a phone spent most of its CPU there (2026-11-11).
+        img = _disk_image_cache.get_image(cache_key)
+        if img is not None:
+            return ("exact", img)
         raw = _disk_image_cache.get_raw(sem_key)
         if raw is not None and _raw_covers_target(
             raw.width(), raw.height(), target_w, target_h
         ):
             return ("raw", raw)
-        img = _disk_image_cache.get_image(cache_key)
-        if img is not None:
-            return ("exact", img)
         return None
 
     def _on_disk_result(result):

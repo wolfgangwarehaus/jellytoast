@@ -748,3 +748,33 @@ class TestArtVersionKeying:
         )
         assert np.art_tag == "al-alb1_deadbeef"
         assert uih.np_art_stem(np) == "alb1@al-alb1_deadbeef"
+
+
+def test_an_exact_copy_on_disk_is_served_as_is(qapp, monkeypatch):
+    """A tile whose exact-size copy is on disk gets it directly: the
+    full-size original isn't decoded, nothing is scaled, nothing is
+    written again (raw-first did all three per tile while scrolling)."""
+    from PySide6.QtGui import QColor, QImage
+
+    import jellytoast.async_io as aio
+
+    monkeypatch.setattr(
+        aio,
+        "run_async",
+        lambda fn, *a, on_result=None, on_error=None, **k: (
+            on_result(fn()) if on_result else fn()
+        ),
+    )
+    exact = QImage(64, 64, QImage.Format.Format_RGB32)
+    exact.fill(QColor("#336699"))
+    calls = []
+    monkeypatch.setattr(uih._disk_image_cache, "get_image", lambda *a, **k: exact)
+    monkeypatch.setattr(uih._disk_image_cache, "get_raw", lambda *a, **k: calls.append("raw"))
+    monkeypatch.setattr(uih._disk_image_cache, "put", lambda *a, **k: calls.append("put"))
+    monkeypatch.setattr(uih, "_derive_pixmap", lambda *a, **k: calls.append("derive"))
+    got = []
+    uih._image_cache.clear()
+    uih.load_image_async("exact-test|tile", "http://x/cover", 64, 64, got.append)
+    assert len(got) == 1 and got[0].width() == 64
+    assert calls == []
+    uih._image_cache.clear()
