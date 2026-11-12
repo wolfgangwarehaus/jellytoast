@@ -66,7 +66,8 @@ Item {
                     width: col.width
                     // (Not `rail.visible`: a child's visible reads false
                     // while its parent is hidden, so that never comes back.)
-                    visible: lib.count > 0 || lib.loading
+                    // `lib` is torn down first on quit: guard the read.
+                    visible: lib ? (lib.count > 0 || lib.loading) : false
                     height: visible ? rail.implicitHeight : 0
                 Column {
                     id: rail

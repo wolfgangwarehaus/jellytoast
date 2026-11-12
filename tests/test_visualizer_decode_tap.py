@@ -806,3 +806,22 @@ def test_spool_clears_leftovers_and_cleans_up_failed_downloads(tmp_path):
     import os
 
     assert not os.path.exists(path)
+
+
+def test_fetch_ahead_limit_is_larger_for_file_bodies(qapp, monkeypatch, fake_net, tmp_path):
+    """In RAM a body fetched ahead stops at 48 MB; held in files (the phone)
+    a hi-res track still gets fetched ahead."""
+    import jellytoast.visualizer as vis
+
+    monkeypatch.setattr(vis, "_PREFETCH_MAX_BYTES", 10)
+    monkeypatch.setattr(vis, "_PREFETCH_MAX_FILE_BYTES", 100)
+    t, _starts = _tap_with_body(qapp, monkeypatch)
+    t.prefetch_next("http://srv/b.flac")
+    fake_net[0].finish(b"x" * 50)  # over the RAM cap
+    assert t._next_body is None
+
+    monkeypatch.setattr(vis.QtDecodeTap, "SPOOL_DIR", str(tmp_path))
+    t2, _ = _tap_with_body(qapp, monkeypatch)
+    t2.prefetch_next("http://srv/c.flac")
+    fake_net[-1].finish(b"x" * 50)  # under the file cap
+    assert isinstance(t2._next_body, vis._FileBody) and t2._next_body.size() == 50

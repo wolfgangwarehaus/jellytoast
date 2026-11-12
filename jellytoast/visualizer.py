@@ -328,6 +328,10 @@ _MM_WARM = False
 # Largest compressed body fetched speculatively while the visualizer is
 # hidden (typical FLAC ~25-40 MB). Bigger ones wait for the real start().
 _PREFETCH_MAX_BYTES = 48 * 1024 * 1024
+# The same cap when bodies are files (QtDecodeTap.SPOOL_DIR, the phone UI):
+# disk, not RAM, so hi-res tracks (an 84 MB FLAC was seen) get fetched
+# ahead too. Still bounded: a pathological stream mustn't fill the disk.
+_PREFETCH_MAX_FILE_BYTES = 512 * 1024 * 1024
 
 
 def prewarm_multimedia() -> None:
@@ -762,7 +766,7 @@ class QtDecodeTap(QObject):
 
         def _accumulate():
             spool.extend(reply.readAll())
-            if not self._started and len(spool) > _PREFETCH_MAX_BYTES:
+            if not self._started and len(spool) > self._prefetch_cap():
                 # Too big to hold speculatively; the real start() will
                 # fetch it (abort() ends in finished(error) → ignored below).
                 self._prefetch_gave_up = True
@@ -834,6 +838,11 @@ class QtDecodeTap(QObject):
 
     # ── next-track body ─────────────────────────────────────────────
 
+    def _prefetch_cap(self) -> int:
+        """How big a body may get when fetched ahead (not for the playing
+        track): small in RAM, larger when bodies are files."""
+        return _PREFETCH_MAX_FILE_BYTES if self.SPOOL_DIR else _PREFETCH_MAX_BYTES
+
     def prefetch_next(self, url: str, key: str = "") -> None:
         """The queue's next track (``""``: none), ``key`` its id. Fetched
         once the current body is in, so it never slows the current
@@ -885,7 +894,7 @@ class QtDecodeTap(QObject):
 
         def _accumulate():
             spool.extend(reply.readAll())
-            if len(spool) > _PREFETCH_MAX_BYTES:
+            if len(spool) > self._prefetch_cap():
                 reply.abort()  # too big to hold ahead; fetched when it plays
 
         def _complete():
@@ -901,7 +910,7 @@ class QtDecodeTap(QObject):
             ok = (
                 reply.error() == QNetworkReply.NetworkError.NoError
                 and spool
-                and len(spool) <= _PREFETCH_MAX_BYTES
+                and len(spool) <= self._prefetch_cap()
             )
             if not ok:
                 spool.discard()
