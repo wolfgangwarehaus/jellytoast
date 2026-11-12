@@ -407,6 +407,15 @@ class Prefs(QObject):
         """Back to the classic (Widgets) interface from next launch."""
         _settings().phone_ui_quick = False
 
+    @Slot()
+    def quitApp(self) -> None:  # noqa: N802
+        """Fully close: closing the window while music plays only hides it
+        (see _CloseToBackground), so this is the way out. aboutToQuit runs
+        the usual cleanup (queue flush, cast, audio)."""
+        from PySide6.QtCore import QCoreApplication
+
+        QCoreApplication.quit()
+
     @Slot(result=str)
     def version(self) -> str:
         try:

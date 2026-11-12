@@ -82,7 +82,7 @@ Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 48
                 color: theme.text
-                placeholderTextColor: theme.textFaint
+                placeholderTextColor: theme.terminal ? theme.textDim : theme.textFaint
                 font.pixelSize: theme.px(16)
                 leftPadding: 16
                 background: Rectangle {

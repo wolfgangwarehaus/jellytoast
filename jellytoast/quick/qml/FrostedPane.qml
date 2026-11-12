@@ -17,8 +17,10 @@ Item {
     // Bind to anything that moves the pane without moving its own x / y (a
     // sheet sliding in) so the sampled region follows it.
     property real track: 0
-    // Settings → Frosted glass off: a solid pane (no blur work at all).
+    // Settings → Frosted glass off, or no GPU (Qt Quick's software renderer
+    // can't blur): a solid pane, no blur work at all.
     readonly property bool live: pane.behind !== null && prefs.frosted
+                                 && GraphicsInfo.api !== GraphicsInfo.Software
 
     readonly property rect region: {
         // Re-evaluate when any of these change.
@@ -46,7 +48,7 @@ Item {
         id: mask
         anchors.fill: parent
         radius: pane.radius
-        layer.enabled: true
+        layer.enabled: pane.live && pane.radius > 0  // only the blur's mask uses it
         visible: false
     }
     // Opaque base: the pages have no fill of their own, so without it the

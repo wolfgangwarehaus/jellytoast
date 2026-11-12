@@ -14,14 +14,29 @@ Item {
     property string title: qsTr("Home")
     readonly property bool loading: false
     signal openItem(string kind, var item)
-    // What the rails' edge fades blend into: the block's fill under the
-    // terminal look, the page otherwise.
-    readonly property color railFill: theme.terminal ? theme.panel : theme.background
+    // What the rails' edge fades blend into: the page's ground (blocks have
+    // no fill of their own under the terminal look).
+    readonly property color railFill: theme.background
+
+    // Terminal look: Home is one block joined to the chrome, its rails
+    // named by quiet lowercase labels — like the desktop's Home.
+    BlockFrame {
+        id: frame
+        objectName: "homeFrame"
+        insetTop: page.insetTop
+        insetBottom: page.insetBottom
+        title: qsTr("home")
+    }
 
     Flickable {
         id: flick
         anchors.fill: parent
-        contentHeight: page.insetTop + col.implicitHeight + 24 + page.insetBottom
+        anchors.topMargin: theme.terminal ? frame.contentTop : 0
+        anchors.bottomMargin: theme.terminal ? frame.contentBottom : 0
+        anchors.leftMargin: frame.contentSide
+        anchors.rightMargin: frame.contentSide
+        contentHeight: theme.terminal ? col.implicitHeight + 12
+                                      : page.insetTop + col.implicitHeight + 24 + page.insetBottom
         boundsBehavior: Flickable.DragAndOvershootBounds
         maximumFlickVelocity: theme.scrollMaxVelocity
         flickDeceleration: theme.scrollDeceleration
@@ -30,9 +45,9 @@ Item {
 
         Column {
             id: col
-            y: page.insetTop
+            y: theme.terminal ? 0 : page.insetTop
             width: flick.width
-            spacing: 8
+            spacing: theme.terminal ? 4 : 8
             topPadding: 4
 
             // (Shuffle my library lives in the ⋮ menu — "Shuffle all".)
@@ -44,46 +59,35 @@ Item {
                     { kind: "favAlbums", label: qsTr("Favorites") },
                     { kind: "random", label: qsTr("Something different") }
                 ]
-                // Terminal look: each rail is a block (the heading sits inside it). The block is a
-                // sibling of the rail's column, not a child: a child anchored
-                // to the column it sizes is a loop (Home came up blank).
                 delegate: Item {
                     id: railBox
+                    objectName: "rail_box_" + modelData.kind
                     required property var modelData
-                    x: theme.terminal ? 8 : 0
-                    width: col.width - (theme.terminal ? 16 : 0)
+                    width: col.width
                     // (Not `rail.visible`: a child's visible reads false
                     // while its parent is hidden, so that never comes back.)
                     visible: lib.count > 0 || lib.loading
                     height: visible ? rail.implicitHeight : 0
-                    Panel {
-                        objectName: "rail_panel_" + railBox.modelData.kind
-                        visible: theme.terminal
-                        anchors.fill: parent
-                        z: -1
-                        title: railBox.modelData.label.toLowerCase()
-                    }
                 Column {
                     id: rail
                     readonly property var modelData: railBox.modelData
-                    // Inside the block's 1 px line, so the rail never paints over it.
-                    x: theme.terminal ? 1 : 0
-                    width: parent.width - (theme.terminal ? 2 : 0)
+                    width: parent.width
                     spacing: 6
                     topPadding: 0
-                    bottomPadding: theme.terminal ? 10 : 0
+                    bottomPadding: theme.terminal ? 6 : 0
                     LibraryModel { id: lib; kind: rail.modelData.kind }
                     Component.onCompleted: lib.reload()
 
                     Label {
                         // Lined up with the tiles below it. The terminal look
                         // has no block labels, so the rail names itself here.
+                        objectName: "rail_label_" + rail.modelData.kind
                         leftPadding: Math.round(row.centredX)
                         topPadding: 10
                         text: theme.terminal ? rail.modelData.label.toLowerCase() : rail.modelData.label
                         color: theme.terminal ? theme.textDim : theme.text
                         font.pixelSize: theme.terminal ? theme.sizeLabel : theme.px(17)
-                        font.weight: Font.DemiBold
+                        font.weight: theme.terminal ? Font.Normal : Font.DemiBold
                     }
                     ListView {
                         flickDeceleration: theme.scrollDeceleration
@@ -185,6 +189,7 @@ Item {
                                 }
                                 Label {
                                     width: parent.width
+                                    horizontalAlignment: theme.terminal ? Text.AlignHCenter : Text.AlignLeft
                                     text: tile.name
                                     color: theme.text
                                     elide: Text.ElideRight
@@ -193,6 +198,7 @@ Item {
                                 }
                                 Label {
                                     width: parent.width
+                                    horizontalAlignment: theme.terminal ? Text.AlignHCenter : Text.AlignLeft
                                     text: tile.subtitle
                                     color: theme.textDim
                                     elide: Text.ElideRight

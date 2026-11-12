@@ -13,15 +13,34 @@ Item {
     property string title: qsTr("Settings")
     readonly property bool loading: false
 
+    // A section heading. Terminal look: like the desktop's settings — the
+    // page is one block cut into sections, each title centred in
+    // `┤ name ├` with a 1 px line above it closing the section before
+    // (`rule: false` on the first).
     component Heading: Label {
+        id: heading
+        property bool rule: true
         Layout.fillWidth: true
-        Layout.topMargin: 18
-        leftPadding: 24
+        Layout.topMargin: theme.terminal ? (rule ? 14 : 0) : 18
+        leftPadding: theme.terminal ? 0 : 24
+        topPadding: theme.terminal ? 10 : 0
+        bottomPadding: theme.terminal ? 4 : 0
+        horizontalAlignment: theme.terminal ? Text.AlignHCenter : Text.AlignLeft
         color: theme.textDim
-        font.pixelSize: theme.px(12)
-        font.weight: Font.DemiBold
+        // Terminal look: the section titles run bigger than their rows.
+        font.pixelSize: theme.terminal ? theme.px(16) : theme.px(12)
+        font.weight: theme.terminal ? Font.Normal : Font.DemiBold
         font.letterSpacing: theme.terminal ? 0 : 1
         font.capitalization: theme.terminal ? Font.AllLowercase : Font.MixedCase
+        property string name
+        text: theme.terminal ? "┤ " + name + " ├" : name
+        Rectangle {
+            visible: theme.terminal && heading.rule
+            anchors.top: parent.top
+            width: parent.width
+            height: 1
+            color: theme.line
+        }
     }
 
     // A row showing a choice; tap to pick from `options` ({label, value}).
@@ -37,11 +56,11 @@ Item {
         hoverEnabled: false
         background: Rectangle { color: theme.text; opacity: choice.pressed ? 0.08 : 0 }
         contentItem: RowLayout {
-            Label { text: choice.label; color: theme.text; font.pixelSize: theme.px(16); Layout.fillWidth: true; leftPadding: 4 }
+            Label { text: choice.label; color: theme.text; font.pixelSize: theme.terminal ? theme.px(14) : theme.px(16); Layout.fillWidth: true; leftPadding: 4 }
             Label {
                 text: (choice.options.find(o => o.value === choice.value) || { label: choice.value }).label
                 color: theme.textDim
-                font.pixelSize: theme.px(15)
+                font.pixelSize: theme.terminal ? theme.px(13) : theme.px(15)
             }
             Icon { name: "chevron_down"; tint: theme.textDim; size: 16 }
         }
@@ -71,6 +90,7 @@ Item {
     }
 
     Flickable {
+        objectName: "settingsFlick"
         flickDeceleration: theme.scrollDeceleration
         pressDelay: 100  // a scroll that starts at once never "presses" the item under it
         maximumFlickVelocity: theme.scrollMaxVelocity
@@ -89,19 +109,21 @@ Item {
             width: parent.width
             spacing: 0
 
-            Heading { text: qsTr("ACCOUNT") }
+            Heading { name: qsTr("ACCOUNT"); rule: false }
             Label {
                 Layout.fillWidth: true
                 leftPadding: 24; rightPadding: 24; topPadding: 8
+                horizontalAlignment: theme.terminal ? Text.AlignHCenter : Text.AlignLeft
                 text: session.username
                 color: theme.text
-                font.pixelSize: theme.px(17)
+                font.pixelSize: theme.terminal ? theme.px(14) : theme.px(17)
                 font.weight: Font.Medium
                 elide: Text.ElideRight
             }
             Label {
                 Layout.fillWidth: true
                 leftPadding: 24; rightPadding: 24; bottomPadding: 12
+                horizontalAlignment: theme.terminal ? Text.AlignHCenter : Text.AlignLeft
                 text: (session.serverKind === "subsonic" ? "Navidrome / Subsonic" : "Jellyfin") + " · " + session.serverUrl
                 color: theme.textDim
                 font.pixelSize: theme.px(13)
@@ -109,13 +131,16 @@ Item {
             }
             PillButton {
                 objectName: "signOutButton"
-                Layout.leftMargin: 24
+                // Terminal look: centred under the section's title, a step smaller.
+                Layout.alignment: theme.terminal ? Qt.AlignHCenter : Qt.AlignLeft
+                Layout.leftMargin: theme.terminal ? 0 : 24
+                textSize: theme.terminal ? theme.px(13) : 15
                 text: qsTr("Sign out")
                 bracket: true
                 onClicked: confirm.open()
             }
 
-            Heading { text: qsTr("LOOK") }
+            Heading { name: qsTr("LOOK") }
             ChoiceRow {
                 objectName: "lookRow"
                 Layout.leftMargin: 8; Layout.rightMargin: 8
@@ -203,10 +228,23 @@ Item {
                 Layout.leftMargin: 8; Layout.rightMargin: 8
                 text: qsTr("Frosted glass")
                 checked: prefs.frosted
+                // Blur needs a GPU renderer; without one the panes are solid
+                // whatever this says (the line below explains).
+                enabled: GraphicsInfo.api !== GraphicsInfo.Software
                 onToggled: prefs.setFrosted(checked)
             }
+            Label {
+                objectName: "frostNeedsGpu"
+                Layout.fillWidth: true
+                leftPadding: 24; rightPadding: 24
+                visible: GraphicsInfo.api === GraphicsInfo.Software
+                wrapMode: Text.WordWrap
+                text: qsTr("Frosted glass needs a GPU. This device is drawing without one, so panes are solid.")
+                color: theme.textDim
+                font.pixelSize: theme.px(12)
+            }
 
-            Heading { text: qsTr("PLAYBACK") }
+            Heading { name: qsTr("PLAYBACK") }
             ChoiceRow {
                 objectName: "qualityRow"
                 Layout.leftMargin: 8; Layout.rightMargin: 8
@@ -247,7 +285,7 @@ Item {
                 font.pixelSize: theme.px(12)
             }
 
-            Heading { text: qsTr("SOUND") }
+            Heading { name: qsTr("SOUND") }
             Label {
                 Layout.fillWidth: true
                 leftPadding: 24; rightPadding: 24
@@ -349,7 +387,7 @@ Item {
                 onPicked: v => prefs.setLyricsSize(v)
             }
 
-            Heading { text: qsTr("SCROBBLING") }
+            Heading { name: qsTr("SCROBBLING") }
             // Last.fm
             RowLayout {
                 Layout.fillWidth: true
@@ -358,7 +396,7 @@ Item {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 1
-                    Label { Layout.fillWidth: true; text: "Last.fm"; color: theme.text; font.pixelSize: theme.px(16) }
+                    Label { Layout.fillWidth: true; text: "Last.fm"; color: theme.text; font.pixelSize: theme.terminal ? theme.px(14) : theme.px(16) }
                     Label {
                         Layout.fillWidth: true
                         visible: text !== ""
@@ -386,7 +424,7 @@ Item {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 1
-                    Label { Layout.fillWidth: true; text: "ListenBrainz"; color: theme.text; font.pixelSize: theme.px(16) }
+                    Label { Layout.fillWidth: true; text: "ListenBrainz"; color: theme.text; font.pixelSize: theme.terminal ? theme.px(14) : theme.px(16) }
                     Label {
                         Layout.fillWidth: true
                         visible: text !== ""
@@ -416,7 +454,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 44
                     placeholderText: qsTr("User token (listenbrainz.org/settings)")
-                    placeholderTextColor: theme.textFaint
+                    placeholderTextColor: theme.terminal ? theme.textDim : theme.textFaint
                     color: theme.text
                     font.pixelSize: theme.px(14)
                     leftPadding: 12
@@ -439,7 +477,7 @@ Item {
                 }
             }
 
-            Heading { text: qsTr("OFFLINE") }
+            Heading { name: qsTr("OFFLINE") }
             SwitchRow {
                 objectName: "offlineModeSwitch"
                 Layout.fillWidth: true
@@ -457,7 +495,7 @@ Item {
                 onToggled: prefs.setWifiOnly(checked)
             }
 
-            Heading { text: qsTr("CASTING") }
+            Heading { name: qsTr("CASTING") }
             Repeater {
                 model: prefs.castTypes
                 SwitchRow {
@@ -471,8 +509,9 @@ Item {
                 }
             }
 
-            Heading { text: qsTr("INTERFACE") }
+            Heading { name: qsTr("INTERFACE") }
             Label {
+                horizontalAlignment: theme.terminal ? Text.AlignHCenter : Text.AlignLeft
                 Layout.fillWidth: true
                 leftPadding: 24; rightPadding: 24; topPadding: 6
                 wrapMode: Text.WordWrap
@@ -482,7 +521,10 @@ Item {
             }
             PillButton {
                 objectName: "classicUiButton"
-                Layout.leftMargin: 24
+                // Terminal look: centred under the section's title, a step smaller.
+                Layout.alignment: theme.terminal ? Qt.AlignHCenter : Qt.AlignLeft
+                Layout.leftMargin: theme.terminal ? 0 : 24
+                textSize: theme.terminal ? theme.px(13) : 15
                 Layout.topMargin: 8
                 text: qsTr("Use the classic interface")
                 bracket: true
@@ -491,8 +533,28 @@ Item {
                     toast.show(qsTr("Restart jellytoast to switch"))
                 }
             }
+            Label {
+                horizontalAlignment: theme.terminal ? Text.AlignHCenter : Text.AlignLeft
+                Layout.fillWidth: true
+                leftPadding: 24; rightPadding: 24; topPadding: 14
+                wrapMode: Text.WordWrap
+                text: qsTr("Closing the window while music plays keeps it playing in the background. Quit stops it and closes jellytoast fully.")
+                color: theme.textDim
+                font.pixelSize: theme.px(13)
+            }
+            PillButton {
+                objectName: "quitButton"
+                // Terminal look: centred under the section's title, a step smaller.
+                Layout.alignment: theme.terminal ? Qt.AlignHCenter : Qt.AlignLeft
+                Layout.leftMargin: theme.terminal ? 0 : 24
+                textSize: theme.terminal ? theme.px(13) : 15
+                Layout.topMargin: 8
+                text: qsTr("Quit jellytoast")
+                bracket: true
+                onClicked: prefs.quitApp()
+            }
 
-            Heading { text: qsTr("ABOUT") }
+            Heading { name: qsTr("ABOUT") }
             Label {
                 Layout.fillWidth: true
                 leftPadding: 24; rightPadding: 24; topPadding: 8
@@ -504,7 +566,7 @@ Item {
         }
     }
 
-    Dialog {
+    AppDialog {
         id: confirm
         objectName: "signOutDialog"
         anchors.centerIn: parent

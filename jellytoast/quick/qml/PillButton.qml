@@ -12,6 +12,8 @@ AbstractButton {
     // Terminal look: read as ``[ sign out ]`` — a settings-style action,
     // as on desktop. Album Play / Shuffle keep their glyph + word.
     property bool bracket: false
+    // Label size (settings' actions run a step smaller than the rows).
+    property int textSize: theme.terminal ? theme.sizeBody : 15
     readonly property string shown: theme.terminal && bracket ? "[ " + text.toLowerCase() + " ]" : text
     // Width with the icon and full padding, whatever `compact` is — so a
     // caller can decide on compact without a binding loop.
@@ -52,7 +54,7 @@ AbstractButton {
                 color: theme.terminal
                     ? (!root.enabled ? theme.textFaint : (root.filled || root.pressed ? theme.accent : theme.text))
                     : (root.filled ? theme.onAccent : theme.text)
-                font.pixelSize: theme.terminal ? theme.sizeBody : 15
+                font.pixelSize: root.textSize
                 font.weight: theme.terminal && !root.filled ? Font.Normal : Font.DemiBold
             }
         }

@@ -1,19 +1,22 @@
 // A bottom sheet: slides up over a dimmed screen, drag down (or tap the
 // dim) to close. Content goes in its column; it scrolls if it's taller than
 // most of the screen. The mobile stand-in for desktop menus.
+// Terminal look: no grab handle; the sheet is a square box with a 1 px
+// outline, edge to edge like the page's blocks, and its rows are cells
+// split by SheetLine dividers (still drag down to close).
 import QtQuick
 import QtQuick.Controls
 
 Drawer {
     id: sheet
     default property alias content: col.data
-    property int sidePadding: 16
+    property int sidePadding: theme.terminal ? 12 : 16  // 12: SheetLine.gutter
 
     parent: Overlay.overlay
     edge: Qt.BottomEdge
     modal: true
     width: parent ? parent.width : 400
-    height: Math.min(col.implicitHeight + 36, (parent ? parent.height : 800) * 0.85)
+    height: Math.min(col.implicitHeight + (theme.terminal ? 1 : 36), (parent ? parent.height : 800) * 0.85)
     dim: true
     Overlay.modal: Rectangle { color: "#80000000" }
 
@@ -24,7 +27,7 @@ Drawer {
     background: Item {
         FrostedPane {
             anchors.fill: parent
-            anchors.bottomMargin: -18
+            anchors.bottomMargin: theme.terminal ? 0 : -18
             // Only while open: a sheet keeping the window's content as its
             // texture source crashed window teardown.
             // (The window is null until the sheet is parented into the overlay.)
@@ -34,32 +37,25 @@ Drawer {
             tint: theme.surface
             tintOpacity: 0.78
         }
-        // The terminal look's sheet is a block: a 1 px line along its top.
-        Rectangle {
-            visible: theme.terminal
-            anchors.top: parent.top
-            anchors.left: parent.left
-            anchors.right: parent.right
-            height: 1
-            color: theme.line
-        }
     }
 
-    Rectangle {  // grab handle
+    Rectangle {  // grab handle (classic)
         id: handle
+        visible: !theme.terminal
         anchors.top: parent.top
         anchors.topMargin: 8
         anchors.horizontalCenter: parent.horizontalCenter
         width: 40
         height: 4
-        radius: theme.terminal ? 0 : 2
+        radius: 2
         color: theme.textFaint
     }
 
     Flickable {
+        id: flick
         anchors.fill: parent
-        anchors.topMargin: 22
-        contentHeight: col.implicitHeight + 12
+        anchors.topMargin: theme.terminal ? 1 : 22
+        contentHeight: col.implicitHeight + (theme.terminal ? 0 : 12)
         boundsBehavior: Flickable.StopAtBounds
         clip: true
         interactive: contentHeight > height
@@ -67,7 +63,17 @@ Drawer {
             id: col
             x: sheet.sidePadding
             width: parent.width - 2 * sheet.sidePadding
-            spacing: 6
+            spacing: theme.terminal ? 0 : 6
         }
+    }
+    // The outline, over the content: a last row's divider lands on it.
+    Rectangle {
+        visible: theme.terminal
+        parent: sheet.background
+        anchors.fill: parent
+        z: 10
+        color: "transparent"
+        border.width: 1
+        border.color: theme.line
     }
 }

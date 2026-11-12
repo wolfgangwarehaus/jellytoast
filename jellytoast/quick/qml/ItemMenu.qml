@@ -33,14 +33,14 @@ Sheet {
     // ── what this is ──
     Row {
         width: parent.width
-        height: 64
+        height: theme.terminal ? 76 : 64
         spacing: 14
         Cover {
             id: art
             visible: (menu.item.cover || "") !== ""
             width: 56; height: 56
             anchors.verticalCenter: parent.verticalCenter
-            radius: menu.item.kind === "artist" ? 28 : 8
+            radius: theme.terminal ? 0 : menu.item.kind === "artist" ? 28 : 8
             glyph: menu.item.kind === "artist" ? "user" : "music_note"
             pixels: 168
             source: menu.item.cover || ""
@@ -67,7 +67,8 @@ Sheet {
             }
         }
     }
-    Rectangle { width: parent.width; height: 1; color: theme.textFaint; opacity: 0.4 }
+    Rectangle { width: parent.width; height: 1; color: theme.textFaint; opacity: 0.4; visible: !theme.terminal }
+    SheetLine { }
 
     // ── actions ──
     SheetRow {
@@ -84,6 +85,7 @@ Sheet {
     }
     SheetRow {
         iconName: "music_note"
+        glyph: "fm"  // like Radio in the section list (music_note reads "~", home's)
         text: qsTr("Start radio")
         visible: menu.radioable
         onClicked: menu.run(() => actions.startRadio(menu.item.kind, menu.item.id, menu.item.name))

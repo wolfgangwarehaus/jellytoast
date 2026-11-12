@@ -1375,3 +1375,28 @@ def test_cast_devices_keep_their_order_between_scans(quick):
     cast._on_devices([dev("Kitchen"), dev("Sunroom"), dev("bedroom")])
     assert first == ["bedroom", "Kitchen", "Sunroom"]
     assert [d["name"] for d in cast.property("devices")] == first
+
+
+def test_position_reaches_qml_at_most_four_times_a_second(qapp):
+    """mpv reports time-pos many times a second; the phone UI hears it at
+    most every 250 ms (a seek goes through at once, the last tick still
+    lands) — each one re-lays-out the seek bar and times."""
+    import time
+
+    from jellytoast.quick.player import PlayerController
+
+    p = PlayerController()
+    seen = []
+    p.positionChanged.connect(lambda: seen.append(p.position))
+    for i in range(40):  # 40 ticks in ~0.2 s
+        p._on_position(10_000 + i * 5)
+        time.sleep(0.005)
+    assert len(seen) <= 2
+    p._on_position(90_000)  # a seek
+    assert seen[-1] == 90_000
+    p._on_position(90_010)
+    deadline = time.monotonic() + 1.0
+    while seen[-1] != 90_010 and time.monotonic() < deadline:
+        qapp.processEvents()
+        time.sleep(0.01)
+    assert seen[-1] == 90_010  # the trailing tick lands

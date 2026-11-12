@@ -511,12 +511,12 @@ Rectangle {
         objectName: "npSheet"
         Row {
             width: parent.width
-            height: 64
+            height: theme.terminal ? 76 : 64
             spacing: 14
             Cover {
                 width: 56; height: 56
                 anchors.verticalCenter: parent.verticalCenter
-                radius: 8
+                radius: theme.terminal ? 0 : 8
                 pixels: 168
                 source: player.cover
             }
@@ -541,7 +541,36 @@ Rectangle {
                 }
             }
         }
-        Rectangle { width: parent.width; height: 1; color: theme.textFaint; opacity: 0.4 }
+        Rectangle { width: parent.width; height: 1; color: theme.textFaint; opacity: 0.4; visible: !theme.terminal }
+        SheetLine { }
+        // Terminal look: the player's own toggles live here (its screen keeps
+        // only ♥ and the queue).
+        SheetRow {
+            objectName: "npCastRow"
+            visible: theme.terminal && cast.available
+            iconName: "cast"
+            tint: cast.active !== "" ? theme.accent : theme.text
+            text: cast.active !== "" ? qsTr("Playing on %1").arg(cast.active) : qsTr("Play on…")
+            onClicked: { npSheet.close(); np.openCast() }
+        }
+        SheetRow {
+            objectName: "npSleepRow"
+            visible: theme.terminal
+            iconName: "moon"
+            tint: player.sleepLeft >= 0 ? theme.accent : theme.text
+            text: player.sleepLeft > 0
+                  ? qsTr("Sleep timer · %1").arg(Math.floor(player.sleepLeft / 60) + ":" + ("0" + player.sleepLeft % 60).slice(-2))
+                  : player.sleepLeft === 0 ? qsTr("Sleep timer · after this song") : qsTr("Sleep timer")
+            onClicked: { npSheet.close(); np.openSleep() }
+        }
+        SheetRow {
+            objectName: "npLyricsRow"
+            visible: theme.terminal
+            iconName: "lyrics"
+            tint: np.surface === "lyrics" ? theme.accent : theme.text
+            text: np.surface === "lyrics" ? qsTr("Hide lyrics") : qsTr("Show lyrics")
+            onClicked: { npSheet.close(); np.toggleSurface("lyrics") }
+        }
         SheetRow {
             objectName: "npAddToPlaylist"
             iconName: "list"

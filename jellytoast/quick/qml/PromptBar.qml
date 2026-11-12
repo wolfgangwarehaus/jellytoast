@@ -1,10 +1,9 @@
-// The top bar as a prompt line: `path v`, then the search field, then
-// the rarely-used buttons (trailing). `leading` holds a back button when
-// there is somewhere to go back to. Search only for now; commands later
+// The top bar as a prompt line: `leading` (back, cfg) on the left, the
+// `path v` section picker centered, then the search field and the
+// rarely-used buttons (trailing) on the right. Search only for now; commands later
 // (PLAN.md §7).
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Layouts
 
 Item {
     id: root
@@ -25,67 +24,91 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: theme.terminal && prefs.frosted ? Qt.rgba(theme.panel.r, theme.panel.g, theme.panel.b, 0.72) : theme.panel
+        // No fill of its own: the top area's pane is the ground under it.
+        color: theme.terminal ? "transparent" : theme.panel
         border.width: 1
         border.color: theme.line
         radius: theme.radius
     }
-    RowLayout {
-        anchors.fill: parent
+    // Laid out like the classic bar: back / cfg on the left, the path
+    // (the section picker) centered, search and the rest on the right.
+    Row {
+        id: leadRow
+        anchors.left: parent.left
         anchors.leftMargin: 4
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 2
+    }
+    Row {
+        id: actions
+        anchors.right: parent.right
         anchors.rightMargin: 4
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 2
+    }
+    Row {
+        id: pathRow
+        visible: root.path !== ""
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
         spacing: 6
-        Row {
-            id: leadRow
-            spacing: 2
-        }
+        // Stays centered, but never runs into the buttons on the left, and
+        // always leaves the search field room for its whole placeholder.
+        readonly property real maxWidth: Math.min(root.width * 0.42,
+            root.width - 2 * (leadRow.width + 12),
+            root.width - 2 * (actions.width + searchMetrics.advanceWidth + field.leftPadding + field.rightPadding + 16))
         Label {
-            leftPadding: leadRow.children.length > 0 ? 0 : 8
-            visible: root.path !== ""
+            id: pathLabel
+            width: Math.min(implicitWidth, Math.max(0, pathRow.maxWidth - chevron.implicitWidth - pathRow.spacing))
+            height: parent.height
             text: root.path
             color: theme.text
             font.pixelSize: theme.sizeBody
-            elide: Text.ElideMiddle
-            Layout.maximumWidth: parent.width * 0.42
-            Layout.fillHeight: true
+            // Right, not middle: "albums/gold (anniv…" keeps where you are and
+            // the start of the name ("albums/…dition)" read as noise).
+            elide: Text.ElideRight
             verticalAlignment: Text.AlignVCenter
-            MouseArea {
-                objectName: "promptPath"
-                anchors.fill: parent
-                anchors.margins: -6
-                onClicked: root.pathClicked()
-            }
         }
         Label {
-            visible: root.path !== ""
+            id: chevron
+            height: parent.height
             text: "v"
             color: theme.textDim
             font.pixelSize: theme.sizeBody
-            Layout.fillHeight: true
             verticalAlignment: Text.AlignVCenter
-            MouseArea {
-                anchors.fill: parent
-                anchors.margins: -6
-                onClicked: root.pathClicked()
-            }
         }
-        TextField {
-            id: field
-            objectName: "promptField"
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            placeholderText: root.placeholder
-            placeholderTextColor: theme.textFaint
-            color: theme.text
-            font.pixelSize: theme.sizeBody
-            inputMethodHints: Qt.ImhNoPredictiveText
-            background: null
-            onAccepted: root.submitted(text)
-            onTextEdited: root.edited(text)
-        }
-        Row {
-            id: actions
-            spacing: 2
-        }
+    }
+    MouseArea {
+        objectName: "promptPath"
+        anchors.fill: pathRow
+        anchors.margins: -6
+        visible: pathRow.visible
+        onClicked: root.pathClicked()
+    }
+    TextMetrics {
+        id: searchMetrics
+        font: field.font
+        text: root.placeholder
+    }
+    TextField {
+        id: field
+        objectName: "promptField"
+        anchors.left: pathRow.visible ? pathRow.right : leadRow.right
+        anchors.leftMargin: 8
+        anchors.right: actions.left
+        anchors.rightMargin: 4
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        // Sits at the right edge until there's something typed in it.
+        horizontalAlignment: text === "" && !activeFocus && pathRow.visible ? Text.AlignRight : Text.AlignLeft
+        placeholderText: root.placeholder
+        placeholderTextColor: theme.terminal ? theme.textDim : theme.textFaint
+        color: theme.text
+        font.pixelSize: theme.sizeBody
+        inputMethodHints: Qt.ImhNoPredictiveText
+        background: null
+        onAccepted: root.submitted(text)
+        onTextEdited: root.edited(text)
     }
 }

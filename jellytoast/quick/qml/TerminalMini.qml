@@ -17,12 +17,19 @@ Item {
         return Math.floor(t / 60) + ":" + ("0" + t % 60).slice(-2)
     }
 
+    // A block like the page's: a 1 px outline over the ground (the frosted
+    // pane under the bottom area), touching the page's block above.
     Rectangle {
         anchors.fill: parent
-        color: theme.terminal && prefs.frosted ? Qt.rgba(theme.panel.r, theme.panel.g, theme.panel.b, 0.72) : theme.panel
+        color: "transparent"
+        border.width: 1
+        border.color: theme.line
     }
 
-    TapHandler { onTapped: mini.open() }
+    // WithinBounds takes the touch on press: the default only takes a
+    // passive grab, so the press also reached the page's rows behind the
+    // block (a tap on the mini player played the song under it).
+    TapHandler { gesturePolicy: TapHandler.WithinBounds; onTapped: mini.open() }
     DragHandler {
         target: null
         xAxis.enabled: false
@@ -70,8 +77,8 @@ Item {
         }
         SquareButton {
             objectName: "termMiniPrev"
-            Layout.preferredWidth: 44
-            Layout.preferredHeight: 44
+            Layout.preferredWidth: 48
+            Layout.preferredHeight: 48
             iconName: "prev"
             ghost: true
             tint: theme.textDim
@@ -80,7 +87,7 @@ Item {
         SquareButton {
             objectName: "termMiniPlay"
             Layout.preferredWidth: 56
-            Layout.preferredHeight: 44
+            Layout.preferredHeight: 48
             iconName: player.playing ? "pause" : "play"
             iconSize: 20
             filled: true
@@ -88,8 +95,8 @@ Item {
         }
         SquareButton {
             objectName: "termMiniNext"
-            Layout.preferredWidth: 44
-            Layout.preferredHeight: 44
+            Layout.preferredWidth: 48
+            Layout.preferredHeight: 48
             iconName: "next"
             ghost: true
             tint: theme.textDim
@@ -104,18 +111,28 @@ Item {
         spacing: 8
         Label {
             text: mini.fmt(player.position)
-            color: theme.textFaint
+            color: theme.textDim
+            font.pixelSize: theme.sizeLabel
+        }
+        // Live radio has no length: say so instead of a meter stuck at 0.
+        Label {
+            visible: player.live
+            Layout.fillWidth: true
+            text: "· " + qsTr("live")
+            color: theme.accent
             font.pixelSize: theme.sizeLabel
         }
         BlockMeter {
             objectName: "termMiniMeter"
+            visible: !player.live
             Layout.fillWidth: true
             segments: 48
             value: player.duration > 0 ? player.position / player.duration : 0
         }
         Label {
+            visible: !player.live
             text: mini.fmt(player.duration)
-            color: theme.textFaint
+            color: theme.textDim
             font.pixelSize: theme.sizeLabel
         }
     }

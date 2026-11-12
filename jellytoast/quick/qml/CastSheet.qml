@@ -67,6 +67,15 @@ Drawer {
             tint: theme.surface
             tintOpacity: 0.78
         }
+        // Terminal look: a 1 px outlined box, like the other sheets.
+        Rectangle {
+            visible: theme.terminal
+            anchors.fill: parent
+            anchors.topMargin: sheet.gap
+            color: "transparent"
+            border.width: 1
+            border.color: theme.line
+        }
     }
 
     Item {  // the clear strip above the sheet

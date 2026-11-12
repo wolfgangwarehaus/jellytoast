@@ -77,16 +77,17 @@ Item {
         objectName: "libraryPanel"
         visible: theme.terminal && session.signedIn
         anchors.fill: parent
-        anchors.topMargin: page.insetTop + 8
-        anchors.bottomMargin: page.insetBottom + 8
-        anchors.leftMargin: 8
-        anchors.rightMargin: 8
+        // Joined to the chrome (shares the prompt bar's / mini's line).
+        anchors.topMargin: page.edgeTop
+        anchors.bottomMargin: page.edgeBottom
         title: page.title.toLowerCase() + (page.lib.count > 0 ? " · " + page.lib.count : "")
     }
     // Where the content goes under the look: inside that block's frame.
-    readonly property real frameTop: theme.terminal ? page.insetTop + 8 + 12 : 0
-    readonly property real frameBottom: theme.terminal ? page.insetBottom + 8 + 1 : 0
-    readonly property real frameSide: theme.terminal ? 9 : 0
+    readonly property real edgeTop: page.insetTop > 0 ? page.insetTop - 1 : 0
+    readonly property real edgeBottom: page.insetBottom > 0 ? page.insetBottom - 1 : 0
+    readonly property real frameTop: theme.terminal ? page.edgeTop + 1 + 8 : 0
+    readonly property real frameBottom: theme.terminal ? page.edgeBottom + 1 : 0
+    readonly property real frameSide: theme.terminal ? 1 : 0
 
     GridView {
         id: grid
@@ -151,7 +152,8 @@ Item {
                 }
                 Label {
                     width: parent.width
-                    horizontalAlignment: page.round ? Text.AlignHCenter : Text.AlignLeft
+                    // Centred under the look, like the desktop's grid.
+                    horizontalAlignment: page.round || theme.terminal ? Text.AlignHCenter : Text.AlignLeft
                     text: cell.name
                     color: theme.text
                     elide: page.titleElide
@@ -161,6 +163,7 @@ Item {
                 Label {
                     width: parent.width
                     visible: !page.round
+                    horizontalAlignment: theme.terminal ? Text.AlignHCenter : Text.AlignLeft
                     text: page.kind === "artistAlbums" ? cell.year : cell.subtitle
                     color: theme.textDim
                     elide: Text.ElideRight
@@ -197,6 +200,9 @@ Item {
                 anchors.centerIn: parent
                 iconName: "favorite_filled"
                 text: qsTr("Liked songs")
+                // Terminal look: `[ liked songs ]` — plain text didn't read
+                // as something to tap.
+                bracket: true
                 onClicked: page.openItem("likedSongs", {})
             }
         }

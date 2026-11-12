@@ -37,11 +37,9 @@ Item {
         // Both pills at full size ran off both edges of a 360 px phone:
         // drop their icons and trim padding when they wouldn't fit.
         readonly property bool tight: browsePill.fullWidth + addPill.fullWidth + spacing > parent.width - 32
-        // Terminal look: two square buttons sharing the block's width.
-        readonly property real squareW: (page.width - 2 * (8 + 12) - spacing) / 2
         PillButton {
             id: browsePill
-            visible: !theme.terminal
+            bracket: true  // terminal: `[ browse popular ]`, like `[ sign out ]`
             compact: actionsRow.tight
             objectName: "browsePopular"
             iconName: "search"
@@ -50,25 +48,11 @@ Item {
         }
         PillButton {
             id: addPill
-            visible: !theme.terminal
+            bracket: true
             compact: actionsRow.tight
             objectName: "addStation"
             iconName: "music_note"
             text: qsTr("Add station")
-            onClicked: addDialog.open()
-        }
-        SquareButton {
-            visible: theme.terminal
-            width: actionsRow.squareW
-            iconName: "search"
-            text: qsTr("browse popular")
-            onClicked: popularSheet.open()
-        }
-        SquareButton {
-            visible: theme.terminal
-            width: actionsRow.squareW
-            iconName: "music_note"
-            text: qsTr("add station")
             onClicked: addDialog.open()
         }
     }
@@ -127,8 +111,8 @@ Item {
                     Layout.preferredWidth: 48
                     Layout.preferredHeight: 48
                     Rectangle { anchors.fill: parent; radius: theme.terminal ? 0 : 8; color: theme.surface }
-                    Icon { anchors.centerIn: parent; name: "volume"; size: 22; tint: theme.textDim; visible: srow.cover === "" }
-                    Cover { anchors.fill: parent; radius: 8; pixels: 144; glyph: "volume"; source: srow.cover; visible: srow.cover !== "" }
+                    Icon { anchors.centerIn: parent; name: "volume"; chars: "fm"; size: 22; tint: theme.textDim; visible: srow.cover === "" }
+                    Cover { anchors.fill: parent; radius: 8; pixels: 144; glyph: "volume"; glyphChars: "fm"; source: srow.cover; visible: srow.cover !== "" }
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -173,8 +157,11 @@ Item {
             color: theme.text
             elide: Text.ElideRight
             font.pixelSize: theme.px(17)
-            font.weight: Font.DemiBold
-            bottomPadding: 4
+            font.weight: theme.terminal ? Font.Normal : Font.DemiBold
+            horizontalAlignment: theme.terminal ? Text.AlignHCenter : Text.AlignLeft
+            topPadding: theme.terminal ? 12 : 0
+            bottomPadding: theme.terminal ? 12 : 4
+            SheetLine { anchors.bottom: parent.bottom }
         }
         SheetRow {
             iconName: "play"
@@ -210,8 +197,11 @@ Item {
                 }
                 SheetRow {
                     iconName: modelData.added ? "check" : "volume"
+                    // Terminal look: ok = in your list, + = tap to add ("vol" read as volume).
+                    glyph: modelData.added ? "" : "+"
                     tint: modelData.added ? theme.accent : theme.text
                     text: modelData.name
+                    own: false
                     enabled: !modelData.added
                     onClicked: {
                         stations.add(modelData.name, modelData.streamUrl, modelData.homePageUrl)
@@ -223,7 +213,7 @@ Item {
         }
     }
 
-    Dialog {
+    AppDialog {
         id: addDialog
         objectName: "addStationDialog"
         parent: Overlay.overlay
@@ -236,14 +226,14 @@ Item {
         Column {
             width: addDialog.availableWidth
             spacing: 10
-            TextField {
+            AppField {
                 id: nameField
                 objectName: "stationName"
                 width: parent.width
                 placeholderText: qsTr("Name")
                 color: theme.text
             }
-            TextField {
+            AppField {
                 id: urlField
                 objectName: "stationUrl"
                 width: parent.width

@@ -10,7 +10,7 @@ Column {
     spacing: 2
 
     Repeater {
-        model: root.rows
+        model: root.rows.filter(r => r.v !== undefined && r.v !== null && r.v !== "")
         Row {
             required property var modelData
             spacing: 8

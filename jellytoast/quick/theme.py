@@ -83,7 +83,16 @@ class Theme(QObject):
     # block's fill (one step above the ground); `line` its 1 px border.
     second = Property(QColor, lambda self: _qcolor(_u.SECOND), notify=changed)
     panel = Property(QColor, lambda self: _over(_qcolor(_u.BG_CARD), self._bg()), notify=changed)
-    line = Property(QColor, lambda self: _over(_qcolor(_u.BORDER), self._bg()), notify=changed)
+    def _line(self) -> QColor:
+        """The block border. The terminal look's joined blocks are the only
+        structure on a phone screen, so it runs one step brighter there
+        (august, 2026-11-11: the boxes vanished at the screen's edges)."""
+        c = _qcolor(_u.BORDER)
+        if _look.terminal():
+            c.setAlphaF(min(1.0, c.alphaF() * 1.75))
+        return _over(c, self._bg())
+
+    line = Property(QColor, _line, notify=changed)
     terminal = Property(bool, lambda self: _look.terminal(), constant=True)
     # Corner radius for the classic parts; the terminal look is square.
     radius = Property(int, lambda self: 0 if _look.terminal() else 12, constant=True)

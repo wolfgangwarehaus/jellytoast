@@ -27,6 +27,13 @@ ApplicationWindow {
     palette.highlight: theme.accent
     palette.highlightedText: theme.onAccent
 
+    // The renderer Qt picked: a GPU one, or Qt Quick's software renderer
+    // (QT_QUICK_BACKEND=software, or no usable GPU). Frosted glass and the
+    // shader visualizer need a GPU; without one they fall back (solid
+    // panes, plain bars) instead of vanishing.
+    readonly property bool gpu: GraphicsInfo.api !== GraphicsInfo.Software
+    readonly property bool frost: prefs.frosted && gpu
+
     // ── sections ──
     readonly property var sections: [
         { key: "home", label: qsTr("Home"), icon: "home" },
@@ -89,8 +96,8 @@ ApplicationWindow {
     function openSearch() {
         if (!win.onSearchPage)
             stack.push(searchPage)
-        if (theme.terminal && termTop.item)
-            termTop.item.focusField()
+        if (theme.terminal && termNav.item)
+            termNav.item.focusField()
     }
 
     // ── the terminal look's chrome (JT_LOOK=terminal) ──
@@ -122,7 +129,7 @@ ApplicationWindow {
     }
     // Leaving the search page empties the prompt, so the query doesn't
     // linger over Now Playing or the next page.
-    onOnSearchPageChanged: if (!onSearchPage && termTop.item) termTop.item.clear()
+    onOnSearchPageChanged: if (!onSearchPage && termNav.item) termNav.item.clear()
 
     // Back: Now Playing first, then the page stack. (Esc / Back key / button / edge swipe.)
     function back() {
@@ -180,65 +187,8 @@ ApplicationWindow {
             anchors.left: parent.left
             anchors.right: parent.right
 
-        // Terminal look: the prompt bar stands in for the top bar.
-        Loader {
-            id: termTop
-            objectName: "termTop"
-            width: parent.width
-            active: theme.terminal
-            visible: active
-            height: active ? 56 : 0
-            sourceComponent: PromptBar {
-                    objectName: "promptBar"
-                    anchors.fill: parent
-                    anchors.margins: 6
-                    anchors.leftMargin: 10
-                    anchors.rightMargin: 10
-                    path: win.termPath
-                    onEdited: text => win.termSearch(text)
-                    onSubmitted: text => win.termSearch(text)
-                    onPathClicked: { nowPlaying.close(); sectionSheet.open() }
-                    leading: [
-                        IconButton {
-                            objectName: "termBack"
-                            visible: stack.depth > 1 || nowPlaying.shown
-                            width: visible ? 40 : 0
-                            implicitHeight: 40
-                            iconName: "back"
-                            iconSize: 18
-                            tint: theme.textDim
-                            onClicked: win.back()
-                        }
-                    ]
-                    IconButton {
-                        objectName: "termSettings"
-                        implicitWidth: 40
-                        implicitHeight: 40
-                        iconName: "settings"
-                        iconSize: 18
-                        tint: theme.textDim
-                        visible: session.signedIn && !(stack.currentItem && stack.currentItem.objectName === "settingsPage")
-                        onClicked: { nowPlaying.close(); stack.push(settingsPage) }
-                    }
-                    IconButton {
-                        objectName: "termMore"
-                        implicitWidth: 40
-                        implicitHeight: 40
-                        iconName: "more_vert"
-                        iconSize: 18
-                        tint: theme.textDim
-                        visible: session.signedIn
-                        readonly property var lib: stack.currentItem && stack.currentItem.lib ? stack.currentItem.lib : null
-                        onClicked: {
-                            if (nowPlaying.shown)
-                                nowPlaying.openMore()  // the track's menu
-                            else
-                                optionsSheet.show(lib, stack.currentItem && stack.currentItem.title ? stack.currentItem.title : "")
-                        }
-                    }
-            }
-        }
-
+        // Terminal look: no top bar — its controls are the bottom bar
+        // (TerminalNav, in bottomArea).
         Item {
             id: topBar
             objectName: "topBar"
@@ -351,12 +301,12 @@ ApplicationWindow {
             // whole page tree — on the 6T the per-pane traversal doubled
             // the app's CPU while scrolling. The layer itself costs a
             // render-to-texture pass the GPU has room for.
-            layer.enabled: prefs.frosted
+            layer.enabled: win.frost
             objectName: "stack"
             anchors.fill: parent
             z: 0
             readonly property real insetTop: topArea.height
-            readonly property real insetBottom: theme.terminal ? (bottomArea.height > 0 ? bottomArea.height + 12 : 0) : (mini.visible ? mini.height : 0)
+            readonly property real insetBottom: theme.terminal ? bottomArea.height : (mini.visible ? mini.height : 0)
             clip: true
             Component.onCompleted: {
                 if (session.signedIn)
@@ -411,15 +361,15 @@ ApplicationWindow {
             onOpenCast: castSheet.open()
         }
 
-        // Terminal look: the mini block is the bottom bar (nav + settings live
-        // in the prompt bar up top). The pane under them is the ground the
+        // Terminal look: the mini block over the bottom bar (back / home,
+        // sections, search, options — there's no top bar). The pane under them is the ground the
         // pages scroll beneath (frosted glass when that's on, else solid).
         FrostedPane {
             objectName: "bottomFrost"
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            height: theme.terminal && bottomArea.height > 0 ? bottomArea.height + 12 : 0
+            height: theme.terminal ? bottomArea.height : 0
             visible: theme.terminal && bottomArea.height > 0
             z: 1
             behind: theme.terminal ? stack : null
@@ -432,10 +382,7 @@ ApplicationWindow {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            anchors.margins: theme.terminal ? 8 : 0
-            anchors.bottomMargin: theme.terminal ? 6 : 0
             visible: theme.terminal
-            spacing: 6
             Loader {
                 objectName: "termMini"
                 width: parent.width
@@ -443,6 +390,33 @@ ApplicationWindow {
                 visible: active
                 height: active ? 92 : 0
                 sourceComponent: TerminalMini { onOpen: nowPlaying.open() }
+            }
+            Loader {
+                id: termNav
+                objectName: "termNav"
+                width: parent.width
+                active: theme.terminal && session.signedIn
+                visible: active
+                height: active && item ? item.implicitHeight : 0
+                sourceComponent: TerminalNav {
+                    objectName: "promptBar"
+                    section: (win.sections.find(s => s.key === win.section) || { label: win.section }).label.toLowerCase()
+                    canBack: stack.depth > 1 || nowPlaying.shown
+                    searching: win.onSearchPage
+                    onBack: win.back()
+                    onHome: win.showSection("home")
+                    onNav: { nowPlaying.close(); sectionSheet.open() }
+                    onSearch: win.openSearch()
+                    onEdited: text => win.termSearch(text)
+                    onSubmitted: text => win.termSearch(text)
+                    onMore: {
+                        if (nowPlaying.shown)
+                            nowPlaying.openMore()  // the track's menu
+                        else
+                            optionsSheet.show(stack.currentItem && stack.currentItem.lib ? stack.currentItem.lib : null,
+                                              stack.currentItem && stack.currentItem.title ? stack.currentItem.title : "")
+                    }
+                }
             }
         }
     }
@@ -496,10 +470,10 @@ ApplicationWindow {
         width: win.width
         // Terminal look: Now Playing lives between the prompt bar and the
         // tab strip (both stay, the mini block hides), like the mock.
-        height: theme.terminal ? win.height - topArea.height - bottomArea.height - 6 : win.height
+        height: theme.terminal ? win.height - topArea.height - bottomArea.height : win.height
         y: shown ? dragOffset + (theme.terminal ? topArea.height : 0) : win.height
         z: 10
-        layer.enabled: prefs.frosted && shown  // its sheets sample it (one quad)
+        layer.enabled: win.frost && shown  // its sheets sample it (one quad)
         onOpenCast: castSheet.open()
         onGoToArtist: artist => {
             var cur = stack.currentItem
@@ -513,10 +487,21 @@ ApplicationWindow {
         }
     }
 
-    // The section picker ("Albums ⌄").
+    // The section picker ("Albums ⌄"): a menu dropping from the top bar
+    // under the terminal look, the bottom sheet under the classic one.
+    readonly property var sectionSheet: theme.terminal ? navMenu : classicSectionSheet
+    NavMenu {
+        id: navMenu
+        objectName: theme.terminal ? "sectionSheet" : ""
+        sections: win.sections
+        current: win.section
+        onAboutToShow: barTop = termNav.mapToItem(null, 0, 0).y
+        // Same as the sheet: the section you're on, from a page under it, goes back to its top.
+        onPicked: key => { if (key !== win.section || stack.depth > 1) win.showSection(key) }
+    }
     Sheet {
-        id: sectionSheet
-        objectName: "sectionSheet"
+        id: classicSectionSheet
+        objectName: theme.terminal ? "" : "sectionSheet"
         SheetHeading { text: qsTr("BROWSE") }
         Repeater {
             model: win.sections
@@ -531,7 +516,7 @@ ApplicationWindow {
                 // Lowercase like desktop's sidebar (the text stays as is).
                 font.capitalization: theme.terminal ? Font.AllLowercase : Font.MixedCase
                 onClicked: {
-                    sectionSheet.close()
+                    classicSectionSheet.close()
                     if (!current || stack.depth > 1)
                         win.showSection(modelData.key)
                 }
@@ -565,13 +550,14 @@ ApplicationWindow {
 
     OptionsSheet {
         id: optionsSheet
-        onOpenSettings: stack.push(settingsPage)
+        // Settings lives here now (the bottom bar's `...`); not twice in a row.
+        onOpenSettings: if (!(stack.currentItem && stack.currentItem.objectName === "settingsPage")) stack.push(settingsPage)
     }
     CastSheet {
         id: castSheet
         onOpenSettings: { nowPlaying.close(); stack.push(settingsPage) }
     }
-    Dialog {
+    AppDialog {
         id: castFailed
         objectName: "castFailed"
         anchors.centerIn: parent

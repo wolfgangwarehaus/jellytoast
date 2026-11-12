@@ -28,7 +28,9 @@ SwipeDelegate {
     rightPadding: 16
 
     background: Rectangle {
-        color: theme.terminal ? theme.panel : theme.background  // rows sit in a block under the look
+        // The page's ground (opaque: it covers the swipe-to-queue strip).
+        // Under the look blocks have no fill, so neither do their rows.
+        color: theme.background
         Rectangle {
             anchors.fill: parent
             color: theme.text
@@ -82,6 +84,7 @@ SwipeDelegate {
                 anchors.centerIn: parent
                 visible: !row.showCover && row.current
                 name: player.playing ? "volume" : "pause"
+                chars: player.playing ? ">" : ""  // terminal: "vol" read as volume
                 tint: theme.accent
                 size: 18
             }

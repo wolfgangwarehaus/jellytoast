@@ -18,7 +18,7 @@ Item {
         deleteDialog.open()
     }
 
-    Dialog {
+    AppDialog {
         id: renameDialog
         objectName: "renameDialog"
         property var item: ({})
@@ -28,7 +28,7 @@ Item {
         modal: true
         title: qsTr("Rename playlist")
         standardButtons: Dialog.Cancel | Dialog.Save
-        TextField {
+        AppField {
             id: renameField
             objectName: "renameField"
             width: renameDialog.availableWidth
@@ -39,7 +39,7 @@ Item {
         onAccepted: playlists.rename(item.id, renameField.text)
     }
 
-    Dialog {
+    AppDialog {
         id: deleteDialog
         objectName: "deletePlaylistDialog"
         property var item: ({})

@@ -11,13 +11,18 @@ Item {
     property string name
     property color tint: theme.text
     property int size: 24
+    // Terminal look: these characters instead of the icon's shared glyph
+    // (when one icon stands in for several things, e.g. the section list).
+    property string chars
 
     function hex(c) {
         return [c.r, c.g, c.b].map(v => ("0" + Math.round(v * 255).toString(16)).slice(-2)).join("")
     }
 
     // The terminal look: the icon's characters instead (jellytoast/glyphs.py).
-    readonly property string glyph: theme.terminal && name ? (theme.glyphs[name] || name.substring(0, 4)) : ""
+    readonly property string glyph: !theme.terminal ? ""
+        : chars !== "" ? chars
+        : name ? (theme.glyphs[name] || name.substring(0, 4)) : ""
 
     width: implicitWidth
     height: size

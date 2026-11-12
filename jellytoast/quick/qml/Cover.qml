@@ -19,6 +19,8 @@ Item {
     // Faint glyph on the placeholder (art missing or still loading), like
     // the desktop grids: "user" for artists, a music note otherwise.
     property string glyph: "music_note"
+    // Terminal look: characters for the placeholder instead of the glyph's own.
+    property string glyphChars
     // A gentle pulse while the art is on its way, so "loading" doesn't read
     // as "missing"; it settles after a while (art that never comes).
     property bool pulse: true
@@ -105,6 +107,7 @@ Item {
             anchors.centerIn: parent
             visible: root.glyph !== ""
             name: root.glyph
+            chars: root.glyphChars
             size: Math.max(14, Math.round(Math.min(root.width, root.height) * 0.32))
             tint: theme.text
             opacity: 0.34

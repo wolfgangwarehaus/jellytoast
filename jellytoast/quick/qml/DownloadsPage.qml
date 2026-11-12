@@ -104,7 +104,7 @@ Item {
             focusPolicy: Qt.NoFocus
             hoverEnabled: false
             background: Rectangle {
-                color: theme.terminal ? theme.panel : theme.background  // rows sit in the block
+                color: theme.background  // the ground: blocks have no fill under the look
                 Rectangle { anchors.fill: parent; color: theme.text; opacity: drow.pressed ? 0.08 : 0 }
             }
             onClicked: if (drow.kind !== "track") page.openItem(drow.kind, dl.get(drow.index))

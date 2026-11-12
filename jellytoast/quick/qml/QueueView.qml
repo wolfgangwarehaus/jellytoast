@@ -109,6 +109,7 @@ Item {
                 Icon {
                     visible: qrow.current
                     name: player.playing ? "volume" : "pause"
+                    chars: player.playing ? ">" : ""  // terminal: "vol" read as volume
                     tint: theme.accent
                     size: 18
                 }

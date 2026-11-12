@@ -12,9 +12,13 @@ Panel {
     property real insetTop: 0
     property real insetBottom: 0
     // Where a view inside should start / stop (its anchor margins)…
-    readonly property real contentTop: theme.terminal ? insetTop + 8 + 4 : 0
-    readonly property real contentBottom: theme.terminal ? insetBottom + 8 + 1 : 0
-    readonly property real contentSide: theme.terminal ? 9 : 0
+    // The block touches the chrome: its top line is the prompt bar's bottom
+    // line, its bottom line the mini player's top (or the screen's edge).
+    readonly property real edgeTop: insetTop > 0 ? insetTop - 1 : 0
+    readonly property real edgeBottom: insetBottom > 0 ? insetBottom - 1 : 0
+    readonly property real contentTop: theme.terminal ? edgeTop + 1 : 0
+    readonly property real contentBottom: theme.terminal ? edgeBottom + 1 : 0
+    readonly property real contentSide: theme.terminal ? 1 : 0
     // …and the view's own top / bottom margins (the chrome insets, classic).
     readonly property real listTop: theme.terminal ? 4 : insetTop
     readonly property real listBottom: theme.terminal ? 4 : insetBottom
@@ -22,8 +26,6 @@ Panel {
     titled: false  // the prompt line already says where you are
     visible: theme.terminal
     anchors.fill: parent
-    anchors.topMargin: insetTop + 8
-    anchors.bottomMargin: insetBottom + 8
-    anchors.leftMargin: 8
-    anchors.rightMargin: 8
+    anchors.topMargin: edgeTop
+    anchors.bottomMargin: edgeBottom
 }

@@ -1,6 +1,10 @@
 """Frosted glass on the phone (august, 2026-10-27): the top bar, mini player
 and bottom sheets blur what's behind them; Now Playing gets a blurred
-album-art backdrop; Settings → Frosted glass turns it all off."""
+album-art backdrop; Settings → Frosted glass turns it all off.
+
+Blur needs a GPU renderer: under Qt Quick's software renderer (which these
+offscreen tests get unless QSG_RHI_BACKEND is set) the panes go solid —
+`win.gpu` says which. test_quick_software_render checks both renderers."""
 
 from __future__ import annotations
 
@@ -25,7 +29,7 @@ def test_pages_scroll_under_the_frosted_top_bar(quick):
     # The page fills the window; its content starts clear of the bar.
     assert grid.mapToItem(None, 0, 0).y() == 0
     assert abs(grid.property("topMargin") - top.height()) < 1
-    assert _effect(top).isVisible()
+    assert _effect(top).isVisible() == quick.eval("win.gpu")  # blur only on a GPU
 
 
 def test_frosted_glass_switch_turns_the_blur_off(quick):
@@ -37,7 +41,7 @@ def test_frosted_glass_switch_turns_the_blur_off(quick):
         assert not _effect(top).isVisible()
     finally:
         quick.eval("prefs.setFrosted(true)")
-    assert quick.get("topFrost").property("live")
+    assert quick.get("topFrost").property("live") == quick.eval("win.gpu")
 
 
 def test_sheets_sample_the_app_only_while_open(quick):

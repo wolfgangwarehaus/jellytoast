@@ -33,7 +33,7 @@ Item {
         anchors.topMargin: 12 + page.insetTop
         height: 48
         placeholderText: qsTr("Artists, albums, songs")
-        placeholderTextColor: theme.textFaint
+        placeholderTextColor: theme.terminal ? theme.textDim : theme.textFaint
         color: theme.text
         font.pixelSize: theme.px(16)
         leftPadding: 44

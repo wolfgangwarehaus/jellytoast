@@ -5,6 +5,7 @@ under JT_LOOK=terminal, and the classic chrome is untouched without it."""
 from __future__ import annotations
 
 import pytest
+from PySide6.QtCore import QPointF
 
 
 @pytest.fixture
@@ -20,15 +21,19 @@ def test_classic_chrome_stays_without_the_switch(quick):
     assert quick.find("promptBar") is None
 
 
-def test_prompt_bar_replaces_the_top_bar_and_there_is_no_tab_strip(term):
+def test_bottom_bar_replaces_the_top_bar(term):
     assert term.eval("theme.terminal") is True
     assert term.find("promptBar") is not None
     assert term.find("topBar") is None  # hidden, not just empty
     for name in ("tabHome", "tabLibrary", "tabPlaying", "tabSearch", "tabMore", "termTabs"):
         assert term.find(name, visible=False) is None, name
-    # The prompt's path says where we are, and carries nav + settings.
+    # Four equal boxes: home (back on a sub-page), the section, search, ⋯.
+    boxes = [term.get(n) for n in ("termHome", "promptPath", "termSearch", "termMore")]
+    assert len({round(b.width()) for b in boxes}) == 1
+    xs = [b.mapToScene(QPointF(0, 0)).x() for b in boxes]
+    assert xs == sorted(xs)
+    assert term.find("termSettings") is None  # settings live in ⋯ now
     assert term.eval("win.termPath") == "albums"
-    assert term.find("promptPath") is not None and term.find("termSettings") is not None
     assert term.find("miniPlayer") is None  # the classic bar is off
 
 
@@ -39,15 +44,18 @@ def test_prompt_bar_drives_nav_and_settings(term):
     term.wait_idle()
     assert term.eval("win.section") == "home"
     assert term.eval("win.termPath") == "home"
-    term.tap("termSettings")
+    term.tap("termMore")
+    term.wait_until(lambda: term.eval("optionsSheet.opened"))
+    term.tap("text:settings")
     term.wait_idle()
     assert term.eval("win.termPath") == "settings"
-    assert term.find("termSettings") is None  # already there
 
 
 def test_prompt_field_searches(term):
+    assert term.find("promptField") is None  # only on the search page
+    term.tap("termSearch")
+    term.wait_idle()
     field = term.get("promptField")
-    term.tap("promptField")
     assert field.property("activeFocus") is True
     term.type("Album 00")
     term.wait_idle()
@@ -58,7 +66,7 @@ def test_prompt_field_searches(term):
 
 
 def test_back_appears_on_a_sub_page_and_path_follows(term):
-    assert term.find("termBack") is None
+    assert term.find("termBack") is None and term.find("termHome") is not None
     term.tap("text:Album 001")
     term.wait_for("trackList")
     term.wait_idle()
@@ -99,6 +107,7 @@ def test_mini_block_opens_now_playing(term):
     # The mini block folds away while Now Playing is up; back closes it.
     _wait(term, lambda: term.find("termMini") is None, "mini block still up")
     assert term.find("termBack") is not None
+    term.wait_still("nowPlaying")  # it slides up over the bottom bar; tap once it's settled
     term.tap("termBack")
     _wait(term, lambda: not term.state()["nowPlaying"], "back did not close Now Playing")
     term.wait_for("termMiniPlay")
@@ -116,13 +125,41 @@ def test_now_playing_is_the_block_layout(term):
     assert term.find("seekBar", visible=False) is None
     seek = term.get("termNpSeek")
     assert seek.property("lit") == int(0.25 * seek.property("cells") + 0.5)  # a quarter
-    assert term.get("termNpBelow").property("title") == "up next"
-    assert term.eval("nowPlaying.surface") == "queue"
-    term.tap("termNpLyrics")
+    # The cover on top, the visualizer under it, then the info and the
+    # controls; [lyr] / [vis] swap the visualizer and the lyrics, the queue
+    # takes the cover's room too.
+    assert term.eval("nowPlaying.surface") == "cover"
+    art, title = term.get("termNpArt"), term.get("termNpTitle")
+    vis = term.get("termVisualizer")
+    assert art.isVisible() and art.width() > term.eval("nowPlaying.width") * 0.8
+    art_y = art.mapToScene(QPointF(0, 0)).y()
+    assert art_y < vis.mapToScene(QPointF(0, 0)).y() < title.mapToScene(QPointF(0, 0)).y()
+    assert term.eval("visualizer.wanted") is True  # bars on screen → engine on
+    term.tap("termNpLyr")
     term.wait_until(lambda: term.eval("nowPlaying.surface") == "lyrics")
-    assert term.get("termNpBelow").property("title") == "lyrics"
+    term.wait_idle()
+    assert term.get("termNpArt").isVisible()  # the cover stays
+    assert term.find("termVisualizer") is None
+    assert term.eval("visualizer.wanted") is False
+    term.tap("termNpVis")
+    term.wait_until(lambda: term.eval("nowPlaying.surface") == "cover")
+    term.wait_for("termVisualizer")
+    # Cast, sleep and lyrics live in the bottom bar's ⋯ on this page.
+    assert term.find("termNpInfo") is not None and term.find("termNpTransportBox") is not None
+    term.wait_still("nowPlaying")  # it slides up over the bottom bar
+    term.tap("termMore")
+    term.wait_for("npSheet")
+    assert term.find("npSleepRow") is not None
+    term.tap("npLyricsRow")
+    term.wait_until(lambda: term.eval("nowPlaying.surface") == "lyrics")
+    term.wait_idle()
     term.tap("termNpQueue")
     term.wait_until(lambda: term.eval("nowPlaying.surface") == "queue")
+    term.wait_idle()
+    assert term.find("termNpArt") is None  # the queue takes the cover's room
+    assert term.get("termNpQueue").property("glyph") == "art"  # q → art, the way back
+    term.tap("termNpQueue")
+    term.wait_until(lambda: term.eval("nowPlaying.surface") == "cover")
     # Seeking by tapping the meter.
     seek = term.get("termNpSeek")
     pt = term.point(seek)
@@ -151,8 +188,10 @@ def test_library_pages_are_blocks(term):
     term.wait_idle()
     term.eval("win.showSection('home')")
     term.wait_idle()
-    term.wait_for("rail_panel_latest")
-    assert term.get("rail_panel_latest").property("title") == "recently added"
+    # Home is one block (like the desktop's); its rails are named by labels.
+    term.wait_for("homeFrame")
+    term.wait_for("rail_label_latest")
+    assert term.get("rail_label_latest").property("text") == "recently added"
 
 
 @pytest.mark.parametrize("section, frame, title", [
@@ -169,38 +208,96 @@ def test_other_pages_sit_in_titled_blocks(term, section, frame, title):
     assert term.eval("win.termPath") == title
 
 
-def test_frosted_glass_makes_the_blocks_translucent(term):
-    term.eval("prefs.setFrosted(false)")
-    term.wait_until(lambda: term.get("libraryPanel").property("fill").alphaF() == 1.0)
-    term.eval("prefs.setFrosted(true)")
-    term.wait_until(lambda: term.get("libraryPanel").property("fill").alphaF() < 1.0)
-    assert abs(term.get("libraryPanel").property("fill").alphaF() - 0.72) < 0.02
+def test_blocks_are_outlines_and_frost_rides_the_chrome(term):
+    # Blocks have no fill of their own under the look (august, 2026-11-11:
+    # thin bezel boxes touching, no extra layer), frosted or not.
+    for frosted in (False, True):
+        term.eval(f"prefs.setFrosted({'true' if frosted else 'false'})")
+        assert term.get("libraryPanel").property("fill").alphaF() == 0.0
     # The chrome rides the frosted panes top and bottom (the bottom one
     # only exists while the mini block does).
     term.fake_now_playing("Song", "Someone", position_ms=30_000, duration_ms=120_000)
     term.wait_for("bottomFrost")
-    assert term.get("topFrost").property("live") is True
-    assert term.get("bottomFrost").property("live") is True
+    # Live blur on a GPU renderer; solid under the software one (these
+    # offscreen tests get it unless QSG_RHI_BACKEND is set).
+    assert term.get("bottomFrost").property("live") is term.eval("win.gpu")
+    # Joined: the page's block starts at the top of the screen (no top bar),
+    # shares the mini block's top line, and runs to the screen's sides.
+    def scene(name):
+        it = term.get(name)
+        top = it.mapToScene(QPointF(0, 0))
+        return top.x(), top.y(), it.width(), it.height()
+    bx, by, bw, bh = scene("promptBar")
+    px, py, pw, ph = scene("libraryPanel")
+    mx, my, mw, mh = scene("termMini")
+    assert px == 0 and pw == bw and py <= 0
+    assert my + mh == by  # the mini block sits on the bottom bar
+    term.wait_until(lambda: scene("libraryPanel")[1] + scene("libraryPanel")[3] == scene("termMini")[1] + 1)
     term.eval("prefs.setFrosted(false)")
-    term.wait_until(lambda: term.get("libraryPanel").property("fill").alphaF() == 1.0)
 
 
-def test_now_playing_blocks_can_be_reordered_or_hidden(term):
-    term.fake_now_playing("Song", "Someone", position_ms=30_000, duration_ms=120_000)
+def test_mini_block_does_not_pass_touches_to_the_rows_behind(term):
+    """A tap on the mini block opens Now Playing and must not also play the
+    album row scrolled under it."""
+    from tests.test_quick_ui import _Spy
+
+    term.tap("text:Album 002")
+    term.wait_for("text:Track 4 of Album 002")
+    term.fake_now_playing("Song", "Someone")
     term.wait_for("termMiniPlay")
     term.wait_still("termMini")
-    term.tap("termMini")
-    _wait(term, lambda: term.state()["nowPlaying"], "the mini block did not open Now Playing")
-    term.wait_for("termNpBelow")
-    player, below = term.get("termNpPanel"), term.get("termNpBelow")
-    assert player.y() < below.y()
-    term.eval("prefs.setNpBlocks('above')")
-    term.wait_until(lambda: term.get("termNpBelow").y() < term.get("termNpPanel").y())
-    term.eval("prefs.setNpBlocks('hidden')")
-    term.wait_until(lambda: term.find("termNpBelow") is None)
-    # The long-press sheet lists the three choices.
-    term.long_press("termNpFacts")  # the block, clear of its buttons
-    term.wait_for("npBlockSheet")
-    term.tap("npBlocks_below")
-    term.wait_until(lambda: term.find("termNpBelow") is not None)
-    assert term.eval("prefs.npBlocks") == "below"
+    term.wait_idle()  # the album's last row ends up behind the mini block
+    spy = _Spy("queue_play_now")
+    try:
+        mini = term.find("termMini")
+        pt = term.point(mini)
+        term.touch_tap((pt.x(), pt.y()))  # the title / artist text
+        _wait(term, lambda: term.state()["nowPlaying"], "the mini block did not open Now Playing")
+        term.wait_idle()
+        assert not spy.got["queue_play_now"]
+    finally:
+        spy.close()
+
+
+def test_settings_quit_closes_the_app(term, monkeypatch):
+    """Settings → Quit jellytoast fully quits (closing the window while music
+    plays only hides it)."""
+    from PySide6.QtCore import QCoreApplication
+
+    quits = []
+    monkeypatch.setattr(QCoreApplication, "quit", staticmethod(lambda: quits.append(1)))
+    term.eval("stack.push(settingsPage)")
+    term.wait_for("settingsPage")
+    term.wait_idle()
+    flick = term.get("settingsFlick")
+    flick.setProperty("contentY", flick.property("contentHeight") - flick.property("height"))
+    term.wait_idle()
+    term.tap("quitButton")
+    assert quits == [1]
+
+
+def test_section_menu_rises_from_the_bottom_bar(term):
+    """The terminal look's section picker sits on the bottom bar, words
+    only, and picking a section switches to it."""
+    term.tap("promptPath")
+    term.wait_until(lambda: term.eval("navMenu.opened"))
+    term.wait_idle()
+    assert term.eval("navMenu.y + navMenu.height") == term.eval("termNav.mapToItem(null, 0, 0).y")
+    assert term.find("section_artist") is not None
+    term.tap("section_artist")
+    term.wait_until(lambda: not term.eval("navMenu.visible"))
+    assert term.eval("win.section") == "artist"
+
+def test_dialogs_put_cancel_first(term):
+    term.eval("stack.push(settingsPage)")
+    term.wait_for("settingsPage")
+    term.wait_idle()
+    term.tap("signOutButton")
+    term.wait_for("signOutDialog")
+    term.wait_idle()
+    cancel = term.point(term.get("dialogButton_cancel"))
+    ok = term.point(term.get("dialogButton_ok"))
+    assert cancel.x() < ok.x()
+    term.tap("dialogButton_cancel")
+    term.wait_idle()
+    assert term.state()["page"] == "SettingsPage"

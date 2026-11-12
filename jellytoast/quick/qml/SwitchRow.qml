@@ -1,4 +1,5 @@
 // A settings row with an on / off switch (accent track when on).
+// Terminal look: `[x] label`, the box first, like the desktop's settings.
 import QtQuick
 import QtQuick.Controls
 
@@ -6,18 +7,19 @@ SwitchDelegate {
     id: row
     focusPolicy: Qt.NoFocus
     hoverEnabled: false
+    opacity: enabled ? 1 : 0.45  // a disabled row reads as unavailable
     background: Rectangle { color: theme.text; opacity: row.pressed ? 0.06 : 0 }
     contentItem: Label {
-        leftPadding: 4
-        rightPadding: row.indicator.width + 8
+        leftPadding: theme.terminal ? row.indicator.width + 12 : 4
+        rightPadding: theme.terminal ? 4 : row.indicator.width + 8
         text: row.text
         color: theme.text
-        font.pixelSize: theme.px(16)
+        font.pixelSize: theme.terminal ? theme.px(14) : theme.px(16)
         wrapMode: Text.WordWrap
         verticalAlignment: Text.AlignVCenter
     }
     indicator: Rectangle {
-        x: row.width - width - row.rightPadding
+        x: theme.terminal ? row.leftPadding + 4 : row.width - width - row.rightPadding
         y: (row.height - height) / 2
         implicitWidth: theme.terminal ? asciiBox.implicitWidth : 48
         implicitHeight: 28
