@@ -23,7 +23,8 @@ import logging
 import math
 import time
 
-from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
+from PySide6.QtCore import Property, QMetaObject, QObject, QTimer, Signal, Slot
+from PySide6.QtGui import QVector4D
 
 from jellytoast.player_state import PlayerBus
 
@@ -211,10 +212,47 @@ class Visualizer(QObject):
         if moved < 0.0005:
             return  # nothing visible changed (silence, paused): no redraw
         self._levels = out
+        self._feed_shader(out)
         self.levelsChanged.emit()
         if not self._signal:
             self._signal = True
             self.signalChanged.emit()
+
+    # ── the GPU bars: set the shader's uniforms from here ──
+    # QML used to do it in onLevelsChanged: read the list back through
+    # Python, build ten vector4d's in JS, assign, restart the glide — most
+    # of the UI thread's remaining Python time with Now Playing open on the
+    # 6T (2026-11-11). Now the shader item and its UniformAnimator are
+    # handed over once and fed directly.
+
+    @Slot(QObject, QObject)
+    def attachShader(self, fx, glide) -> None:  # noqa: N802
+        self._fx, self._glide = fx, glide
+        self._shader_n = [QVector4D(0, 0, 0, 0)] * 5
+        fx.destroyed.connect(lambda *_a, f=fx: self.detachShader(f))
+
+    @Slot(QObject)
+    def detachShader(self, fx) -> None:  # noqa: N802
+        if getattr(self, "_fx", None) is fx:
+            self._fx = self._glide = None
+
+    def _feed_shader(self, levels) -> None:
+        fx = getattr(self, "_fx", None)
+        if fx is None:
+            return
+        try:
+            lv = list(levels) + [0.0] * (20 - len(levels))
+            new = [QVector4D(lv[i], lv[i + 1], lv[i + 2], lv[i + 3]) for i in range(0, 20, 4)]
+            # Start from where the last glide was heading (it has landed, or
+            # nearly: the glide is as long as a frame).
+            for i, v in enumerate(self._shader_n):
+                fx.setProperty(f"p{i}", v)
+            for i, v in enumerate(new):
+                fx.setProperty(f"n{i}", v)
+            self._shader_n = new
+            QMetaObject.invokeMethod(self._glide, "restart")
+        except RuntimeError:  # the item went away under us
+            self._fx = self._glide = None
 
     def shutdown(self) -> None:
         self._linger.stop()

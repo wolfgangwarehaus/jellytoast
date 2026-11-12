@@ -37,6 +37,10 @@ SCRIPT = textwrap.dedent(
         def acquire(self): self.acquired += 1
         @Slot()
         def release(self): self.acquired -= 1
+        @Slot(QObject, QObject)
+        def attachShader(self, fx, glide): self.attached = fx
+        @Slot(QObject)
+        def detachShader(self, fx): pass
 
     class Theme(QObject):
         c = Signal()

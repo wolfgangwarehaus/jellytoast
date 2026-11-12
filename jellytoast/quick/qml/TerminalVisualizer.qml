@@ -11,8 +11,14 @@ Item {
     objectName: "termVisualizer"
     property bool running: false
     onRunningChanged: running ? visualizer.acquire() : visualizer.release()
-    Component.onCompleted: if (running) visualizer.acquire()
-    Component.onDestruction: if (running) visualizer.release()
+    Component.onCompleted: {
+        if (running) visualizer.acquire()
+        if (gpu) visualizer.attachShader(fx, glide)
+    }
+    Component.onDestruction: {
+        if (running) visualizer.release()
+        visualizer.detachShader(fx)
+    }
 
     Text {
         objectName: "visUnavailable"
@@ -44,22 +50,9 @@ Item {
     // _EMIT_INTERVAL_S): one glide per frame, landing as the next arrives.
     readonly property int frameMs: 50
 
-    function vec(l, i) {
-        return Qt.vector4d(l[i] || 0, l[i + 1] || 0, l[i + 2] || 0, l[i + 3] || 0)
-    }
-    Connections {
-        target: visualizer
-        enabled: root.gpu
-        function onLevelsChanged() {
-            var l = visualizer.levels
-            // Start from where the last glide was heading (it has landed,
-            // or nearly: the glide is as long as a frame).
-            fx.p0 = fx.n0; fx.p1 = fx.n1; fx.p2 = fx.n2; fx.p3 = fx.n3; fx.p4 = fx.n4
-            fx.n0 = root.vec(l, 0); fx.n1 = root.vec(l, 4); fx.n2 = root.vec(l, 8)
-            fx.n3 = root.vec(l, 12); fx.n4 = root.vec(l, 16)
-            glide.restart()
-        }
-    }
+    // The bridge feeds the shader's p / n uniforms and restarts the glide
+    // itself each FFT frame (visualizer.attachShader, in onCompleted
+    // above) — no JS per frame.
     ShaderEffect {
         id: fx
         objectName: "visBars"

@@ -110,7 +110,7 @@ Benefit is for the phone; effort / risk are rough.
 | 3 | **MPRIS position without an asyncio hop per tick** (store it directly, or ≤1 Hz) | `media_controls/_mpris.py:529` | A closure, a lock and an event-loop wakeup per tick | Low |
 | 4 | **Persist the resume position less often** (30 s + on pause / stop / quit) — each `setValue` rewrites the whole settings file (including the credential blob) on the UI thread, every 5 s | `player_backend.py:2393` | Fewer UI-thread file writes | Low |
 | 5 | **Radio refill fallback off the UI thread** — a synchronous provider call inside a result callback | `queue_manager.py:880` | Removes the one blocking network call on the UI thread | Low |
-| 6 | **Visualizer handoff:** pass the 20 levels as one packed value (or let the shader read a tiny texture) instead of rebuilding ten `vector4d`s in JS per frame | `TerminalVisualizer.qml` | Most of the UI thread's remaining 11% | Medium |
+| 6 | ~~**Visualizer handoff**~~ — **done 2026-11-11**: the bridge sets the shader's uniforms and restarts the glide itself (`Visualizer.attachShader`); Now Playing on the 6T (Vulkan) 39.9% → 38.6%, UI thread ~10% → 8.8%. Was: pass the 20 levels as one packed value (or let the shader read a tiny texture) instead of rebuilding ten `vector4d`s in JS per frame | `TerminalVisualizer.qml` | Most of the UI thread's remaining 11% | Medium |
 
 ## 5. Images and lists, ranked
 
@@ -176,10 +176,14 @@ Scrolling into uncached and cached albums on the 6T, whole app:
 | Opaque sized copies → JPEG, old cache converted | 128% | reads now JPEG; decoding the full-size raw for every tile |
 | **Exact-size copy looked up before the raw** | **96.5%** | no writes or scaling while scrolling cached covers |
 
+| Vulkan + less UI-thread work per tile (running cache total, memoized theme colours, lazy URLs, batched `readyMany`, qualified QML stores) | **85.5%** | UI thread ~27% |
+
 The raw-first lookup (`ui_helpers.load_image_async._disk_lookup`) decoded
 the up-to-1280 px original for every tile, smooth-scaled it on the GUI
-thread and wrote the sized copy again. What's left is spread out: UI thread
-~31% (Python + QML), render ~25% + GPU driver ~12%, small JPEG decodes.
+thread and wrote the sized copy again. What's left on the UI thread is
+mostly Qt's own QML work plus `Covers.request` (~14%: a Python call and a
+pooled disk lookup per tile coming into view) — reworking how tiles ask
+for covers would be the next step, a bigger change for a smaller gain.
 
 ## 6c. The memory baseline (2026-11-11)
 

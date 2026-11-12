@@ -132,3 +132,33 @@ def test_a_normal_start_leaves_no_marker(render_env, monkeypatch, tmp_path):
     _clear_qt_env()
     assert be._apply_render_backend() == "vulkan"
     _clear_qt_env()
+
+
+def test_visualizer_feeds_the_shader_directly(qapp):
+    """The bridge sets the shader's uniforms and restarts its glide itself
+    each frame (no JS per frame); a destroyed shader is let go."""
+    from PySide6.QtCore import QObject, Slot
+
+    from jellytoast.quick.visualizer import Visualizer
+
+    class _Glide(QObject):
+        def __init__(self):
+            super().__init__()
+            self.n = 0
+
+        @Slot()
+        def restart(self):
+            self.n += 1
+
+    v = Visualizer()
+    v._wanted = True  # as if the bars were on screen (no engine needed)
+    fx, glide = QObject(), _Glide()
+    v.attachShader(fx, glide)
+    v._on_bands([0.9] * 32)
+    first = fx.property("n0")
+    assert first is not None and first.x() > 0 and glide.n == 1
+    v._on_bands([0.9] * 32)
+    assert fx.property("p0") == first and glide.n == 2  # glides from the last
+    v.detachShader(fx)
+    v._on_bands([0.1] * 32)
+    assert glide.n == 2  # let go
