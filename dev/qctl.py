@@ -17,6 +17,9 @@
     dev/qctl.py js EXPR                  QML/JS in the window's scope
     dev/qctl.py py EXPR | exec CODE      Python in the app (rig, player, albums,
                                          bus, qm, mpv, get_now_playing, …)
+    dev/qctl.py reload                   rebuild the window from the QML on disk
+                                         (needs JT_QML_RELOAD=1; it also reloads
+                                         by itself when a .qml file changes)
     dev/qctl.py ping
 
 Talks to the rig's own bridge socket (JT_BRIDGE_SOCKET=jt-quick-rig-$USER,
@@ -91,6 +94,8 @@ def _code(argv: list[str]) -> tuple[str, str]:
         return "eval", " ".join(args)
     if cmd == "exec":
         return "exec", " ".join(args)
+    if cmd == "reload":
+        return "eval", "reload()"
     raise SystemExit(f"unknown command {cmd!r}\n\n{__doc__}")
 
 

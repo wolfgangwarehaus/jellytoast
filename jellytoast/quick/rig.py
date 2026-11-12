@@ -75,11 +75,16 @@ class Rig:
         # Hold ONE wrapper: PySide parents the contentItem() wrapper to the
         # window wrapper it came from, and invalidates it ("already
         # deleted") when that window wrapper is garbage-collected.
+        if self._window is not None:
+            from shiboken6 import isValid
+
+            if not isValid(self._window):  # replaced by a QML live reload
+                self._window = None
         if self._window is None:
-            roots = self.engine.rootObjects()
+            roots = [r for r in self.engine.rootObjects() if r is not None]
             if not roots:
                 raise RigError("QML failed to load (no root object)")
-            self._window = roots[0]
+            self._window = roots[-1]  # the newest: a live reload adds one
         return self._window
 
     def items(self) -> List[QQuickItem]:
