@@ -411,16 +411,74 @@ everywhere (portraits too), settings buttons left, song-list headings, mini
 player painted as a block, one dialog frame (`kit.paint_block_window`).
 Not converted yet: the smart playlist editor and the alternate-URLs window.
 
-## 7. Open
+## 6i. Phone round + performance (2026-11-11)
+
+august's phone notes, done and on the 6T: mini player no longer taps
+through; Settings → Quit jellytoast; the section menu (centred, current
+page highlighted); Settings sizes and centred buttons; the A–Z rail in
+characters; a bottom bar of four joined boxes (back / home · section ·
+search · ⋯, config inside ⋯) replacing the top bar; Now Playing rebuilt —
+cover on top edge to edge, a visualizer box with [lyr] / [vis], info + seek
+with the times beside it, the transport, all boxes the same height and
+joined; q ↔ art for the queue; cast / sleep / lyrics in ⋯; dialogs that
+read (AppDialog / AppField). Rule kept: boxes always touch, no floating.
+
+Performance, measured on the 6T (details: `docs/redesign/PERFORMANCE.md`):
+Now Playing 84% → 38.6% of a core at 60 fps (was 50 fps), scrolling the
+album grid ~200% → 85.5%, private memory 414 → 319 MB (363 MB on Vulkan).
+The 60 fps visualizer is one GPU shader; software-renderer fallbacks for it
+and frost; auto renderer = Vulkan on phones with a hardware driver (only the
+6T tested). Dev loop: QML live reload, `dev/qshots.py`, `dev/phone.sh
+watch` / `lastshot` / profiling.
+
+## 7. Left before 0.3.0
+
+The branch stays local until this is done; then push and ship **0.3.0**.
+
+**Terminal-look tuning (next — august's notes keep coming)**
+- [ ] Keep going through the phone notes with live reload
+      (`dev/phone.sh watch`); landscape Now Playing and the queue / lyrics
+      surfaces haven't had a pass since the rebuild.
+- [ ] Desktop: the smart playlist editor and the alternate-URLs window are
+      still in the old style.
+- [ ] Classic look on the phone after today's changes (the bottom bar and
+      the new Now Playing are terminal-only — check Classic still holds).
+- [ ] Paper light twin fine-tune (from §7 Open).
+
+**Cleanup**
+- [ ] Drop the unused `np_blocks` setting / `prefs.npBlocks` (Now Playing's
+      old block arrangement).
+- [ ] Decide on `JT_LOOK` (still a dev switch in `look.py`; tests pin it).
+- [ ] `dev/usb-port/` is untracked — keep (commit) or delete.
+- [x] `jellytoast/inspo/` out of the tree (untracked + gitignored now).
+
+**Ship steps (Phase 4)**
+- [ ] Parity check: every page, both UIs, light + dark, frost on / off,
+      software renderer (`dev/quick_rig.sh start --software`).
+- [ ] New strings → Spanish (`dev/update_translations.sh`): today added
+      e.g. "Quit jellytoast", the frost-needs-a-GPU line, the visualizer's
+      needs-numpy line, [lyr] / [vis].
+- [ ] Packaging carries the shader: `qml/shaders/*.qsb` is in package data
+      — confirm the AUR / Alpine / Flatpak builds ship it (the phone UI
+      shows no bars without it on a GPU).
+- [ ] Vulkan default: try on a second Mesa GPU if one's at hand; the
+      step-down to OpenGL / software is the safety net.
+- [ ] numpy: the AUR package lists `python-numpy` as optional — the phone
+      visualizer needs it (consider a hard dependency for the phone).
+- [ ] Store screenshots (MS Store, MAS, metainfo); website restyle (the
+      website repo); CHANGELOG 0.3.0 in the release-note voice; version bump.
+
+**Performance, if it still feels slow** (ranked in PERFORMANCE.md)
+- [ ] How tiles ask for covers (`Covers.request`, ~14% of the UI thread
+      while scrolling); one merged cover cache; image derive / rounding off
+      the UI thread; lighter list delegates (`reuseItems`, Loaders);
+      `QueueModel` incremental instead of full resets.
+
+## 7b. Open questions
 
 - Prompt-line commands (`play voyager`, `cast kitchen`) — parked.
 - Which pages get cava besides Now Playing.
 - Floating blocks on the phone (no: show / hide + reorder only, for now).
-- Paper light twin: fine-tune once the gallery renders it.
-- `jellytoast/inspo/` (15 MB of PNGs) was committed to main by the perf
-  session. It's reference material, not app code: move it out of the
-  package (`docs/inspo/` or drop it from the tree) before 0.3 ships so it
-  isn't in the wheel.
 
 ## 8. Done means
 
