@@ -153,25 +153,160 @@ if _qt_plugin_added:
     )
 
 
+# Kernel GPU driver (render node) → Mesa's Vulkan driver for it. A GPU with
+# no Mesa Vulkan driver (lima, vc4, etnaviv, …) isn't listed.
+_VULKAN_ICD_FOR_DRM = {
+    "msm": "freedreno",
+    "panfrost": "panfrost",
+    "panthor": "panfrost",
+    "v3d": "broadcom",
+    "i915": "intel",
+    "xe": "intel",
+    "amdgpu": "radeon",
+    "radeon": "radeon",
+    "nouveau": "nouveau",
+    "asahi": "asahi",
+    "powervr": "powervr",
+}
+_ICD_DIRS = (
+    "/usr/share/vulkan/icd.d",
+    "/etc/vulkan/icd.d",
+    "/usr/local/share/vulkan/icd.d",
+)
+
+
+def _gpu_drivers() -> "list[str]":
+    """The kernel drivers behind the render nodes (e.g. ``msm_dpu``)."""
+    import glob
+
+    out = []
+    for node in sorted(glob.glob("/sys/class/drm/renderD*")):
+        try:
+            out.append(os.path.basename(os.path.realpath(os.path.join(node, "device", "driver"))))
+        except OSError:
+            continue
+    return out
+
+
+def _vulkan_icd_names() -> "list[str]":
+    """File names of the installed Vulkan drivers (ICDs)."""
+    import glob
+
+    names = []
+    for env in ("VK_DRIVER_FILES", "VK_ICD_FILENAMES"):
+        names += [os.path.basename(p) for p in os.environ.get(env, "").split(":") if p]
+    dirs = list(_ICD_DIRS) + glob.glob("/usr/lib/*/GL/vulkan/icd.d") + glob.glob("/usr/lib/GL/vulkan/icd.d")
+    data_home = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+    dirs.append(os.path.join(data_home, "vulkan", "icd.d"))
+    for d in dirs:
+        try:
+            names += os.listdir(d)
+        except OSError:
+            continue
+    return names
+
+
+def _hardware_vulkan() -> bool:
+    """A hardware Vulkan driver is installed FOR the GPU in use (Mesa ships
+    drivers for many GPUs at once, so an installed file alone proves
+    nothing; lavapipe, the software one, doesn't count)."""
+    icds = _vulkan_icd_names()
+    for drm in _gpu_drivers():
+        for prefix, icd in _VULKAN_ICD_FOR_DRM.items():
+            if drm == prefix or drm.startswith(prefix + "_"):
+                if any(n.startswith(icd + "_icd") for n in icds):
+                    return True
+    return False
+
+
+def _render_state_dir() -> str:
+    base = os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")
+    return os.path.join(base, "jellytoast")
+
+
+_RENDER_PENDING = "render-pending"  # this start hasn't drawn its first frame
+_RENDER_FALLBACK = "render-fallback"  # a renderer that failed: step down to this
+_render_attempt = ""
+
+
+def _read_state(name: str) -> str:
+    try:
+        with open(os.path.join(_render_state_dir(), name)) as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def _write_state(name: str, value: "str | None") -> None:
+    path = os.path.join(_render_state_dir(), name)
+    try:
+        if value is None:
+            os.unlink(path)
+        else:
+            os.makedirs(_render_state_dir(), exist_ok=True)
+            with open(path, "w") as f:
+                f.write(value)
+    except OSError:
+        pass
+
+
 def _apply_render_backend() -> str:
     """Pick Qt Quick's renderer before the app exists (the phone UI).
 
     ``JT_RENDER`` = ``vulkan`` | ``opengl`` | ``software`` | ``auto`` (the
-    default: Qt's own pick — desktop OpenGL on Linux). An exported
-    ``QSG_RHI_BACKEND`` / ``QT_QUICK_BACKEND`` always wins. Measured on a
-    OnePlus 6T (bare 60 fps scene): OpenGL 18%, Vulkan 12.6%, software
-    39% (all on the UI thread, and shaders don't run — the UI falls back).
+    default). An exported ``QSG_RHI_BACKEND`` / ``QT_QUICK_BACKEND`` always
+    wins. ``auto``: Vulkan on a phone shell whose GPU has a hardware Vulkan
+    driver, else Qt's own pick (desktop OpenGL on Linux) — measured on a
+    OnePlus 6T, Now Playing with the 60 fps visualizer: OpenGL ~50% of a
+    core, Vulkan 39.9%. If a start never drew its first frame (see
+    mark_render_attempt / render_started), the next start steps down —
+    Vulkan → OpenGL → software — and stays there.
     Returns what was chosen, for the log."""
+    global _render_attempt
     choice = (os.environ.get("JT_RENDER") or "auto").strip().lower()
     if os.environ.get("QSG_RHI_BACKEND") or os.environ.get("QT_QUICK_BACKEND"):
         return "env"
+    if choice not in ("vulkan", "opengl", "software"):
+        choice = _auto_render_backend()
     if choice == "software":
         os.environ["QT_QUICK_BACKEND"] = "software"
     elif choice in ("vulkan", "opengl"):
         os.environ["QSG_RHI_BACKEND"] = choice
-    else:
-        choice = "auto"
+    _render_attempt = choice
     return choice
+
+
+def _auto_render_backend() -> str:
+    failed = _read_state(_RENDER_PENDING)
+    if failed:
+        # The last start didn't reach its first frame: step down, for good.
+        step = {"vulkan": "opengl", "opengl": "software", "default": "software"}.get(failed)
+        if step and _read_state(_RENDER_FALLBACK) != "software":
+            _write_state(_RENDER_FALLBACK, step)
+            logger.warning(
+                "renderer: the last start (%s) never drew a frame — using %s from now on", failed, step
+            )
+        _write_state(_RENDER_PENDING, None)
+    fallback = _read_state(_RENDER_FALLBACK)
+    if fallback in ("opengl", "software"):
+        return fallback
+    from jellytoast.platform_compat import is_mobile_shell
+
+    if is_mobile_shell() and _hardware_vulkan():
+        return "vulkan"
+    return "default"
+
+
+def mark_render_attempt() -> None:
+    """Right before the UI loads (after the single-instance check, so a
+    second launch that just raises the first doesn't count)."""
+    if _render_attempt and _render_attempt not in ("env",):
+        _write_state(_RENDER_PENDING, _render_attempt)
+
+
+def render_started() -> None:
+    """The first frame is on screen: this renderer works."""
+    _write_state(_RENDER_PENDING, None)
 
 
 def _setup_hidpi() -> None:

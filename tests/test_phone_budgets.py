@@ -42,23 +42,93 @@ def test_frosted_glass_starts_off_on_a_phone_but_a_choice_stays(qapp, isolated_s
     assert st.frosted is True  # stays
 
 
-def test_render_switch(monkeypatch):
-    """JT_RENDER picks Qt Quick's renderer; an exported Qt variable wins."""
+import os
+
+import pytest
+
+
+@pytest.fixture
+def render_env(monkeypatch, tmp_path):
     from jellytoast import boot_env
 
-    for var in ("JT_RENDER", "QSG_RHI_BACKEND", "QT_QUICK_BACKEND"):
+    for var in ("JT_RENDER", "QSG_RHI_BACKEND", "QT_QUICK_BACKEND", "PLASMA_PLATFORM",
+                "QT_QUICK_CONTROLS_MOBILE", "XDG_CURRENT_DESKTOP"):
         monkeypatch.delenv(var, raising=False)
-    assert boot_env._apply_render_backend() == "auto"
-    assert "QSG_RHI_BACKEND" not in __import__("os").environ
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    return boot_env
 
+
+def _phone(monkeypatch, be, drm="msm_dpu", icds=("freedreno_icd.aarch64.json",)):
+    monkeypatch.setenv("PLASMA_PLATFORM", "phone:handset")
+    monkeypatch.setattr(be, "_gpu_drivers", lambda: [drm])
+    monkeypatch.setattr(be, "_vulkan_icd_names", lambda: list(icds))
+
+
+def _clear_qt_env():
+    os.environ.pop("QSG_RHI_BACKEND", None)
+    os.environ.pop("QT_QUICK_BACKEND", None)
+
+
+def test_render_switch_overrides(render_env, monkeypatch):
+    """JT_RENDER picks Qt Quick's renderer; an exported Qt variable wins."""
+    be = render_env
     monkeypatch.setenv("JT_RENDER", "vulkan")
-    assert boot_env._apply_render_backend() == "vulkan"
-    assert __import__("os").environ["QSG_RHI_BACKEND"] == "vulkan"
-
-    monkeypatch.delenv("QSG_RHI_BACKEND")
+    assert be._apply_render_backend() == "vulkan"
+    assert os.environ["QSG_RHI_BACKEND"] == "vulkan"
+    _clear_qt_env()
     monkeypatch.setenv("JT_RENDER", "software")
-    assert boot_env._apply_render_backend() == "software"
-    assert __import__("os").environ["QT_QUICK_BACKEND"] == "software"
-
+    assert be._apply_render_backend() == "software"
+    assert os.environ["QT_QUICK_BACKEND"] == "software"
     monkeypatch.setenv("JT_RENDER", "vulkan")  # QT_QUICK_BACKEND already set
-    assert boot_env._apply_render_backend() == "env"
+    assert be._apply_render_backend() == "env"
+    _clear_qt_env()
+
+
+def test_auto_is_qts_default_off_a_phone(render_env, monkeypatch):
+    be = render_env
+    monkeypatch.setattr(be, "_gpu_drivers", lambda: ["msm_dpu"])
+    monkeypatch.setattr(be, "_vulkan_icd_names", lambda: ["freedreno_icd.json"])
+    assert be._apply_render_backend() == "default"
+    assert "QSG_RHI_BACKEND" not in os.environ
+
+
+def test_auto_prefers_vulkan_on_a_phone_with_a_driver_for_its_gpu(render_env, monkeypatch):
+    be = render_env
+    _phone(monkeypatch, be)
+    assert be._apply_render_backend() == "vulkan"
+    _clear_qt_env()
+    # A GPU Mesa has no Vulkan driver for, or only lavapipe (software): no.
+    _phone(monkeypatch, be, drm="lima", icds=("freedreno_icd.json", "lvp_icd.json"))
+    assert be._apply_render_backend() == "default"
+    _phone(monkeypatch, be, drm="msm_dpu", icds=("lvp_icd.json",))
+    assert be._apply_render_backend() == "default"
+
+
+def test_a_start_that_never_drew_steps_down_for_good(render_env, monkeypatch):
+    be = render_env
+    _phone(monkeypatch, be)
+    assert be._apply_render_backend() == "vulkan"
+    be.mark_render_attempt()  # …and it dies before the first frame
+    _clear_qt_env()
+    assert be._apply_render_backend() == "opengl"  # stepped down
+    be.mark_render_attempt()
+    be.render_started()  # OpenGL works
+    _clear_qt_env()
+    assert be._apply_render_backend() == "opengl"  # and stays
+    be.mark_render_attempt()  # OpenGL dies too
+    _clear_qt_env()
+    assert be._apply_render_backend() == "software"
+    _clear_qt_env()
+
+
+def test_a_normal_start_leaves_no_marker(render_env, monkeypatch, tmp_path):
+    be = render_env
+    _phone(monkeypatch, be)
+    be._apply_render_backend()
+    be.mark_render_attempt()
+    assert (tmp_path / "jellytoast" / "render-pending").exists()
+    be.render_started()
+    assert not (tmp_path / "jellytoast" / "render-pending").exists()
+    _clear_qt_env()
+    assert be._apply_render_backend() == "vulkan"
+    _clear_qt_env()

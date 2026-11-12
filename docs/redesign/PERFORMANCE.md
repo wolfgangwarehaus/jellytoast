@@ -153,7 +153,16 @@ Benefit is for the phone; effort / risk are rough.
    - Still open: one merged cover LRU; image work off the UI thread;
      lighter delegates; the ~350 MB baseline (Python + Qt + QML; 678
      modules imported — worth checking what the phone UI pulls in).
-4. The backend switch + auto fallback (§3.1–3.3), then the Vulkan trial.
+4. ~~The backend switch + auto fallback (§3.1–3.3), then the Vulkan
+   trial~~ — **done 2026-11-11** (`boot_env._apply_render_backend`):
+   `JT_RENDER = vulkan | opengl | software | auto`; auto = Vulkan on a phone
+   shell whose GPU has a hardware Vulkan driver (render node's kernel
+   driver → Mesa ICD, lavapipe excluded), else Qt's default. A start that
+   never draws its first frame (`render-pending` in
+   `$XDG_STATE_HOME/jellytoast`) steps the next one down — Vulkan → OpenGL →
+   software — for good (`render-fallback`). Measured on the 6T: Now Playing
+   ~50% → 39.9% of a core on Vulkan (no GPU-driver thread), scrolling a
+   draw (noisy), +44 MB private memory. Only the 6T (Adreno 630) is tested.
 5. The rest, measured one at a time on the 6T.
 
 ## 6b. Scrolling (album grid, 2026-11-11)

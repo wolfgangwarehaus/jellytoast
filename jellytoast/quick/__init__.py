@@ -374,6 +374,9 @@ def run(app) -> "int | None":
 
     def _after_first_frame():
         _mark("quick: first frame rendered")
+        from jellytoast import boot_env
+
+        boot_env.render_started()
         try:
             api = win.rendererInterface().graphicsApi()
             logger.warning("renderer in use: %s", getattr(api, "name", api))
@@ -448,8 +451,7 @@ def main() -> None:
     boot._enable_faulthandler()
     boot._setup_hidpi()
     render = boot._apply_render_backend()
-    if render != "auto":
-        logger.warning("renderer: %s (JT_RENDER / QSG_RHI_BACKEND / QT_QUICK_BACKEND)", render)
+    logger.warning("renderer: %s (auto unless JT_RENDER / QSG_RHI_BACKEND / QT_QUICK_BACKEND)", render)
     from jellytoast.settings import warm_keyring_async
 
     warm_keyring_async()
@@ -517,6 +519,7 @@ def main() -> None:
 
     radio_state.init()
     _apply_phone_budgets()
+    boot.mark_render_attempt()  # cleared on the first frame (render fallback)
     mark("boot done, loading the UI")
     rc = run(app)
     if rc is None:
