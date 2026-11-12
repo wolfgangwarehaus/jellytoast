@@ -778,3 +778,45 @@ def test_an_exact_copy_on_disk_is_served_as_is(qapp, monkeypatch):
     assert len(got) == 1 and got[0].width() == 64
     assert calls == []
     uih._image_cache.clear()
+
+
+def test_memory_cover_cache_keeps_its_byte_budget(qapp, monkeypatch):
+    """The running byte total evicts the oldest past the budget, follows a
+    replaced entry, and restarts when the cache is cleared."""
+    from PySide6.QtGui import QPixmap
+
+    uih.clear_image_caches()
+    per = 32 * 32 * 4
+    monkeypatch.setattr(uih, "_IMAGE_CACHE_BUDGET_BYTES", per * 3)
+    for i in range(5):
+        uih._image_cache_put(f"k{i}", QPixmap(32, 32))
+    assert list(uih._image_cache) == ["k2", "k3", "k4"]
+    assert uih._image_cache_bytes == per * 3
+    uih._image_cache_put("k4", QPixmap(16, 16))  # replaced: smaller
+    assert uih._image_cache_bytes == per * 2 + 16 * 16 * 4
+    uih.clear_image_caches()
+    assert uih._image_cache_bytes == 0
+
+
+def test_a_url_function_is_only_called_for_a_network_fetch(qapp, monkeypatch):
+    """load_image_async takes a function for the URL and calls it only when
+    it really goes to the network — a memory or disk hit never builds one."""
+    from PySide6.QtGui import QColor, QImage
+
+    import jellytoast.async_io as aio
+
+    monkeypatch.setattr(
+        aio,
+        "run_async",
+        lambda fn, *a, on_result=None, on_error=None, **k: (
+            on_result(fn()) if on_result else fn()
+        ),
+    )
+    exact = QImage(64, 64, QImage.Format.Format_RGB32)
+    exact.fill(QColor("#336699"))
+    monkeypatch.setattr(uih._disk_image_cache, "get_image", lambda *a, **k: exact)
+    built = []
+    uih._image_cache.clear()
+    uih.load_image_async("lazy-url|tile", lambda: built.append(1) or "http://x", 64, 64, lambda p: None)
+    assert built == []  # served from disk: no URL built
+    uih._image_cache.clear()

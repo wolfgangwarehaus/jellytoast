@@ -100,13 +100,18 @@ def test_cover_cache_follows_the_servers_art_version(qapp, monkeypatch):
             return "http://x/img"
 
     monkeypatch.setattr("jellytoast.providers.get_provider", lambda: _Prov())
+    urls = []
     monkeypatch.setattr(
-        "jellytoast.ui_helpers.load_image_async", lambda key, *a, **k: keys.append(key)
+        "jellytoast.ui_helpers.load_image_async",
+        lambda key, url, *a, **k: (keys.append(key), urls.append(url)),
     )
     c = cv.Covers()
     c.request("ar-1@ar-1_new/256/12")
-    assert asked == ["ar-1"]
     assert keys == ["ar-1@ar-1_new|quick"]
+    # The URL is built only when the network is needed (a function).
+    assert asked == []
+    assert urls[0]() == "http://x/img"
+    assert asked == ["ar-1"]
 
 
 def test_shuffle_follows_the_page_its_menu_is_opened_on(quick, fake_provider, monkeypatch):

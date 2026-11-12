@@ -1138,19 +1138,30 @@ def _pixmap_bytes(pix: "QPixmap") -> int:
     return pix.width() * pix.height() * 4
 
 
+_image_cache_bytes = 0  # running total of the pixmaps put (see _image_cache_put)
+
+
 def _image_cache_put(cache_key: str, pix: "QPixmap") -> None:
     """Store a derived pixmap (LRU; most recent at the end), evicting the
-    oldest past the entry cap or the byte budget. The total is summed on
-    each store (256 entries at most — cheaper than keeping a running
-    count honest against tests that poke the dict directly)."""
+    oldest past the entry cap or the byte budget. A running byte total:
+    summing every entry on each store was ~6% of the phone's UI thread
+    while scrolling a grid (2026-11-11). An entry put into the dict
+    directly (tests) just isn't counted; the total never goes below zero
+    and restarts when the cache empties."""
+    global _image_cache_bytes
+    old = _image_cache.get(cache_key)
+    if old is not None:
+        _image_cache_bytes -= _pixmap_bytes(old)
     _image_cache[cache_key] = pix
     _image_cache.move_to_end(cache_key)
-    total = sum(_pixmap_bytes(p) for p in _image_cache.values())
+    _image_cache_bytes = max(0, _image_cache_bytes) + _pixmap_bytes(pix)
     while len(_image_cache) > 1 and (
-        len(_image_cache) > _IMAGE_CACHE_MAX or total > _IMAGE_CACHE_BUDGET_BYTES
+        len(_image_cache) > _IMAGE_CACHE_MAX or _image_cache_bytes > _IMAGE_CACHE_BUDGET_BYTES
     ):
         _, gone = _image_cache.popitem(last=False)
-        total -= _pixmap_bytes(gone)
+        _image_cache_bytes = max(0, _image_cache_bytes - _pixmap_bytes(gone))
+    if not _image_cache:
+        _image_cache_bytes = 0
 
 
 def clear_image_caches():
@@ -1160,9 +1171,10 @@ def clear_image_caches():
     cache keys collide on item id for short-id providers like
     Subsonic, where the new server may have entirely different
     art behind the same id."""
-    global _raw_cache_bytes
+    global _raw_cache_bytes, _image_cache_bytes
 
     _image_cache.clear()
+    _image_cache_bytes = 0
     _raw_image_cache.clear()
     _raw_cache_bytes = 0
     _known_no_art.clear()
@@ -1496,7 +1508,7 @@ def _store_raw(sem_key: str, src: "QImage"):
 
 def load_image_async(
     key: str,
-    url: str,
+    url: "str | Callable[[], str]",
     target_w: int,
     target_h: int,
     callback: Callable[[QPixmap], None],
@@ -1970,6 +1982,12 @@ def _fire_image_request(
     """Actually open the QNetworkReply for this load. Split out so the
     low-priority gate can defer-then-fire without duplicating the
     QNetworkRequest setup."""
+    if callable(url):
+        # Built only now, for a real fetch: a Subsonic URL is a fresh salt
+        # plus an MD5 token, and building one per tile — most served from
+        # memory or disk — was ~3% of the phone's UI thread while
+        # scrolling (2026-11-11).
+        url = url()
     # Once this session's server has proven slow at resizing, skip the sized
     # request entirely — go straight to the original (#cover-stall).
     if _prefer_original_covers and not resize_fallback_done:

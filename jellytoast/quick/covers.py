@@ -24,7 +24,7 @@ import logging
 from collections import OrderedDict
 from typing import Set
 
-from PySide6.QtCore import Property, QObject, QSize, Signal, Slot
+from PySide6.QtCore import Property, QObject, QSize, QTimer, Signal, Slot
 from PySide6.QtGui import QColor, QPixmap
 from PySide6.QtQuick import QQuickImageProvider
 
@@ -72,6 +72,11 @@ def _item_id(ident: str) -> str:
 
 class Covers(QObject):
     ready = Signal(str)  # key — its pixmap is now in the cache
+    # The same, gathered per frame for the QML tiles: every waiting tile
+    # checks each announcement, so one list per frame instead of one call
+    # per landed cover per tile (~10% of the phone's UI thread while
+    # scrolling, 2026-11-11).
+    readyMany = Signal("QVariantList")
     toneReady = Signal(str, str)  # cover source, its picked colour (#rrggbb)
     generationChanged = Signal()
 
@@ -84,6 +89,11 @@ class Covers(QObject):
         self._inflight: Set[str] = set()
         self._missing: Set[str] = set()
         self._fails: dict = {}  # key → failed attempts so far
+        self._ready_batch: list = []
+        self._ready_flush = QTimer(self)
+        self._ready_flush.setSingleShot(True)
+        self._ready_flush.setInterval(16)  # about a frame
+        self._ready_flush.timeout.connect(self._flush_ready)
         from jellytoast.player_state import PlayerBus
 
         # Back online: art that failed while offline may load now.
@@ -142,7 +152,13 @@ class Covers(QObject):
             from jellytoast.providers import get_provider
             from jellytoast.ui_helpers import load_image_async
 
-            url = get_provider().get_image_url(_item_id(item_id), "Primary", size)
+            # The URL is built only if the network is needed (memory and
+            # disk hits never use it): a function, not a string.
+            raw_id = _item_id(item_id)
+
+            def url(_id=raw_id, _size=size):
+                return get_provider().get_image_url(_id, "Primary", _size)
+
             # `<identity>|<consumer>` — the pipeline shares decoded art
             # across sizes by the part before the first "|". The identity
             # carries the art version, so new art gets a fresh cache slot.
@@ -235,6 +251,14 @@ class Covers(QObject):
             _k, gone = self._pix.popitem(last=False)
             self._pix_bytes -= _pix_bytes(gone)
         self.ready.emit(key)
+        self._ready_batch.append(key)
+        if not self._ready_flush.isActive():
+            self._ready_flush.start()
+
+    def _flush_ready(self) -> None:
+        keys, self._ready_batch = self._ready_batch, []
+        if keys:
+            self.readyMany.emit(keys)
 
     def _schedule_retry(self, key: str) -> None:
         """Try a failed cover again after a growing delay — unless retrying

@@ -53,11 +53,30 @@ SCROLL_DECELERATION = 1400.0
 SCROLL_MAX_VELOCITY = 7000.0
 
 
+def _memo(fn):
+    """A colour getter computed once per theme: QML reads these per item
+    (theme.line, theme.background, …), and each read re-derived the colour
+    from the token tables — ~4% of the phone's UI thread while scrolling
+    (2026-11-11). Cleared on `changed` (every theme change emits it)."""
+    key = fn.__name__ if fn.__name__ != "<lambda>" else id(fn)
+
+    def get(self):
+        memo = self._memo
+        if key not in memo:
+            memo[key] = fn(self)
+        return memo[key]
+
+    return get
+
+
 class Theme(QObject):
     changed = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self._memo: dict = {}
+        # Cleared FIRST (slots run in connection order), before QML re-reads.
+        self.changed.connect(self._memo.clear)
         PlayerBus.get().theme_changed.connect(self.changed)
 
     def _bg(self) -> QColor:
@@ -70,19 +89,19 @@ class Theme(QObject):
         lum = 0.2126 * c.redF() + 0.7152 * c.greenF() + 0.0722 * c.blueF()
         return QColor("#111111") if lum > 0.6 else QColor("#ffffff")
 
-    background = Property(QColor, _bg, notify=changed)
-    text = Property(QColor, lambda self: _qcolor(_u.TEXT), notify=changed)
-    textDim = Property(QColor, lambda self: _qcolor(_u.TEXT_DIM), notify=changed)
-    textFaint = Property(QColor, lambda self: _qcolor(_u.TEXT_FAINT), notify=changed)
-    accent = Property(QColor, lambda self: _qcolor(_u.ACCENT), notify=changed)
-    onAccent = Property(QColor, _on_accent, notify=changed)
-    groove = Property(QColor, lambda self: _qcolor(_u.SLIDER_GROOVE), notify=changed)
+    background = Property(QColor, _memo(_bg), notify=changed)
+    text = Property(QColor, _memo(lambda self: _qcolor(_u.TEXT)), notify=changed)
+    textDim = Property(QColor, _memo(lambda self: _qcolor(_u.TEXT_DIM)), notify=changed)
+    textFaint = Property(QColor, _memo(lambda self: _qcolor(_u.TEXT_FAINT)), notify=changed)
+    accent = Property(QColor, _memo(lambda self: _qcolor(_u.ACCENT)), notify=changed)
+    onAccent = Property(QColor, _memo(_on_accent), notify=changed)
+    groove = Property(QColor, _memo(lambda self: _qcolor(_u.SLIDER_GROOVE)), notify=changed)
 
     # ── The terminal look (docs/redesign/PLAN.md) ──
     # `second` is the cooler accent (fetch keys, PLAY badge); `panel` is a
     # block's fill (one step above the ground); `line` its 1 px border.
-    second = Property(QColor, lambda self: _qcolor(_u.SECOND), notify=changed)
-    panel = Property(QColor, lambda self: _over(_qcolor(_u.BG_CARD), self._bg()), notify=changed)
+    second = Property(QColor, _memo(lambda self: _qcolor(_u.SECOND)), notify=changed)
+    panel = Property(QColor, _memo(lambda self: _over(_qcolor(_u.BG_CARD), self._bg())), notify=changed)
     def _line(self) -> QColor:
         """The block border. The terminal look's joined blocks are the only
         structure on a phone screen, so it runs one step brighter there
@@ -92,7 +111,7 @@ class Theme(QObject):
             c.setAlphaF(min(1.0, c.alphaF() * 1.75))
         return _over(c, self._bg())
 
-    line = Property(QColor, _line, notify=changed)
+    line = Property(QColor, _memo(_line), notify=changed)
     terminal = Property(bool, lambda self: _look.terminal(), constant=True)
     # Corner radius for the classic parts; the terminal look is square.
     radius = Property(int, lambda self: 0 if _look.terminal() else 12, constant=True)
@@ -125,8 +144,8 @@ class Theme(QObject):
         """A card on a sheet: the surface, a touch toward the text colour."""
         return _over(_with_alpha(_qcolor(_u.TEXT), 0.07), self._surface())
 
-    surface = Property(QColor, _surface, notify=changed)
-    raised = Property(QColor, _raised, notify=changed)
+    surface = Property(QColor, _memo(_surface), notify=changed)
+    raised = Property(QColor, _memo(_raised), notify=changed)
     scrollDeceleration = Property(
         float, lambda self: _env_num("JT_SCROLL_DECEL", SCROLL_DECELERATION), constant=True
     )

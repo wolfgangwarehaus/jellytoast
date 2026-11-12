@@ -181,6 +181,18 @@ the up-to-1280 px original for every tile, smooth-scaled it on the GUI
 thread and wrote the sized copy again. What's left is spread out: UI thread
 ~31% (Python + QML), render ~25% + GPU driver ~12%, small JPEG decodes.
 
+## 6c. The memory baseline (2026-11-11)
+
+Not the imports: on the 6T, importing everything the app uses (Qt incl.
+Quick, Widgets, Multimedia; numpy; requests; cryptography; keyring;
+dbus_next; mpv) adds ~68 MB private, QtWidgets ~1 MB of it. Trimming the
+678 modules won't move memory. Not Python data either: `tracemalloc` in
+the rig after browsing + playing shows ~51 MB traced (23 MB of it code).
+The rest of the ~300 MB private is native — the QML scene and items,
+decoded covers (QPixmaps aren't traced), the GPU driver, mpv / ffmpeg.
+Further cuts: fewer live QML items (lighter delegates, §5 #5), fewer
+decoded covers held (§5 #2).
+
 ## 7. How to measure
 
 - CPU per thread: `top -H -p $(pgrep -f "python3 -m jellytoast")` on the

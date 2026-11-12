@@ -42,13 +42,16 @@ Item {
         readonly property string key: isCover && root.width > 0 && itemId !== ""
                                       ? itemId + "/" + px + "/" + rpx : ""
         property bool ready: false
-        function refresh() { ready = key !== "" && covers.request(key) }
+        // Qualified (img.*): a bare `ready = …` is a by-name store resolved
+        // through the scope chain at run time (QV4 StoreNameSloppy), a
+        // slow path that showed in the phone's scroll profile.
+        function refresh() { img.ready = img.key !== "" && covers.request(img.key) }
         // Already loaded → show at once. Otherwise ask only if this tile is
         // still here a moment later: tiles a fling just flies past never
         // queue a download ahead of the ones you stop on.
         function arm() {
-            ready = key !== "" && covers.cached(key)
-            if (!ready && key !== "")
+            img.ready = img.key !== "" && covers.cached(img.key)
+            if (!img.ready && img.key !== "")
                 settle.restart()
         }
         Timer { id: settle; interval: 80; onTriggered: img.refresh() }
@@ -56,17 +59,18 @@ Item {
         // recycled for another album (or goes away).
         property string held: ""
         onKeyChanged: {
-            if (held !== "" && held !== key && !ready)
-                covers.release(held)
-            held = key
-            arm()
+            if (img.held !== "" && img.held !== img.key && !img.ready)
+                covers.release(img.held)
+            img.held = img.key
+            img.arm()
         }
-        Component.onCompleted: { held = key; arm() }
-        Component.onDestruction: if (held !== "" && !ready) covers.release(held)
+        Component.onCompleted: { img.held = img.key; img.arm() }
+        Component.onDestruction: if (img.held !== "" && !img.ready) covers.release(img.held)
         Connections {
             target: covers
             enabled: img.key !== "" && !img.ready
-            function onReady(k) { if (k === img.key) img.ready = true }
+            // Landed covers come in a list per frame (Covers.readyMany).
+            function onReadyMany(keys) { if (keys.indexOf(img.key) >= 0) img.ready = true }
         }
         Connections {  // Settings → Album art: every cover asks again
             target: covers
