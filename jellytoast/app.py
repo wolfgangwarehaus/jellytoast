@@ -2036,6 +2036,10 @@ def main():
             apply_theme_family(_s_boot.theme_family, "auto", _s_boot.frosted)
     except Exception:
         pass
+    # On the phone: take the system theme (fajita-look) if it changed.
+    from jellytoast import look_follow as _look_follow
+
+    _look_follow.sync_at_boot()
 
     # App-wide palette override: paint Qt's "Highlight" / "HighlightedText"
     # roles with the user's accent colour so every Qt-style-drawn

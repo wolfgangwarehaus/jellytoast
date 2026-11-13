@@ -503,6 +503,10 @@ def main() -> None:
             apply_theme_family(s.theme_family, "auto", s.frosted)
     except Exception:
         pass
+    # On the phone: take the system theme (fajita-look) if it changed.
+    from jellytoast import look_follow
+
+    look_follow.sync_at_boot()
     # No jellytoast.touch filter here: it's the classic widget UI's (flick
     # scrolling, tap-on-release, long-press for QWidgets); Qt Quick handles
     # touch itself. Installed on the app, it ran Python for EVERY event in
