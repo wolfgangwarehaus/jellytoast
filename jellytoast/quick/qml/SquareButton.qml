@@ -12,23 +12,42 @@ AbstractButton {
     property color tint: filled && !theme.terminal ? theme.onAccent : theme.text
     property int iconSize: 18
 
-    // The terminal look draws the button as plain characters: `> play`, the
-    // accent for the filled tier (august: fewer buttons, a more primitive look).
+    // The terminal look draws the button as characters in the one button
+    // spelling, `[ > play ]` / `[ dl ]`; the accent for the filled tier.
+    // `boxed` is a cell in a row of joined boxes (the transport): it draws
+    // its own 1 px outline, which stands in for the brackets.
+    property bool boxed: false
     readonly property string glyph: iconName !== "" ? (theme.glyphs[iconName] || iconName.substring(0, 4)) : ""
-    readonly property string asciiText: glyph !== "" && text !== "" ? glyph + " " + text : glyph + text
-    readonly property color asciiInk: filled ? theme.accent : (ghost ? theme.textDim : theme.text)
+    readonly property string bareText: glyph !== "" && text !== "" ? glyph + " " + text : glyph + text
+    readonly property string asciiText: boxed ? bareText : "[ " + bareText + " ]"
+    // A caller's own tint (shuffle on, a liked song) shows under the look too.
+    readonly property color asciiInk: filled ? theme.accent
+        : (!Qt.colorEqual(tint, theme.text) ? tint : (ghost ? theme.textDim : theme.text))
+    // A boxed, filled cell is the one accent fill (the cassette's play key).
+    readonly property bool accentCell: theme.terminal && boxed && filled
 
     focusPolicy: Qt.NoFocus
     hoverEnabled: false
     implicitHeight: 44
-    implicitWidth: Math.max(44, (theme.terminal ? asciiLabel.implicitWidth : row.implicitWidth) + 24)
+    implicitWidth: Math.max(44, theme.terminal ? asciiLabel.implicitWidth + 8 : row.implicitWidth + 24)
 
     background: Rectangle {
         radius: theme.radius > 0 ? 6 : 0
-        color: root.filled && !theme.terminal ? theme.accent : "transparent"
-        border.width: root.ghost || root.filled || theme.terminal ? 0 : 1
+        color: theme.terminal
+            ? (root.accentCell ? theme.accent
+               : (root.boxed && root.pressed ? Qt.rgba(theme.text.r, theme.text.g, theme.text.b, 0.08) : "transparent"))
+            : (root.filled ? theme.accent : "transparent")
+        border.width: theme.terminal ? (root.boxed ? 1 : 0) : (root.ghost || root.filled ? 0 : 1)
         border.color: theme.line
-        opacity: root.enabled ? (root.pressed ? 0.75 : 1) : 0.4
+        opacity: theme.terminal ? 1 : (root.enabled ? (root.pressed ? 0.75 : 1) : 0.4)
+        // The accent cell keeps its neighbours' lines (it sits over them).
+        Rectangle {
+            visible: root.accentCell
+            anchors.fill: parent
+            color: "transparent"
+            border.width: 1
+            border.color: theme.line
+        }
     }
     contentItem: Item {
         Label {
@@ -37,7 +56,9 @@ AbstractButton {
             anchors.centerIn: parent
             text: root.asciiText
             // disabled reads as disabled: the background that carried it is not drawn here
-            color: !root.enabled ? theme.textFaint : (root.pressed ? theme.accent : root.asciiInk)
+            color: root.accentCell ? theme.onAccent
+                : (!root.enabled ? theme.textFaint : (root.pressed ? theme.accent : root.asciiInk))
+            opacity: root.accentCell && (root.pressed || !root.enabled) ? 0.6 : 1
             font.pixelSize: theme.sizeBody
             font.weight: root.filled ? Font.DemiBold : Font.Normal
         }

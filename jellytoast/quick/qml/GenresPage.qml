@@ -23,6 +23,17 @@ Item {
         title: page.title.toLowerCase() + (lib.count > 0 ? " · " + lib.count : "")
     }
 
+    Label {
+        objectName: "emptyHint"
+        anchors.centerIn: parent
+        visible: session.signedIn && !lib.loading && lib.count === 0 && !lib.error
+        color: theme.textDim
+        text: qsTr("Nothing here yet")
+        font.capitalization: theme.terminal ? Font.AllLowercase : Font.MixedCase
+    }
+    // Couldn't reach the server (it keeps retrying on its own too).
+    LoadError { failed: lib.error && lib.count === 0; onRetry: lib.retry() }
+
     ListView {
         id: list
         objectName: "genreList"
@@ -58,6 +69,7 @@ Item {
             }
             onClicked: page.openItem("genre", { kind: "genre", id: gRow.itemId, name: gRow.name })
             onPressAndHold: menu.show({ kind: "genre", id: gRow.itemId, name: gRow.name }, gRow, width / 2, height / 2)
+            RowRule {}
         }
         footer: Item {
             width: list.width

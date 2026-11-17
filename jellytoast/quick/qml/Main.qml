@@ -594,15 +594,19 @@ ApplicationWindow {
         y: parent.height - (theme.terminal ? bottomArea.height + 8 : 76) - 64
         width: toastLabel.implicitWidth + 32
         height: 40
-        radius: 20
-        color: theme.text
+        // Terminal look: a boxed pane like any other (panel fill, 1 px line).
+        radius: theme.terminal ? 0 : 20
+        color: theme.terminal ? theme.panel : theme.text
+        border.width: theme.terminal ? 1 : 0
+        border.color: theme.line
         opacity: 0
         visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: 180 } }
         Label {
             id: toastLabel
             anchors.centerIn: parent
-            color: theme.background
+            color: theme.terminal ? theme.text : theme.background
+            font.capitalization: theme.terminal ? Font.AllLowercase : Font.MixedCase
             font.pixelSize: theme.px(14)
             font.weight: Font.Medium
         }

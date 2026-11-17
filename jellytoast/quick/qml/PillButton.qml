@@ -9,12 +9,15 @@ AbstractButton {
     // Compact: no icon and tighter padding, for a row of pills that
     // wouldn't otherwise fit a narrow phone (Radio at 360 px).
     property bool compact: false
-    // Terminal look: read as ``[ sign out ]`` — a settings-style action,
-    // as on desktop. Album Play / Shuffle keep their glyph + word.
-    property bool bracket: false
+    // Terminal look: every button reads ``[ sign out ]`` — one spelling.
+    // (`bracket` is kept for the callers that set it; it no longer matters.)
+    property bool bracket: true
+    // The label is the app's words (lowercased under the look); false for
+    // a name that keeps its case (a server kind).
+    property bool own: true
     // Label size (settings' actions run a step smaller than the rows).
     property int textSize: theme.terminal ? theme.sizeBody : 15
-    readonly property string shown: theme.terminal && bracket ? "[ " + text.toLowerCase() + " ]" : text
+    readonly property string shown: theme.terminal ? "[ " + (own ? text.toLowerCase() : text) + " ]" : text
     // Width with the icon and full padding, whatever `compact` is — so a
     // caller can decide on compact without a binding loop.
     readonly property real fullWidth: theme.terminal

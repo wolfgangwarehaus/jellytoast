@@ -23,6 +23,17 @@ Item {
         title: page.title.toLowerCase() + (lib.count > 0 ? " · " + lib.count : "")
     }
 
+    Label {
+        objectName: "emptyHint"
+        anchors.centerIn: parent
+        visible: session.signedIn && !lib.loading && lib.count === 0 && !lib.error
+        color: theme.textDim
+        text: qsTr("Nothing here yet")
+        font.capitalization: theme.terminal ? Font.AllLowercase : Font.MixedCase
+    }
+    // Couldn't reach the server (it keeps retrying on its own too).
+    LoadError { failed: lib.error && lib.count === 0; onRetry: lib.retry() }
+
     ListView {
         id: list
         objectName: "songList"

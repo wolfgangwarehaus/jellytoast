@@ -36,7 +36,11 @@ from jellytoast.theme import _darken, _hex_to_rgb
 # frosted themes so a preset reads like a native theme, not a recolor.
 _GLASS_A = 172
 _DIM_A = 0.7
-_FAINT_A = 0.4
+# The faint text role is real text (format lines, hints, empty meter steps):
+# a solid colour, base03 lifted until it reads at this ratio on the ground
+# and on a panel (docs/redesign/PLAN.md §2). It was base05 at 0.4 alpha,
+# which failed 4.5:1 and came out a different colour on every fill.
+FAINT_MIN_CONTRAST = 4.5
 
 
 @dataclass(frozen=True)
@@ -56,6 +60,43 @@ def _rgba(hex_str: str, alpha: float) -> str:
     (no spaces) so an import round-trips byte-for-byte."""
     r, g, b = _hex_to_rgb(hex_str)
     return f"rgba({r},{g},{b},{alpha})"
+
+
+def _rel_luminance(hex_str: str) -> float:
+    """WCAG relative luminance of ``#rrggbb`` in [0, 1]."""
+
+    def chan(c: int) -> float:
+        v = c / 255.0
+        return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+
+    r, g, b = _hex_to_rgb(hex_str)
+    return 0.2126 * chan(r) + 0.7152 * chan(g) + 0.0722 * chan(b)
+
+
+def contrast_ratio(a_hex: str, b_hex: str) -> float:
+    """WCAG contrast ratio between two ``#rrggbb`` colours (1.0 – 21.0)."""
+    la, lb = _rel_luminance(a_hex), _rel_luminance(b_hex)
+    return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+
+
+def lift_to_contrast(fg_hex: str, toward_hex: str, grounds, ratio: float = FAINT_MIN_CONTRAST) -> str:
+    """``fg_hex`` moved toward ``toward_hex`` (the text colour) just far
+    enough to reach ``ratio`` on every ``#rrggbb`` in ``grounds``. Stops at
+    ``toward_hex`` when even that falls short (a scheme with weak text)."""
+    f, t = _hex_to_rgb(fg_hex), _hex_to_rgb(toward_hex)
+    out = fg_hex
+    for step in range(51):
+        k = step / 50
+        out = "#{:02x}{:02x}{:02x}".format(*(round(a + (b - a) * k) for a, b in zip(f, t, strict=True)))
+        if all(contrast_ratio(out, g) >= ratio for g in grounds):
+            break
+    return out
+
+
+def faint_text(base16: dict[str, str]) -> str:
+    """The faint text role for a base16 scheme: base03 lifted to 4.5:1 on
+    the ground (base00) and the panel fill (base01)."""
+    return lift_to_contrast(base16["base03"], base16["base05"], (base16["base00"], base16["base01"]))
 
 
 def _base16_to_palette(p: ThemePreset) -> dict:
@@ -79,7 +120,7 @@ def _base16_to_palette(p: ThemePreset) -> dict:
             # text
             "TEXT": b["base05"],
             "TEXT_DIM": _rgba(b["base05"], _DIM_A),
-            "TEXT_FAINT": _rgba(b["base05"], _FAINT_A),
+            "TEXT_FAINT": _rgba(faint_text(b), 1.0),
             "IDLE_TEXT": b["base04"],
             "ERROR_FG": b["base08"],
             "WARN_FG": b["base09"],

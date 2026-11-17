@@ -551,3 +551,101 @@ def test_ascii_icons_read_rgba_theme_colours(qapp):
     c = icons._qss_qcolor("rgba(255,255,255,0.5)")
     assert (c.red(), c.green(), c.blue()) == (255, 255, 255) and 120 <= c.alpha() <= 135
     assert icons._qss_qcolor("#967de1").name() == "#967de1"
+
+
+def test_system_is_a_third_look(monkeypatch, isolated_settings):
+    """``system``: the platform's own look — a setting like the others, and
+    ``JT_LOOK=system``; it is neither the terminal look nor a font of ours."""
+    from jellytoast import look
+    from jellytoast.settings import get_settings
+
+    assert ("system", "System") in look.LOOKS
+    assert "system" not in dict(look.DESKTOP_LOOKS)  # the desktop window has none
+    monkeypatch.delenv("JT_LOOK", raising=False)
+    get_settings().look = "system"
+    look.reset_cache()
+    assert get_settings().look == "system"
+    assert look.name() == "system" and look.system() and not look.terminal()
+    monkeypatch.setenv("JT_LOOK", "terminal")
+    assert look.name() == "terminal" and not look.system()  # the env still wins
+    monkeypatch.setenv("JT_LOOK", "system")
+    get_settings().look = "classic"
+    look.reset_cache()
+    assert look.system() and not look.terminal()
+    monkeypatch.setenv("JT_LOOK", "nonsense")
+    assert look.name() == "classic"
+    look.reset_cache()
+
+
+def test_system_roles_come_from_the_platform_palette(qapp):
+    """The system look's colours: the palette's ground, text and highlight,
+    with the steps between mixed from them — readable on a light palette
+    and a dark one."""
+    from PySide6.QtGui import QColor, QPalette
+
+    from jellytoast.quick.theme import system_roles
+    from jellytoast.theme_presets import contrast_ratio
+
+    for window, ink, highlight in (("#fcfcfc", "#232629", "#3daee9"), ("#202326", "#fcfcfc", "#3daee9")):
+        pal = QPalette()
+        pal.setColor(QPalette.ColorRole.Window, QColor(window))
+        pal.setColor(QPalette.ColorRole.WindowText, QColor(ink))
+        pal.setColor(QPalette.ColorRole.Highlight, QColor(highlight))
+        pal.setColor(QPalette.ColorRole.HighlightedText, QColor("#ffffff"))
+        roles = system_roles(pal)
+        assert roles["background"].name() == window
+        assert roles["text"].name() == ink
+        assert roles["accent"].name() == highlight
+        for key in ("text", "textDim", "textFaint"):
+            assert contrast_ratio(roles[key].name(), window) >= 4.5, (window, key)
+        assert all(c.alpha() == 255 for c in roles.values())  # solid, every one
+        assert contrast_ratio(roles["onAccent"].name(), highlight) >= 4.5
+        assert roles["line"].name() not in (window, ink) and roles["panel"].name() != ink
+
+
+def test_system_look_keeps_a_platform_style_it_can_load(monkeypatch):
+    """Basic is forced, except under the system look when the environment
+    names a Controls style this Qt can import."""
+    from jellytoast import quick
+
+    monkeypatch.setenv("QT_QUICK_CONTROLS_STYLE", "Fusion")
+    monkeypatch.setenv("JT_LOOK", "classic")
+    assert quick._controls_style() == "Basic"
+    monkeypatch.setenv("JT_LOOK", "system")
+    assert quick._controls_style() == ""  # left to the environment
+    monkeypatch.setenv("QT_QUICK_CONTROLS_STYLE", "org.example.not.installed")
+    assert quick._controls_style() == "Basic"  # can't load: don't fail the UI
+    monkeypatch.delenv("QT_QUICK_CONTROLS_STYLE")
+    assert quick._controls_style() == "Basic"
+
+
+def test_faint_text_is_a_solid_colour_that_reads():
+    """TEXT_FAINT is real text (format lines, hints, empty meter steps):
+    solid, and 4.5:1 on every preset's ground (PLAN.md §2: base03 lifted)."""
+    from jellytoast.theme_presets import (
+        BUILTIN_PRESETS,
+        _base16_to_palette,
+        contrast_ratio,
+        faint_text,
+    )
+
+    for p in BUILTIN_PRESETS:
+        token = _base16_to_palette(p)["tokens"]["TEXT_FAINT"]
+        assert token.startswith("rgba(") and token.endswith(",1.0)"), (p.name, token)
+        faint = faint_text(p.base16)
+        assert contrast_ratio(faint, p.base16["base00"]) >= 4.5, (p.name, faint)
+        # still the quiet one: never louder than the text itself
+        assert contrast_ratio(faint, p.base16["base00"]) <= contrast_ratio(p.base16["base05"], p.base16["base00"])
+
+
+def test_kit_square_button_is_bracketed_under_the_look(qapp, monkeypatch):
+    from jellytoast import kit, look
+
+    monkeypatch.setattr(look, "terminal", lambda: True)
+    assert kit.SquareButton("play", "play", filled=True).text() == "[ > play ]"
+    assert kit.SquareButton("more", ghost=True).text() == "[ more ]"
+    assert kit.SquareButton(icon_name="download").text() == "[ dl ]"
+    row = kit.TransportRow()  # the transport's words stay bare (PLAN.md §6h)
+    assert row.prev.text() == "|<"
+    monkeypatch.setattr(look, "terminal", lambda: False)
+    assert kit.SquareButton("play", "play").text() == "play"

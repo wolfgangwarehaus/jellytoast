@@ -189,7 +189,7 @@ class Prefs(QObject):
         look_follow.set_enabled(bool(on))
         self.changed.emit()
 
-    # ── the look (classic / terminal): applies on the next start ──
+    # ── the look (terminal / classic / system): applies on the next start ──
     def _looks(self):
         from jellytoast.look import LOOKS
 

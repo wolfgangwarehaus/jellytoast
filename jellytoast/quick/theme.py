@@ -37,6 +37,60 @@ def _over(top: QColor, bottom: QColor) -> QColor:
     )
 
 
+def _mix(a: QColor, b: QColor, t: float) -> QColor:
+    """``a`` moved ``t`` of the way to ``b`` (both opaque)."""
+    return QColor.fromRgbF(
+        a.redF() + (b.redF() - a.redF()) * t,
+        a.greenF() + (b.greenF() - a.greenF()) * t,
+        a.blueF() + (b.blueF() - a.blueF()) * t,
+    )
+
+
+def system_roles(pal) -> dict[str, QColor]:
+    """The system look (jellytoast.look): a platform ``QPalette`` mapped onto
+    the theme's roles. The ground, text and accent are the palette's own
+    (Window, WindowText, Highlight — Accent where Qt has it — and Link for
+    the second accent); the steps between them (panels, lines, dim and faint
+    text) are mixed from the ground and the text, so they hold on any
+    palette, light or dark. Dim text is a solid colour at 4.5:1 or better."""
+    from PySide6.QtGui import QPalette
+
+    from jellytoast.theme_presets import FAINT_MIN_CONTRAST, contrast_ratio, lift_to_contrast
+
+    role = QPalette.ColorRole
+    bg = QColor(pal.color(role.Window))
+    bg.setAlphaF(1.0)
+    text = _over(QColor(pal.color(role.WindowText)), bg)
+    if contrast_ratio(text.name(), bg.name()) < 4.5:
+        # a palette whose text doesn't read on its own window: plain ink
+        text = max((QColor("#111111"), QColor("#ffffff")), key=lambda c: contrast_ratio(c.name(), bg.name()))
+    accent = _over(QColor(pal.color(role.Highlight)), bg)
+    on_accent = _over(QColor(pal.color(role.HighlightedText)), accent)
+    if contrast_ratio(on_accent.name(), accent.name()) < 4.5:
+        # a palette whose selected-text colour doesn't read on its highlight
+        black, white = QColor("#111111"), QColor("#ffffff")
+        on_accent = max((black, white), key=lambda c: contrast_ratio(c.name(), accent.name()))
+    second = _over(QColor(pal.color(role.Link)), bg)
+
+    def lifted(c: QColor) -> QColor:
+        return QColor(lift_to_contrast(c.name(), text.name(), (bg.name(),), FAINT_MIN_CONTRAST))
+
+    return {
+        "background": bg,
+        "text": text,
+        "textDim": lifted(_mix(bg, text, 0.7)),
+        "textFaint": lifted(_mix(bg, text, 0.45)),
+        "accent": accent,
+        "onAccent": on_accent,
+        "second": second,
+        "groove": _mix(bg, text, 0.2),
+        "panel": _mix(bg, text, 0.05),
+        "line": _mix(bg, text, 0.2),
+        "surface": _mix(bg, text, 0.06),
+        "raised": _mix(bg, text, 0.12),
+    }
+
+
 def _env_num(name: str, default: float) -> float:
     import os
 
@@ -53,17 +107,19 @@ SCROLL_DECELERATION = 1400.0
 SCROLL_MAX_VELOCITY = 7000.0
 
 
-def _memo(fn):
+def _memo(fn, role: str = ""):
     """A colour getter computed once per theme: QML reads these per item
     (theme.line, theme.background, …), and each read re-derived the colour
     from the token tables — ~4% of the phone's UI thread while scrolling
-    (2026-11-11). Cleared on `changed` (every theme change emits it)."""
+    (2026-11-11). Cleared on `changed` (every theme change emits it).
+    ``role`` names the colour's entry in :func:`system_roles`: under the
+    system look that is the answer, not the app's own tokens."""
     key = fn.__name__ if fn.__name__ != "<lambda>" else id(fn)
 
     def get(self):
         memo = self._memo
         if key not in memo:
-            memo[key] = fn(self)
+            memo[key] = self._system()[role] if role and _look.system() else fn(self)
         return memo[key]
 
     return get
@@ -78,24 +134,63 @@ class Theme(QObject):
         # Cleared FIRST (slots run in connection order), before QML re-reads.
         self.changed.connect(self._memo.clear)
         PlayerBus.get().theme_changed.connect(self.changed)
+        if _look.system():
+            # The system look follows the platform: a new system palette
+            # (a colour scheme change, light ↔ dark) re-reads every colour.
+            from PySide6.QtGui import QGuiApplication
+
+            app = QGuiApplication.instance()
+            if app is not None:
+                app.paletteChanged.connect(lambda *_: self.changed.emit())
+
+    def _system(self) -> dict:
+        """The platform palette as theme roles (the system look), once per
+        theme change."""
+        memo = self._memo
+        if "_system" not in memo:
+            from PySide6.QtGui import QGuiApplication
+
+            memo["_system"] = system_roles(QGuiApplication.palette())
+        return memo["_system"]
 
     def _bg(self) -> QColor:
+        if _look.system():
+            return self._system()["background"]
         r, g, b, _a = _u.body_color_tuple("main")
         return QColor(r, g, b)  # opaque on a phone
 
+    def _text_faint(self) -> QColor:
+        """The faint text role, solid and readable: the token laid over the
+        ground, then moved toward the text colour until it reaches 4.5:1
+        there. Presets already ship it that way; the built-in themes and
+        imported palettes keep a translucent token, which gave a different
+        colour on every fill and failed the ratio."""
+        from jellytoast.theme_presets import FAINT_MIN_CONTRAST, lift_to_contrast
+
+        bg = self._bg()
+        faint = _over(_qcolor(_u.TEXT_FAINT), bg)
+        text = _over(_qcolor(_u.TEXT), bg)
+        return QColor(
+            lift_to_contrast(
+                faint.name(), text.name(), (bg.name(),), FAINT_MIN_CONTRAST
+            )
+        )
+
     def _on_accent(self) -> QColor:
         """Text / icon colour that reads on an accent fill."""
+        if _look.system():
+            return self._system()["onAccent"]
         c = _qcolor(_u.ACCENT)
         lum = 0.2126 * c.redF() + 0.7152 * c.greenF() + 0.0722 * c.blueF()
         return QColor("#111111") if lum > 0.6 else QColor("#ffffff")
 
     background = Property(QColor, _memo(_bg), notify=changed)
-    text = Property(QColor, _memo(lambda self: _qcolor(_u.TEXT)), notify=changed)
-    textDim = Property(QColor, _memo(lambda self: _qcolor(_u.TEXT_DIM)), notify=changed)
-    textFaint = Property(QColor, _memo(lambda self: _qcolor(_u.TEXT_FAINT)), notify=changed)
-    accent = Property(QColor, _memo(lambda self: _qcolor(_u.ACCENT)), notify=changed)
+    text = Property(QColor, _memo(lambda self: _qcolor(_u.TEXT), "text"), notify=changed)
+    textDim = Property(QColor, _memo(lambda self: _qcolor(_u.TEXT_DIM), "textDim"), notify=changed)
+    textFaint = Property(QColor, _memo(_text_faint, "textFaint"), notify=changed)
+    accent = Property(QColor, _memo(lambda self: _qcolor(_u.ACCENT), "accent"), notify=changed)
     onAccent = Property(QColor, _memo(_on_accent), notify=changed)
-    groove = Property(QColor, _memo(lambda self: _qcolor(_u.SLIDER_GROOVE)), notify=changed)
+    groove = Property(QColor, _memo(lambda self: _qcolor(_u.SLIDER_GROOVE), "groove"), notify=changed)
 
     def _on_danger(self) -> QColor:
         c = _qcolor(_u.ERROR_FG)
@@ -110,8 +205,8 @@ class Theme(QObject):
     # ── The terminal look (docs/redesign/PLAN.md) ──
     # `second` is the cooler accent (fetch keys, PLAY badge); `panel` is a
     # block's fill (one step above the ground); `line` its 1 px border.
-    second = Property(QColor, _memo(lambda self: _qcolor(_u.SECOND)), notify=changed)
-    panel = Property(QColor, _memo(lambda self: _over(_qcolor(_u.BG_CARD), self._bg())), notify=changed)
+    second = Property(QColor, _memo(lambda self: _qcolor(_u.SECOND), "second"), notify=changed)
+    panel = Property(QColor, _memo(lambda self: _over(_qcolor(_u.BG_CARD), self._bg()), "panel"), notify=changed)
     def _line(self) -> QColor:
         """The block border. The terminal look's joined blocks are the only
         structure on a phone screen, so it runs one step brighter there
@@ -121,8 +216,12 @@ class Theme(QObject):
             c.setAlphaF(min(1.0, c.alphaF() * 1.75))
         return _over(c, self._bg())
 
-    line = Property(QColor, _memo(_line), notify=changed)
+    line = Property(QColor, _memo(_line, "line"), notify=changed)
     terminal = Property(bool, lambda self: _look.terminal(), constant=True)
+    # "terminal" | "classic" | "system" (jellytoast.look): what this process
+    # runs. `system` is the classic layout in the platform's colours and font.
+    look = Property(str, lambda self: _look.name(), constant=True)
+    system = Property(bool, lambda self: _look.system(), constant=True)
     # Corner radius for the classic parts; the terminal look is square.
     radius = Property(int, lambda self: 0 if _look.terminal() else 12, constant=True)
     # Classic look: one type scale, phone values (desktop's design_tokens
@@ -154,8 +253,8 @@ class Theme(QObject):
         """A card on a sheet: the surface, a touch toward the text colour."""
         return _over(_with_alpha(_qcolor(_u.TEXT), 0.07), self._surface())
 
-    surface = Property(QColor, _memo(_surface), notify=changed)
-    raised = Property(QColor, _memo(_raised), notify=changed)
+    surface = Property(QColor, _memo(_surface, "surface"), notify=changed)
+    raised = Property(QColor, _memo(_raised, "raised"), notify=changed)
     scrollDeceleration = Property(
         float, lambda self: _env_num("JT_SCROLL_DECEL", SCROLL_DECELERATION), constant=True
     )

@@ -72,6 +72,7 @@ Item {
                         required property var modelData
                         objectName: "kind_" + modelData.k
                         text: modelData.label
+                        own: false  // server names keep their case
                         filled: page.kind === modelData.k
                         onClicked: page.kind = modelData.k
                     }

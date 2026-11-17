@@ -51,25 +51,10 @@ Item {
         visible: session.signedIn && !page.lib.loading && page.lib.count === 0 && !page.lib.error
         color: theme.textDim
         text: qsTr("Nothing here yet")
+        font.capitalization: theme.terminal ? Font.AllLowercase : Font.MixedCase
     }
     // Couldn't reach the server (it keeps retrying on its own too).
-    Column {
-        objectName: "loadError"
-        anchors.centerIn: parent
-        spacing: 14
-        visible: session.signedIn && page.lib.error && page.lib.count === 0
-        Label {
-            anchors.horizontalCenter: parent.horizontalCenter
-            color: theme.textDim
-            text: qsTr("Couldn't reach the server")
-        }
-        PillButton {
-            objectName: "retryButton"
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: qsTr("Try again")
-            onClicked: page.lib.retry()
-        }
-    }
+    LoadError { failed: page.lib.error && page.lib.count === 0; onRetry: page.lib.retry() }
 
     // Terminal look: the grid / list sits in a block titled with the section
     // and its count ("albums · 1284"), like the mock.
@@ -299,6 +284,7 @@ Item {
             leftPadding: 12
             rightPadding: 16
             background: Rectangle { color: theme.text; opacity: lrow.pressed ? 0.08 : 0 }
+            RowRule {}
             function info() {
                 return { kind: page.itemKind, id: lrow.itemId, name: lrow.name, artist: lrow.subtitle,
                          year: lrow.year, cover: lrow.cover }

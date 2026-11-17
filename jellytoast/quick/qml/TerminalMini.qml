@@ -77,7 +77,7 @@ Item {
         }
         SquareButton {
             objectName: "termMiniPrev"
-            Layout.preferredWidth: 48
+            Layout.preferredWidth: 52
             Layout.preferredHeight: 48
             iconName: "prev"
             ghost: true
@@ -86,7 +86,7 @@ Item {
         }
         SquareButton {
             objectName: "termMiniPlay"
-            Layout.preferredWidth: 56
+            Layout.preferredWidth: 52
             Layout.preferredHeight: 48
             iconName: player.playing ? "pause" : "play"
             iconSize: 20
@@ -95,7 +95,7 @@ Item {
         }
         SquareButton {
             objectName: "termMiniNext"
-            Layout.preferredWidth: 48
+            Layout.preferredWidth: 52
             Layout.preferredHeight: 48
             iconName: "next"
             ghost: true

@@ -67,6 +67,7 @@ Item {
         wrapMode: Text.WordWrap
         color: theme.textDim
         text: qsTr("Nothing downloaded yet. Long-press an album or playlist and choose Download.")
+        font.capitalization: theme.terminal ? Font.AllLowercase : Font.MixedCase
     }
 
     ListView {

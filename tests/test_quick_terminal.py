@@ -301,3 +301,119 @@ def test_dialogs_put_cancel_first(term):
     term.tap("dialogButton_cancel")
     term.wait_idle()
     assert term.state()["page"] == "SettingsPage"
+
+
+def _contrast(a, b) -> float:
+    from jellytoast.theme_presets import contrast_ratio
+
+    return contrast_ratio(a.name(), b.name())
+
+
+def test_buttons_share_one_spelling(term):
+    """`[ label ]` everywhere: the kit button, the pill, and [ lyr ]."""
+    term.fake_now_playing("Song", "Someone", album="An Album", position_ms=30_000, duration_ms=120_000)
+    term.wait_for("termMiniPlay")
+    assert term.get("termMiniPrev").property("asciiText") == "[ |< ]"
+    term.wait_still("termMini")
+    term.tap("termMini")
+    _wait(term, lambda: term.state()["nowPlaying"], "the mini block did not open Now Playing")
+    term.wait_for("termNpPanel")
+    assert term.get("termNpFavorite").property("asciiText") == "[ <3 ]"
+    assert term.get("termNpQueue").property("asciiText") == "[ q ]"
+    lyr = term.get("termNpLyr")
+    assert lyr.property("contentItem").property("text") == "[ lyr ]"
+    assert lyr.width() >= 44 and lyr.height() >= 44  # a finger's worth
+    # the seek's touch area too, however thin the meter draws
+    seek = term.get("termNpSeek")
+    assert seek.property("touchHeight") >= 44
+
+
+def test_transport_is_boxed_keys_sharing_their_lines(term):
+    """The cassette transport (PLAN.md §1.5): five outlined keys edge to
+    edge, each sharing its side line with the next, play twice as wide and
+    filled with the accent."""
+    term.fake_now_playing("Song", "Someone", album="An Album", position_ms=30_000, duration_ms=120_000)
+    term.wait_for("termMiniPlay")
+    term.wait_still("termMini")
+    term.tap("termMini")
+    _wait(term, lambda: term.state()["nowPlaying"], "the mini block did not open Now Playing")
+    term.wait_for("termNpTransport")
+    term.wait_still("nowPlaying")
+    keys = [term.get(n) for n in ("transportShuffle", "transportPrev", "transportPlay", "transportNext", "transportRepeat")]
+    assert all(k.property("boxed") for k in keys)
+    assert all(not k.property("asciiText").startswith("[") for k in keys)  # the box is the bracket
+    xs = [k.mapToScene(QPointF(0, 0)).x() for k in keys]
+    for i in range(4):
+        assert abs(xs[i] + keys[i].width() - 1 - xs[i + 1]) < 0.01  # one shared 1 px line
+    assert abs(keys[2].width() - 2 * keys[1].width()) < 0.01
+    assert keys[2].property("accentCell") is True and keys[1].property("accentCell") is False
+    box = term.get("termNpTransportBox")
+    assert abs(xs[0] - box.mapToScene(QPointF(0, 0)).x()) < 0.01  # and the box's own outline
+    assert abs(xs[4] + keys[4].width() - (box.mapToScene(QPointF(0, 0)).x() + box.width())) < 0.01
+
+
+@pytest.fixture
+def platform_palette():
+    """A known platform palette (Breeze Dark's ground, ink and highlight)
+    for the system look — the suite's app palette is whatever the last
+    theme test left on it."""
+    from PySide6.QtGui import QColor, QGuiApplication, QPalette
+
+    saved = QGuiApplication.palette()
+    pal = QPalette(saved)
+    for role, colour in (
+        (QPalette.ColorRole.Window, "#202326"),
+        (QPalette.ColorRole.WindowText, "#fcfcfc"),
+        (QPalette.ColorRole.Highlight, "#3daee9"),
+        (QPalette.ColorRole.HighlightedText, "#fcfcfc"),
+        (QPalette.ColorRole.Link, "#1d99f3"),
+    ):
+        pal.setColor(role, QColor(colour))
+    QGuiApplication.setPalette(pal)
+    yield pal
+    QGuiApplication.setPalette(saved)
+
+
+@pytest.mark.parametrize("look_name", ["terminal", "classic", "system"])
+def test_faint_text_reads_on_the_ground(monkeypatch, request, platform_palette, look_name):
+    monkeypatch.setenv("JT_LOOK", look_name)
+    rig = request.getfixturevalue("quick")
+    theme = rig.engine.rootContext().contextProperty("theme")
+    faint, ground = theme.property("textFaint"), theme.property("background")
+    assert faint.alpha() == 255
+    assert _contrast(faint, ground) >= 4.5
+
+
+def test_system_look_is_the_classic_layout_in_the_platform_palette(monkeypatch, request, platform_palette):
+    from PySide6.QtGui import QGuiApplication, QPalette
+
+    monkeypatch.setenv("JT_LOOK", "system")
+    rig = request.getfixturevalue("quick")
+    assert rig.eval("theme.look") == "system"
+    assert rig.eval("theme.system") is True and rig.eval("theme.terminal") is False
+    # the classic chrome and radii
+    assert rig.find("topBar") is not None and rig.find("promptBar") is None
+    assert rig.eval("theme.radius") == 12
+    theme = rig.engine.rootContext().contextProperty("theme")
+    pal = QGuiApplication.palette()
+    assert theme.property("background").name() == pal.color(QPalette.ColorRole.Window).name() == "#202326"
+    assert theme.property("text").name() == "#fcfcfc"
+    assert theme.property("accent").name() == pal.color(QPalette.ColorRole.Highlight).name()
+    # ...and it is offered in Settings → Look with the others
+    prefs = rig.engine.rootContext().contextProperty("prefs")
+    assert [o["value"] for o in prefs.property("looks")] == ["terminal", "classic", "system"]
+    prefs.setLook("system")
+    assert prefs.property("look") == "system"
+
+
+def test_songs_that_fail_to_load_say_so(term, monkeypatch):
+    """Songs and Genres share the album grid's error state: "couldn't reach
+    the server" + [ try again ], not a blank block."""
+    def down(*a, **k):
+        raise ConnectionError("network is unreachable")
+
+    monkeypatch.setattr(term.provider, "get_items", down)
+    term.eval("win.showSection('song')")
+    term.wait_for("songsFrame")
+    term.wait_for("retryButton")
+    assert term.get("retryButton").property("shown") == "[ try again ]"

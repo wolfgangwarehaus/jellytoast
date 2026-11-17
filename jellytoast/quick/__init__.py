@@ -153,9 +153,38 @@ def _apply_font(app) -> None:
     from jellytoast.settings import get_settings
 
     fam = (get_settings().font_family or "").strip()
+    if not fam and look.system():
+        return  # the system look keeps the platform's font
     f = QFont(app.font())
     f.setFamilies([fam] if fam else list(look.font_families()))
     app.setFont(f)
+
+
+def _controls_style() -> str:
+    """The Qt Quick Controls style to force: Basic — except under the system
+    look when ``QT_QUICK_CONTROLS_STYLE`` names a style this Qt can load;
+    then "" (leave it to the environment)."""
+    from jellytoast import look
+
+    wanted = os.environ.get("QT_QUICK_CONTROLS_STYLE", "").strip()
+    if look.system() and wanted and _style_available(wanted):
+        return ""
+    return "Basic"
+
+
+def _style_available(style: str) -> bool:
+    """Whether a Controls style can be imported: built in, or a module on
+    the QML import path (pip's PySide6 has no org.kde.breeze — forcing it
+    fails the whole QML load)."""
+    from PySide6.QtCore import QLibraryInfo
+
+    if style in ("Basic", "Fusion", "Material", "Universal", "Imagine"):
+        return True
+    roots = [QLibraryInfo.path(QLibraryInfo.LibraryPath.QmlImportsPath)]
+    for var in ("QML_IMPORT_PATH", "QML2_IMPORT_PATH"):
+        roots += [p for p in os.environ.get(var, "").split(os.pathsep) if p]
+    rel = style.replace(".", os.sep)
+    return any(os.path.isfile(os.path.join(r, rel, "qmldir")) for r in roots)
 
 
 def _start_core(app, core: dict) -> None:
@@ -219,8 +248,10 @@ def build_engine(app, *, start_core: bool = True):
     # Our own components + theme; never the platform style — Plasma exports
     # QT_QUICK_CONTROLS_STYLE=org.kde.breeze, which pip's PySide6 can't load.
     # JT_QUICK_STYLE overrides for experiments.
-    style = os.environ.get("JT_QUICK_STYLE") or "Basic"
-    if QQuickStyle.name() != style:  # once per process (a 2nd engine can't change it)
+    # The system look is the exception: it keeps the platform's style when
+    # the environment names one this Qt can load (else Basic, as ever).
+    style = os.environ.get("JT_QUICK_STYLE") or _controls_style()
+    if style and QQuickStyle.name() != style:  # once per process (a 2nd engine can't change it)
         QQuickStyle.setStyle(style)
     _apply_font(app)
     signed_in = bool(get_provider().is_authenticated)
@@ -484,6 +515,10 @@ def main() -> None:
 
     app.setWindowIcon(QIcon(make_app_icon(64)))
     set_boot_default_font(app.font())
+    if look.system():  # the system look keeps the platform's palette
+        from jellytoast import ui_helpers as _uih
+
+        _uih.KEEP_PLATFORM_PALETTE = True
     apply_app_palette()
     boot.install_signal_handlers(app)
     from jellytoast.color_tokens import load_persisted_overrides

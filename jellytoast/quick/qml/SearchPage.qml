@@ -55,6 +55,7 @@ Item {
         visible: results.query.trim() !== "" && !results.loading && results.count === 0
         color: theme.textDim
         text: qsTr("No matches")
+        font.capitalization: theme.terminal ? Font.AllLowercase : Font.MixedCase
     }
     // Before the first keystroke: say what the page is for instead of a
     // blank panel (desktop shows the same hint).

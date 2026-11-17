@@ -65,6 +65,7 @@ Item {
         wrapMode: Text.WordWrap
         color: theme.textDim
         text: qsTr("No stations yet. Browse popular ones or add a stream address.")
+        font.capitalization: theme.terminal ? Font.AllLowercase : Font.MixedCase
     }
 
     ListView {
@@ -99,6 +100,7 @@ Item {
             leftPadding: 12
             rightPadding: 16
             background: Rectangle { color: theme.text; opacity: srow.pressed ? 0.08 : 0 }
+            RowRule {}
             onClicked: stations.play(index)
             onPressAndHold: {
                 stationSheet.row = index
@@ -136,10 +138,10 @@ Item {
                 }
                 Label {
                     visible: srow.playing
-                    text: "● " + qsTr("LIVE")
+                    text: theme.terminal ? "· " + qsTr("live") : "● " + qsTr("LIVE")
                     color: theme.accent
                     font.pixelSize: theme.px(11)
-                    font.weight: Font.Bold
+                    font.weight: theme.terminal ? Font.Normal : Font.Bold
                 }
             }
         }

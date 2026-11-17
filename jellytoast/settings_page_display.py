@@ -97,11 +97,13 @@ class _DisplayPageMixin:
         look_label = self._field_label(QCoreApplication.translate("SettingsDialog", "Look:"))
         look_row.addWidget(look_label)
         self._look_combo = _Selector()
-        from jellytoast.look import LOOKS
+        from jellytoast.look import DESKTOP_LOOKS, LOOKS
 
-        for key, label in LOOKS:
-            self._look_combo.addItem(QCoreApplication.translate("SettingsDialog", label), key)
         self._initial_look = self.s.look
+        # The system look is the phone UI's; listed here only when it's the
+        # saved pick (so opening Settings doesn't silently change it).
+        for key, label in LOOKS if self._initial_look == "system" else DESKTOP_LOOKS:
+            self._look_combo.addItem(QCoreApplication.translate("SettingsDialog", label), key)
         self._select_combo_by_data(self._look_combo, self._initial_look)
         self._look_combo.currentIndexChanged.connect(lambda _=0: self._on_look_changed())
         self._look_combo.setFixedWidth(max(120, self._THEME_COMBO_W - look_label.sizeHint().width() - 10))

@@ -150,7 +150,7 @@ Item {
                 onPicked: v => prefs.setLook(v)
             }
             Label {
-                visible: prefs.look !== (theme.terminal ? "terminal" : "classic")
+                visible: prefs.look !== theme.look
                 Layout.fillWidth: true
                 leftPadding: 24; rightPadding: 24; bottomPadding: 6
                 text: qsTr("Takes effect next time jellytoast starts.")
@@ -168,6 +168,8 @@ Item {
             }
             ChoiceRow {
                 objectName: "themeRow"
+                // The system look takes its colours from the platform.
+                visible: !theme.system
                 Layout.leftMargin: 8; Layout.rightMargin: 8
                 label: qsTr("Theme")
                 options: prefs.themes
@@ -186,7 +188,7 @@ Item {
             }
             ChoiceRow {
                 objectName: "themeModeRow"
-                visible: prefs.themeHasModes
+                visible: prefs.themeHasModes && !theme.system
                 Layout.leftMargin: 8; Layout.rightMargin: 8
                 label: qsTr("Appearance")
                 options: prefs.themeModes
@@ -195,40 +197,57 @@ Item {
             }
             // Accent: the desktop's swatches (built-in theme only — a preset
             // family brings its own accent).
-            RowLayout {
+            // Each swatch is a 44 px target around a 32 px mark (square
+            // under the terminal look); on a narrow phone the row of them
+            // drops under its label.
+            GridLayout {
+                id: accentRow
                 objectName: "accentRow"
-                visible: prefs.theme === "jellytoast"
+                visible: prefs.theme === "jellytoast" && !theme.system
                 Layout.fillWidth: true
                 Layout.leftMargin: 24; Layout.rightMargin: 24
                 Layout.topMargin: 6; Layout.bottomMargin: 6
+                readonly property bool stacked: col.width - 48 < accentLabel.implicitWidth + 12 + accentSwatches.implicitWidth
+                columns: stacked ? 1 : 2
+                rowSpacing: 0
                 Label {
+                    id: accentLabel
                     Layout.fillWidth: true
                     text: qsTr("Accent")
                     color: theme.text
                     font.pixelSize: theme.px(16)
                 }
-                Repeater {
-                    model: prefs.accentPresets
-                    AbstractButton {
-                        required property var modelData
-                        objectName: "accent_" + modelData.label
-                        readonly property bool current: prefs.accent === modelData.value.toLowerCase()
-                        Layout.preferredWidth: 32; Layout.preferredHeight: 32
-                        focusPolicy: Qt.NoFocus
-                        Accessible.name: modelData.label
-                        background: Rectangle {
-                            radius: width / 2
-                            color: "transparent"
-                            border.width: parent.current ? 2 : 0
-                            border.color: theme.text
-                            Rectangle {
-                                anchors.centerIn: parent
-                                width: parent.width - 8; height: width
-                                radius: width / 2
-                                color: modelData.value
+                Row {
+                    id: accentSwatches
+                    Layout.leftMargin: accentRow.stacked ? -6 : 0
+                    Repeater {
+                        model: prefs.accentPresets
+                        AbstractButton {
+                            id: swatch
+                            required property var modelData
+                            objectName: "accent_" + modelData.label
+                            readonly property bool current: prefs.accent === modelData.value.toLowerCase()
+                            width: 44; height: 44
+                            focusPolicy: Qt.NoFocus
+                            Accessible.name: modelData.label
+                            background: Item {
+                                Rectangle {
+                                    anchors.centerIn: parent
+                                    width: 32; height: 32
+                                    radius: theme.terminal ? 0 : width / 2
+                                    color: "transparent"
+                                    border.width: swatch.current ? (theme.terminal ? 1 : 2) : 0
+                                    border.color: theme.text
+                                    Rectangle {
+                                        anchors.centerIn: parent
+                                        width: parent.width - 8; height: width
+                                        radius: theme.terminal ? 0 : width / 2
+                                        color: swatch.modelData.value
+                                    }
+                                }
                             }
+                            onClicked: prefs.setAccent(modelData.value)
                         }
-                        onClicked: prefs.setAccent(modelData.value)
                     }
                 }
             }
@@ -324,12 +343,18 @@ Item {
                 onPicked: v => prefs.setEqPreset(v)
             }
             // Ten bands, ±12 dB. Release a slider to apply it.
-            Row {
+            // Each band is at least 44 px wide to the finger: ten across
+            // where they fit, otherwise two rows of five.
+            Grid {
+                id: eqGrid
                 objectName: "eqBands"
                 Layout.alignment: Qt.AlignHCenter
                 Layout.topMargin: 4
                 visible: prefs.eqEnabled
-                spacing: 2
+                readonly property int bandWidth: 44
+                columns: col.width - 16 >= 10 * bandWidth ? 10 : 5
+                columnSpacing: columns === 5 ? Math.max(0, Math.min(16, Math.floor((col.width - 48 - 5 * bandWidth) / 4))) : 0
+                rowSpacing: 8
                 Repeater {
                     model: 10
                     Column {
@@ -339,7 +364,7 @@ Item {
                             id: band
                             objectName: "eqBand" + index
                             orientation: Qt.Vertical
-                            width: 34
+                            width: eqGrid.bandWidth
                             height: 150
                             from: -12; to: 12; stepSize: 0.5
                             value: prefs.eqBands[index] || 0
@@ -347,7 +372,7 @@ Item {
                             onPressedChanged: if (!pressed) prefs.setEqBand(index, value)
                         }
                         Label {
-                            width: 34
+                            width: eqGrid.bandWidth
                             horizontalAlignment: Text.AlignHCenter
                             text: {
                                 var f = prefs.eqFrequencies[index]

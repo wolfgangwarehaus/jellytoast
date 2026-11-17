@@ -46,10 +46,13 @@ Item {
             font.pixelSize: theme.sizeBody
         }
     }
+    readonly property real touchHeight: touch.height
     MouseArea {
+        id: touch
         anchors.fill: parent
-        anchors.topMargin: -12
-        anchors.bottomMargin: -12
+        // At least 44 px tall to the finger, however thin the meter.
+        anchors.topMargin: -Math.max(0, (44 - root.height) / 2)
+        anchors.bottomMargin: -Math.max(0, (44 - root.height) / 2)
         enabled: root.interactive
         preventStealing: true
         function frac(x) { return Math.min(1, Math.max(0, x / root.width)) }

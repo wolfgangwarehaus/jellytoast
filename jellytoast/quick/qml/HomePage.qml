@@ -28,6 +28,12 @@ Item {
         title: qsTr("home")
     }
 
+    // Couldn't reach the server: every rail failed and none has anything
+    // to show (each keeps retrying on its own too).
+    property int failedRails: 0
+    signal retryRails()
+    LoadError { failed: page.failedRails >= 5; onRetry: page.retryRails() }
+
     Flickable {
         id: flick
         anchors.fill: parent
@@ -78,6 +84,14 @@ Item {
                     bottomPadding: theme.terminal ? 6 : 0
                     LibraryModel { id: lib; kind: rail.modelData.kind }
                     Component.onCompleted: lib.reload()
+                    // The page's error state: every rail failed to load.
+                    readonly property bool failed: lib.error && lib.count === 0
+                    onFailedChanged: page.failedRails += failed ? 1 : -1
+                    Component.onDestruction: if (failed) page.failedRails -= 1
+                    Connections {
+                        target: page
+                        function onRetryRails() { if (rail.failed) lib.retry() }
+                    }
 
                     Label {
                         // Lined up with the tiles below it. The terminal look

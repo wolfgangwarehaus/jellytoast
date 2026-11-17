@@ -88,18 +88,21 @@ Item {
                 Layout.fillHeight: root.surface === "queue"
                 TerminalVisualizer {
                     anchors.fill: parent
-                    anchors.topMargin: lyrToggle.height - 8
+                    anchors.topMargin: 28
                     visible: root.surface === "cover"
                     running: visible && root.host.shown && player.hasTrack && !player.live
                 }
                 LyricsView {
                     anchors.fill: parent
-                    anchors.topMargin: lyrToggle.height - 8
+                    anchors.topMargin: 28
                     active: root.surface === "lyrics" && root.host.shown
                     visible: root.surface === "lyrics"
                 }
                 QueueView {
+                    // Out to the box's outline, so the rows' rules meet it.
                     anchors.fill: parent
+                    anchors.margins: 1 - stageBox.padding
+                    inset: stageBox.padding - 1
                     active: root.surface === "queue" && root.host.shown
                     visible: root.surface === "queue"
                 }
@@ -112,12 +115,15 @@ Item {
                     anchors.right: parent.right
                     anchors.topMargin: -8
                     anchors.rightMargin: -8
-                    width: 56
-                    height: 36
+                    // A 44 px touch target; the label keeps its place in
+                    // the corner (the top 36 px).
+                    width: 72
+                    height: 44
+                    bottomPadding: 8
                     focusPolicy: Qt.NoFocus
                     onClicked: root.host.surface = root.surface === "lyrics" ? "cover" : "lyrics"
                     contentItem: Label {
-                        text: root.surface === "lyrics" ? "[vis]" : "[lyr]"
+                        text: root.surface === "lyrics" ? "[ vis ]" : "[ lyr ]"
                         color: lyrToggle.pressed ? theme.accent : theme.textDim
                         font.pixelSize: theme.sizeBody
                         horizontalAlignment: Text.AlignHCenter
@@ -145,11 +151,14 @@ Item {
                 spacing: 10
                 RowLayout {
                     id: infoRow
+                    // Both side buttons the same width, so the title stays centred.
+                    readonly property real sideWidth: Math.max(44, favButton.implicitWidth, queueButton.implicitWidth)
                     Layout.fillWidth: true
                     spacing: 4
                     SquareButton {
+                        id: favButton
                         objectName: "termNpFavorite"
-                        Layout.preferredWidth: 44
+                        Layout.preferredWidth: infoRow.sideWidth
                         Layout.preferredHeight: 44
                         iconName: player.favorite ? "favorite_filled" : "favorite_outline"
                         ghost: true
@@ -192,8 +201,9 @@ Item {
                         }
                     }
                     SquareButton {
+                        id: queueButton
                         objectName: "termNpQueue"
-                        Layout.preferredWidth: 44
+                        Layout.preferredWidth: infoRow.sideWidth
                         Layout.preferredHeight: 44
                         // In the queue it says where it takes you back to.
                         iconName: root.surface === "queue" ? "art" : "queue"
@@ -211,7 +221,7 @@ Item {
                     spacing: 8
                     Label {
                         objectName: "termNpElapsed"
-                        text: player.live ? "● " + qsTr("LIVE") : root.fmt(player.position)
+                        text: player.live ? "· " + qsTr("live") : root.fmt(player.position)
                         color: player.live ? theme.accent : theme.textDim
                         font.pixelSize: theme.sizeCaption
                         font.features: { "tnum": 1 }
@@ -244,13 +254,11 @@ Item {
                 Layout.column: root.landscape ? 1 : 0
                 Layout.fillWidth: true
                 Layout.preferredHeight: root.boxH
-                padding: 8
+                // The keys are the box: they fill it and share its outline.
+                padding: 0
                 TransportRow {
                     objectName: "termNpTransport"
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    height: 48
+                    anchors.fill: parent
                     playing: player.playing
                     shuffle: player.shuffle
                     repeatMode: player.repeat === "one" ? 2 : (player.repeat === "off" ? 0 : 1)

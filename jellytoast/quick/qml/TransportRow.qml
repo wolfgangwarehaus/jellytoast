@@ -1,5 +1,7 @@
 // The cassette transport: five square buttons, the accent play / pause
 // twice as wide. Sits above the tab bar on the phone (PLAN.md §1.4–5).
+// Terminal look: five boxed keys sharing their 1 px lines, edge to edge,
+// the play key filled with the accent.
 import QtQuick
 
 Item {
@@ -14,12 +16,14 @@ Item {
     signal repeatClicked()
 
     implicitHeight: 48
-    readonly property real unit: (width - 4 * 6) / 6
+    readonly property int gap: theme.terminal ? -1 : 6
+    readonly property real unit: (width - 4 * gap) / 6
 
     Row {
         anchors.fill: parent
-        spacing: 6
+        spacing: root.gap
         SquareButton {
+            boxed: true
             objectName: "transportShuffle"
             width: root.unit; height: root.height
             iconName: "shuffle"
@@ -27,6 +31,7 @@ Item {
             onClicked: root.shuffleClicked()
         }
         SquareButton {
+            boxed: true
             objectName: "transportPrev"
             width: root.unit; height: root.height
             iconName: "prev"
@@ -34,6 +39,7 @@ Item {
             onClicked: root.previous()
         }
         SquareButton {
+            boxed: true
             objectName: "transportPlay"
             width: root.unit * 2; height: root.height
             iconName: root.playing ? "pause" : "play"
@@ -42,6 +48,7 @@ Item {
             onClicked: root.playPause()
         }
         SquareButton {
+            boxed: true
             objectName: "transportNext"
             width: root.unit; height: root.height
             iconName: "next"
@@ -49,6 +56,7 @@ Item {
             onClicked: root.next()
         }
         SquareButton {
+            boxed: true
             objectName: "transportRepeat"
             width: root.unit; height: root.height
             iconName: root.repeatMode === 2 ? "repeat_one" : "repeat"

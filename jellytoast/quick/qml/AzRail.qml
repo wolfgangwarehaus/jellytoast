@@ -152,7 +152,7 @@ Item {
         Text {
             anchors.centerIn: parent
             text: rail.current
-            color: theme.terminal ? theme.line : theme.onAccent
+            color: theme.terminal ? theme.accent : theme.onAccent
             font.pixelSize: 30
             font.weight: theme.terminal ? Font.Normal : Font.Bold
         }

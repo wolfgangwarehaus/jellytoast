@@ -9,6 +9,9 @@ Item {
     signal pressAndHeld()  // a long press on a row (the terminal look's block menu)
     objectName: "queueView"
     property bool active: false
+    // Room kept clear at the rows' left edge (a host that runs the list out
+    // to its own outline, so the rows' rules reach it).
+    property int inset: 0
     onActiveChanged: if (active) list.positionViewAtIndex(Math.max(0, queue.current), ListView.Beginning)
 
     Label {
@@ -16,6 +19,7 @@ Item {
         visible: list.count === 0
         color: theme.textDim
         text: qsTr("The queue is empty")
+        font.capitalization: theme.terminal ? Font.AllLowercase : Font.MixedCase
     }
     // Drag-to-reorder state (one row at a time).
     property int dragFrom: -1
@@ -39,8 +43,8 @@ Item {
             z: 20
             x: 12
             width: list.width - 24
-            height: 3
-            radius: 1.5
+            height: theme.terminal ? 1 : 3
+            radius: theme.terminal ? 0 : 1.5
             color: theme.accent
             y: (root.dragTo > root.dragFrom ? root.dragTo + 1 : root.dragTo) * 60 - 1
         }
@@ -54,6 +58,7 @@ Item {
             width: list.width
             height: 60
             padding: 0
+            leftPadding: root.inset
             readonly property bool lifted: root.dragFrom === index
             z: lifted ? 10 : 0
             transform: Translate { y: qrow.lifted ? handleArea.dy : 0 }
@@ -74,6 +79,7 @@ Item {
             }
             onClicked: queue.jump(index)
             onPressAndHold: root.pressAndHeld()
+            RowRule {}
             swipe.right: Rectangle {
                 width: parent.width; height: parent.height
                 color: theme.danger
@@ -161,7 +167,7 @@ Item {
                 color: "transparent"
                 border.color: theme.accent
                 border.width: 1
-                radius: 6
+                radius: theme.terminal ? 0 : 6
             }
         }
     }

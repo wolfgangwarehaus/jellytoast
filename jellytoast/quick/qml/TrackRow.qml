@@ -58,6 +58,8 @@ SwipeDelegate {
 
     onPressAndHold: row.menuRequested(width / 2, height / 2)
 
+    RowRule {}
+
     contentItem: RowLayout {
         spacing: 12
         Item {

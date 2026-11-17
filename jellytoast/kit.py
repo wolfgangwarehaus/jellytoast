@@ -241,8 +241,9 @@ def stamp(btn: QPushButton, name: str, *, accent: bool = False, size: int = 18) 
 class SquareButton(QPushButton):
     """The kit's button: square, bordered; ``filled`` = the accent tier,
     ``ghost`` = no border. 32 px tall on the desktop. Under the terminal
-    look it is just text — ``> play`` — no border, the filled tier in the
-    accent."""
+    look it is text in the one button spelling — ``[ > play ]`` — no border,
+    the filled tier in the accent. ``bracket=False`` leaves the words bare
+    (the transport row's ``rnd |< > >| rpt``, PLAN.md §6h)."""
 
     def __init__(
         self,
@@ -251,10 +252,12 @@ class SquareButton(QPushButton):
         *,
         filled: bool = False,
         ghost: bool = False,
+        bracket: bool = True,
         parent: QWidget | None = None,
     ):
         super().__init__(text, parent)
         self._icon_name = icon_name
+        self.bracket = bracket
         self.filled = filled
         self.ghost = ghost
         self.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -294,7 +297,7 @@ class SquareButton(QPushButton):
         inner = glyph(self._icon_name) if self._icon_name else label
         if self._icon_name and label:
             inner = f"{glyph(self._icon_name)} {label}"
-        QPushButton.setText(self, inner)
+        QPushButton.setText(self, f"[ {inner} ]" if self.bracket and inner else inner)
         fg = u.ACCENT if self.filled else (u.TEXT_DIM if self.ghost else u.TEXT)
         weight = "font-weight:600;" if self.filled else ""
         self.setStyleSheet(
@@ -612,11 +615,11 @@ class TransportRow(QWidget):
         lay = QHBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(6)
-        self.shuffle = SquareButton(icon_name="shuffle", ghost=True)
-        self.prev = SquareButton(icon_name="prev")
-        self.play = SquareButton(icon_name="pause", filled=True)
-        self.nxt = SquareButton(icon_name="next")
-        self.repeat = SquareButton(icon_name="repeat", ghost=True)
+        self.shuffle = SquareButton(icon_name="shuffle", ghost=True, bracket=False)
+        self.prev = SquareButton(icon_name="prev", bracket=False)
+        self.play = SquareButton(icon_name="pause", filled=True, bracket=False)
+        self.nxt = SquareButton(icon_name="next", bracket=False)
+        self.repeat = SquareButton(icon_name="repeat", ghost=True, bracket=False)
         for b, stretch in ((self.shuffle, 1), (self.prev, 1), (self.play, 2), (self.nxt, 1), (self.repeat, 1)):
             b.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
             lay.addWidget(b, stretch)

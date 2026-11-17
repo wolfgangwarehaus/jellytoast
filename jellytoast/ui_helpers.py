@@ -916,6 +916,11 @@ def theme_swap_guard():
             app.restoreOverrideCursor()
 
 
+# The phone UI's system look (jellytoast.look) reads the platform's palette:
+# set by jellytoast.quick.run() so no theme refresh replaces it.
+KEEP_PLATFORM_PALETTE = False
+
+
 def apply_app_palette() -> None:
     """Push a QPalette derived from the active theme onto the
     QApplication.
@@ -938,7 +943,7 @@ def apply_app_palette() -> None:
     from PySide6.QtWidgets import QApplication
 
     app = QApplication.instance()
-    if app is None:
+    if app is None or KEEP_PLATFORM_PALETTE:
         return
     ink = QColor(TEXT)
     pal = app.palette()
