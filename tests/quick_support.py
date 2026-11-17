@@ -140,7 +140,7 @@ class FakeProvider:
     # ── internet radio ──
     stations = None
 
-    def get_internet_radio_stations(self):
+    def get_internet_radio_stations(self, strict=False):
         if self.stations is None:
             self.stations = [
                 {

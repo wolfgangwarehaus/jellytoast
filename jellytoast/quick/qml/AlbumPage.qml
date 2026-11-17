@@ -182,6 +182,14 @@ Item {
         }
         }
 
+        // Couldn't reach the server: say so where the tracks would be
+        // (under the header), with Try again.
+        footer: Item {
+            width: list.width
+            height: tracksError.visible ? tracksError.implicitHeight + 48 : 0
+            LoadError { id: tracksError; failed: tracks.error && list.count === 0; onRetry: tracks.retry() }
+        }
+
         delegate: TrackRow {
             required property int index
             required trackId

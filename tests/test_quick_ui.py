@@ -1361,6 +1361,134 @@ def test_albums_that_fail_to_load_retry(quick, monkeypatch):
     assert not albums.property("error")
 
 
+def _down(*a, **k):
+    raise ConnectionError("network is unreachable")
+
+
+def test_try_again_takes_the_tap_over_an_empty_list(quick, monkeypatch):
+    """Songs and Genres: the (empty) list sits over the page — the pane's
+    button must still get the tap."""
+    real = quick.provider.get_items, quick.provider.get_genres
+    for label, name in (("Songs", "songList"), ("Genres", "genreList")):
+        monkeypatch.setattr(quick.provider, "get_items", _down)
+        monkeypatch.setattr(quick.provider, "get_genres", _down)
+        _section(quick, label)
+        quick.wait_for("retryButton")
+        lib = quick.get(name).property("model")
+        lib._retry_timer.stop()  # the tap, not the automatic retry
+        monkeypatch.setattr(quick.provider, "get_items", real[0])
+        monkeypatch.setattr(quick.provider, "get_genres", real[1])
+        quick.tap("retryButton")
+        quick.wait_until(lambda lib=lib: lib.property("count") > 0, timeout=3)
+        assert not lib.property("error")
+
+
+def test_search_that_fails_says_so_and_retries(quick, monkeypatch):
+    """A search the server never answered: "Couldn't reach the server" +
+    Try again (the same query), not "No matches"."""
+    real = quick.provider.search_all
+    monkeypatch.setattr(quick.provider, "search_all", _down)
+    quick.tap("searchButton")
+    quick.wait_idle()
+    quick.type("Album 01")
+    results = quick.get("searchResults").property("model")
+    quick.wait_until(lambda: results.property("error"))
+    assert not results.property("loading")  # no spinner left behind
+    assert results.property("count") == 0
+    quick.wait_for("retryButton")
+    assert quick.find("text:No matches") is None
+    monkeypatch.setattr(quick.provider, "search_all", real)
+    quick.tap("retryButton")
+    quick.wait_for("text:Album 012", timeout=5)
+    assert not results.property("error")
+    assert quick.provider.calls[-1] == ("search_all", "Album 01")
+    # a failed search, then a cleared field: back to the hint, no error
+    monkeypatch.setattr(quick.provider, "search_all", _down)
+    results.setProperty("query", "Album 02")
+    quick.wait_until(lambda: results.property("error"))
+    results.setProperty("query", "")
+    assert not results.property("error")
+
+
+def test_album_that_fails_to_load_says_so_and_retries(quick, monkeypatch):
+    real = quick.provider.get_album_tracks
+    monkeypatch.setattr(quick.provider, "get_album_tracks", _down)
+    quick.tap("text:Album 003")
+    quick.wait_for("trackList")
+    tracks = quick.get("trackList").property("model")
+    quick.wait_until(lambda: tracks.property("error"))
+    assert not tracks.property("loading")  # no spinner left behind
+    quick.wait_idle()
+    quick.wait_for("retryButton")
+    monkeypatch.setattr(quick.provider, "get_album_tracks", real)
+    quick.tap("retryButton")
+    quick.wait_for("text:Track 1 of Album 003")
+    assert not tracks.property("error")
+    assert quick.provider.calls[-1] == ("get_album_tracks", "al3")
+    assert quick.find("retryButton") is None
+
+
+def test_radio_that_fails_to_load_says_so_and_retries(quick, monkeypatch):
+    real = quick.provider.get_internet_radio_stations
+    monkeypatch.setattr(quick.provider, "get_internet_radio_stations", _down)
+    _section(quick, "Radio")
+    quick.wait_for("stationList")
+    stations = quick.get("stationList").property("model")
+    quick.wait_until(lambda: stations.property("error"))
+    assert not stations.property("loading")
+    quick.wait_for("retryButton")
+    assert quick.find("text:No stations yet. Browse popular ones or add a stream address.") is None
+    monkeypatch.setattr(quick.provider, "get_internet_radio_stations", real)
+    quick.tap("retryButton")
+    quick.wait_for("text:KEXP")
+    assert not stations.property("error")
+
+    # A server with no stations to offer is not a failed load.
+    def unsupported(*a, **k):
+        raise NotImplementedError
+
+    monkeypatch.setattr(quick.provider, "get_internet_radio_stations", unsupported)
+    stations.reload()
+    quick.wait_until(lambda: stations.property("count") == 0 and not stations.property("loading"))
+    assert not stations.property("error")
+
+
+def test_offline_mode_never_says_the_server_is_unreachable(quick, monkeypatch):
+    """Offline mode reads the downloads: a search or album that comes back
+    empty there, and a station list the server wasn't there for, are not
+    "Couldn't reach the server"."""
+    from jellytoast.quick import offline_lib
+
+    _offline_library(monkeypatch, on=True)
+    PlayerBus.get().offline_mode_changed.emit(True)
+    quick.wait_for("offlineBanner")
+    monkeypatch.setattr(offline_lib, "search", _down)
+    monkeypatch.setattr(offline_lib, "tracks", _down)
+    monkeypatch.setattr(quick.provider, "get_internet_radio_stations", _down)
+
+    quick.tap("text:Album 012")
+    quick.wait_for("trackList")
+    tracks = quick.get("trackList").property("model")
+    quick.wait_until(lambda: not tracks.property("loading"))
+    assert not tracks.property("error")
+    quick.key("esc")
+    quick.wait_idle()
+
+    _section(quick, "Radio")
+    quick.wait_for("stationList")
+    stations = quick.get("stationList").property("model")
+    quick.wait_until(lambda: not stations.property("loading"))
+    assert not stations.property("error")
+
+    quick.tap("searchButton")
+    quick.wait_idle()
+    quick.type("012")
+    results = quick.get("searchResults").property("model")
+    quick.wait_for("text:No matches")
+    assert not results.property("error")
+    assert quick.find("retryButton") is None
+
+
 def test_cast_devices_keep_their_order_between_scans(quick):
     # Discovery reports in arrival order; the sheet lists by name so a row
     # never moves from under a tap when a rescan comes back reshuffled.

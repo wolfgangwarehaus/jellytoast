@@ -417,3 +417,28 @@ def test_songs_that_fail_to_load_say_so(term, monkeypatch):
     term.wait_for("songsFrame")
     term.wait_for("retryButton")
     assert term.get("retryButton").property("shown") == "[ try again ]"
+
+
+def test_search_album_and_radio_that_fail_say_so(term, monkeypatch):
+    """The prompt bar's search, an album's tracks and the station list get
+    the same pane when the server can't be reached."""
+    def down(*a, **k):
+        raise ConnectionError("network is unreachable")
+
+    monkeypatch.setattr(term.provider, "search_all", down)
+    monkeypatch.setattr(term.provider, "get_album_tracks", down)
+    monkeypatch.setattr(term.provider, "get_internet_radio_stations", down)
+    term.tap("text:Album 003")
+    term.wait_for("trackList")
+    term.wait_for("retryButton")
+    assert term.get("retryButton").property("shown") == "[ try again ]"
+    term.key("esc")
+    term.wait_idle()
+    term.eval("win.showSection('radio')")
+    term.wait_for("radioFrame")
+    term.wait_for("retryButton")
+    term.tap("termSearch")
+    term.wait_idle()
+    term.type("Album 00")
+    term.wait_until(lambda: term.get("searchResults").property("model").property("error"))
+    term.wait_for("retryButton")

@@ -693,8 +693,9 @@ class JellyfinProvider(MediaProvider):
     # IDs are locally-minted (``local-<8 hex>``) so they can't collide
     # with any future server-side scheme.
 
-    def get_internet_radio_stations(self) -> List[Dict[str, Any]]:
-        """Return the locally-stored station list as a deep copy."""
+    def get_internet_radio_stations(self, strict: bool = False) -> List[Dict[str, Any]]:
+        """Return the locally-stored station list as a deep copy (local:
+        nothing to fail, so ``strict`` changes nothing)."""
         from jellytoast.settings import get_settings
 
         return copy.deepcopy(get_settings().radio_stations)

@@ -467,13 +467,15 @@ class MediaProvider(ABC):
     # rather than silently swallowing the call so the UI can fall back
     # cleanly (e.g. swap "Add to server" to "Add locally").
 
-    def get_internet_radio_stations(self) -> List[Dict[str, Any]]:
+    def get_internet_radio_stations(self, strict: bool = False) -> List[Dict[str, Any]]:
         """Fetch the list of internet radio stations the provider knows
         about. Return shape per station: ``{"id": str, "name": str,
         "streamUrl": str, "homePageUrl": str}`` plus any provider-
         specific extras (e.g. OpenSubsonic's ``coverArt``). Providers
         with no native concept should return an empty list rather than
-        raising."""
+        raising. ``strict``: let a failed request raise instead of
+        reading as an empty list (the phone UI's "couldn't reach the
+        server" state)."""
         raise NotImplementedError
 
     def create_internet_radio_station(

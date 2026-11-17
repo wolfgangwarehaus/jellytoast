@@ -1519,15 +1519,18 @@ class SubsonicProvider(MediaProvider):
     # error code 50 (generic auth failure) from Navidrome on the write
     # endpoints, which surfaces as a SubsonicError to the caller.
 
-    def get_internet_radio_stations(self) -> List[Dict[str, Any]]:
+    def get_internet_radio_stations(self, strict: bool = False) -> List[Dict[str, Any]]:
         """Subsonic ``getInternetRadioStations.view``. Returns the raw
         per-station dicts (id / name / streamUrl / homePageUrl, plus
         OpenSubsonic's optional ``coverArt``). Empty list when the
         server has no stations defined or when the request itself
-        fails — the UI's "no stations" state is the same in both cases."""
+        fails — the UI's "no stations" state is the same in both cases
+        (``strict`` raises instead, for a UI that tells them apart)."""
         try:
             resp = self._request("getInternetRadioStations")
         except Exception:
+            if strict:
+                raise
             return []
         container = resp.get("internetRadioStations") or {}
         stations = container.get("internetRadioStation") or []

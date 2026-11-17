@@ -629,10 +629,13 @@ class TracksModel(QAbstractListModel):
         self._album_id = ""
         self._album_name = ""
         self._loading = False
+        self._error = False
+        self._from_downloads = False
         self._gen = 0
         from jellytoast.player_state import PlayerBus
 
         PlayerBus.get().playlists_changed.connect(self._on_playlists_changed)
+        PlayerBus.get().offline_mode_changed.connect(self._on_offline_mode)
 
     def rowCount(self, parent=_ROOT):  # noqa: N802
         return 0 if parent.isValid() else len(self._items)
@@ -672,6 +675,18 @@ class TracksModel(QAbstractListModel):
         return self._loading
 
     loading = Property(bool, _get_loading, notify=loadingChanged)
+    # The server couldn't be asked for the tracks: offer "Try again".
+    error = Property(bool, lambda self: self._error, notify=loadingChanged)
+
+    @Slot()
+    def retry(self) -> None:
+        if self._album_id:
+            self.load(self._album_id, self._album_name)
+
+    def _on_offline_mode(self, _on: bool) -> None:
+        # The source changed under a failed load: ask the new one.
+        if _alive(self) and self._error:
+            self.retry()
 
     def _get_summary(self) -> str:
         if not self._items:
@@ -717,10 +732,12 @@ class TracksModel(QAbstractListModel):
         self.endResetModel()
         self.infoChanged.emit()
         self._loading = True
+        self._error = False
         self.loadingChanged.emit()
         from jellytoast.quick import offline_lib
 
-        if offline_lib.active():
+        self._from_downloads = offline_lib.active()
+        if self._from_downloads:
             kind = self._kind
             async_io.run_async(
                 offline_lib.tracks,
@@ -747,6 +764,8 @@ class TracksModel(QAbstractListModel):
         if err is not None:
             logger.warning("album %s tracks failed: %s", self._album_id, err)
         self._loading = False
+        # Offline mode reads the downloads, not the server: nothing to reach.
+        self._error = err is not None and not self._from_downloads
         self.beginResetModel()
         self._items = list(items or [])
         self.endResetModel()
@@ -1013,11 +1032,15 @@ class SearchModel(QAbstractListModel):
         self._rows: List[Dict] = []
         self._query = ""
         self._loading = False
+        self._error = False
         self._gen = 0
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.setInterval(self.DEBOUNCE_MS)
         self._timer.timeout.connect(self._run)
+        from jellytoast.player_state import PlayerBus
+
+        PlayerBus.get().offline_mode_changed.connect(self._on_offline_mode)
 
     def rowCount(self, parent=_ROOT):  # noqa: N802
         return 0 if parent.isValid() else len(self._rows)
@@ -1067,20 +1090,37 @@ class SearchModel(QAbstractListModel):
     query = Property(str, _get_query, _set_query, notify=stateChanged)
     loading = Property(bool, lambda self: self._loading, notify=stateChanged)
     count = Property(int, lambda self: len(self._rows), notify=stateChanged)
+    # The server couldn't be asked: offer "Try again" (not "No matches").
+    error = Property(bool, lambda self: self._error, notify=stateChanged)
 
-    def _set_rows(self, rows: List[Dict]) -> None:
+    @Slot()
+    def retry(self) -> None:
+        """Ask again for the query that failed."""
+        if self._query.strip():
+            self._timer.stop()
+            self._run()
+
+    def _on_offline_mode(self, _on: bool) -> None:
+        # The source changed under a failed search: ask the new one.
+        if _alive(self) and self._error:
+            self.retry()
+
+    def _set_rows(self, rows: List[Dict], error: bool = False) -> None:
         self.beginResetModel()
         self._rows = rows
         self.endResetModel()
         self._loading = False
+        self._error = error
         self.stateChanged.emit()
 
     def _run(self) -> None:
         self._gen += 1
         gen, term = self._gen, self._query.strip()
         self._loading = True
+        self._error = False
         self.stateChanged.emit()
         prov = _provider()
+        asked = {"server": False}  # offline mode searches the downloads instead
 
         def _fetch():
             from jellytoast.quick import offline_lib
@@ -1088,6 +1128,7 @@ class SearchModel(QAbstractListModel):
             if offline_lib.active():
                 found = offline_lib.search(term)
             else:
+                asked["server"] = True
                 found = prov.search_all(term, songs=20, albums=14, artists=10) or {}
             rows: List[Dict] = []
             for typ, kind, label in self._SECTIONS:
@@ -1137,7 +1178,10 @@ class SearchModel(QAbstractListModel):
             on_error=lambda e, g=gen: (
                 _alive(self)
                 and g == self._gen
-                and (logger.warning("search %r failed: %s", term, e) or self._set_rows([]))
+                and (
+                    logger.warning("search %r failed: %s", term, e)
+                    or self._set_rows([], error=asked["server"])
+                )
             ),
         )
 
@@ -1369,6 +1413,11 @@ class RadioModel(QAbstractListModel):
         super().__init__(parent)
         self._rows: List[Dict] = []
         self._loading = False
+        self._error = False
+        self._gen = 0
+        from jellytoast.player_state import PlayerBus
+
+        PlayerBus.get().offline_mode_changed.connect(self._on_offline_mode)
 
     def rowCount(self, parent=_ROOT):  # noqa: N802
         return 0 if parent.isValid() else len(self._rows)
@@ -1409,28 +1458,56 @@ class RadioModel(QAbstractListModel):
 
     loading = Property(bool, lambda self: self._loading, notify=stateChanged)
     count = Property(int, lambda self: len(self._rows), notify=stateChanged)
+    # The server couldn't be asked for the stations: offer "Try again".
+    error = Property(bool, lambda self: self._error, notify=stateChanged)
 
-    def _set_rows(self, rows) -> None:
+    @Slot()
+    def retry(self) -> None:
+        self.reload()
+
+    def _on_offline_mode(self, _on: bool) -> None:
+        # The source changed under a failed load: ask again.
+        if _alive(self) and self._error:
+            self.reload()
+
+    def _set_rows(self, rows, error: bool = False) -> None:
         if not _alive(self):
             return
         self.beginResetModel()
         self._rows = [r for r in (rows or []) if isinstance(r, dict)]
         self.endResetModel()
         self._loading = False
+        self._error = error
         self.stateChanged.emit()
 
     @Slot()
     def reload(self) -> None:
+        self._gen += 1
+        gen = self._gen
         self._loading = True
+        self._error = False
         self.stateChanged.emit()
         prov = _provider()
+        from jellytoast.quick import offline_lib
+
+        # Offline mode doesn't expect the server: an unreachable one is the
+        # plain empty list there, not "couldn't reach the server". Nor is a
+        # server without stations (NotImplementedError) a failed load.
+        quiet = offline_lib.active()
+
+        def _ok(rows):
+            if _alive(self) and gen == self._gen:
+                self._set_rows(rows)
 
         def _fail(e):
+            if not _alive(self) or gen != self._gen:
+                return
             logger.warning("radio stations failed: %s", e)
-            self._set_rows([])
+            self._set_rows([], error=not quiet and not isinstance(e, NotImplementedError))
 
+        # strict: a failed request raises instead of reading as "no stations".
         async_io.run_async(
-            prov.get_internet_radio_stations, on_result=self._set_rows, on_error=_fail
+            prov.get_internet_radio_stations, True, on_result=_ok, on_error=_fail
         )
 
     @Slot(int)

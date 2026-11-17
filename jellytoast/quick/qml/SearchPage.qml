@@ -52,7 +52,7 @@ Item {
 
     Label {
         anchors.centerIn: parent
-        visible: results.query.trim() !== "" && !results.loading && results.count === 0
+        visible: results.query.trim() !== "" && !results.loading && results.count === 0 && !results.error
         color: theme.textDim
         text: qsTr("No matches")
         font.capitalization: theme.terminal ? Font.AllLowercase : Font.MixedCase
@@ -135,6 +135,9 @@ Item {
             }
         }
     }
+    // Couldn't reach the server: say so (not "No matches"); Try again asks
+    // for the same query. (After the list: over it, so the tap lands.)
+    LoadError { failed: results.error && results.count === 0; onRetry: results.retry() }
     ItemMenu {
         id: menu
         queueRow: (row, mode) => {

@@ -60,7 +60,7 @@ Item {
     Label {
         anchors.centerIn: parent
         width: parent.width - 48
-        visible: !stations.loading && stations.count === 0
+        visible: !stations.loading && stations.count === 0 && !stations.error
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.WordWrap
         color: theme.textDim
@@ -146,6 +146,10 @@ Item {
             }
         }
     }
+
+    // Couldn't reach the server: say so, not "No stations yet". (After the
+    // list: over it, so the tap lands.)
+    LoadError { failed: stations.error && stations.count === 0; onRetry: stations.retry() }
 
     // Long-press: play / remove one station.
     Sheet {
