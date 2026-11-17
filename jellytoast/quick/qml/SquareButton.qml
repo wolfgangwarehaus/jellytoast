@@ -36,7 +36,8 @@ AbstractButton {
             visible: theme.terminal
             anchors.centerIn: parent
             text: root.asciiText
-            color: root.pressed ? theme.accent : root.asciiInk
+            // disabled reads as disabled: the background that carried it is not drawn here
+            color: !root.enabled ? theme.textFaint : (root.pressed ? theme.accent : root.asciiInk)
             font.pixelSize: theme.sizeBody
             font.weight: root.filled ? Font.DemiBold : Font.Normal
         }

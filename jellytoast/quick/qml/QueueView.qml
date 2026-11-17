@@ -76,11 +76,11 @@ Item {
             onPressAndHold: root.pressAndHeld()
             swipe.right: Rectangle {
                 width: parent.width; height: parent.height
-                color: "#c0392b"
+                color: theme.danger
                 Label {
                     anchors.right: parent.right; anchors.rightMargin: 20
                     anchors.verticalCenter: parent.verticalCenter
-                    text: qsTr("Remove"); color: "white"; font.pixelSize: theme.px(14); font.weight: Font.DemiBold
+                    text: qsTr("Remove"); color: theme.onDanger; font.pixelSize: theme.px(14); font.weight: Font.DemiBold
                 }
             }
             swipe.onCompleted: queue.remove(index)

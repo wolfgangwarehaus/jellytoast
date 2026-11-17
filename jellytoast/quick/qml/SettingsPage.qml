@@ -174,6 +174,16 @@ Item {
                 value: prefs.theme
                 onPicked: v => prefs.setTheme(v)
             }
+            SwitchRow {
+                objectName: "followPhoneLookSwitch"
+                // only where the phone has a theme to follow (fajita-look)
+                visible: prefs.phoneLookAvailable
+                Layout.fillWidth: true
+                Layout.leftMargin: 8; Layout.rightMargin: 8
+                text: qsTr("Follow the phone's theme")
+                checked: prefs.followPhoneLook
+                onToggled: prefs.setFollowPhoneLook(checked)
+            }
             ChoiceRow {
                 objectName: "themeModeRow"
                 visible: prefs.themeHasModes

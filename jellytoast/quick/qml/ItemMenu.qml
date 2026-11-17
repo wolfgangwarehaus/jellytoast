@@ -142,7 +142,7 @@ Sheet {
         text: qsTr("Delete playlist")
         visible: menu.item.kind === "playlist" && playlists.available
                  && menu.item.canDelete !== false
-        tint: "#e57373"
+        tint: theme.danger
         onClicked: menu.run(() => playlistDialogs.confirmDelete(menu.item))
     }
     SheetRow {

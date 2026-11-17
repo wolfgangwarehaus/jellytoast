@@ -97,6 +97,16 @@ class Theme(QObject):
     onAccent = Property(QColor, _memo(_on_accent), notify=changed)
     groove = Property(QColor, _memo(lambda self: _qcolor(_u.SLIDER_GROOVE)), notify=changed)
 
+    def _on_danger(self) -> QColor:
+        c = _qcolor(_u.ERROR_FG)
+        lum = 0.2126 * c.redF() + 0.7152 * c.greenF() + 0.0722 * c.blueF()
+        return QColor("#111111") if lum > 0.45 else QColor("#ffffff")
+
+    # Errors and destructive actions (the theme's base08), and the ink on a
+    # danger fill (the swipe-to-remove strip).
+    danger = Property(QColor, _memo(lambda self: _qcolor(_u.ERROR_FG)), notify=changed)
+    onDanger = Property(QColor, _memo(_on_danger), notify=changed)
+
     # ── The terminal look (docs/redesign/PLAN.md) ──
     # `second` is the cooler accent (fetch keys, PLAY badge); `panel` is a
     # block's fill (one step above the ground); `line` its 1 px border.

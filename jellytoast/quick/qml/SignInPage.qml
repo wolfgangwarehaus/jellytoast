@@ -120,7 +120,7 @@ Item {
                 Layout.fillWidth: true
                 visible: session.error !== ""
                 text: session.error
-                color: "#e57373"
+                color: theme.danger
                 wrapMode: Text.WordWrap
                 font.pixelSize: theme.px(14)
             }

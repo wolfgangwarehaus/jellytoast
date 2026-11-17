@@ -39,7 +39,7 @@ Slider {
         width: d
         height: d
         radius: d / 2
-        color: s.enabled ? "white" : theme.textFaint
+        color: s.enabled ? theme.text : theme.textFaint
         Behavior on width { NumberAnimation { duration: 90 } }
     }
 }

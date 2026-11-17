@@ -168,6 +168,27 @@ class Prefs(QObject):
         apply_theme_family(st.theme_family or "jellytoast", st.theme_mode or "dark", bool(on))
         self.changed.emit()
 
+    # ── follow the phone's theme (fajita-look): at the next start ──
+    def _phone_look_available(self) -> bool:
+        from jellytoast import look_follow
+
+        return look_follow.available()
+
+    def _follow_phone_look(self) -> bool:
+        from jellytoast import look_follow
+
+        return look_follow.enabled()
+
+    phoneLookAvailable = Property(bool, _phone_look_available, constant=True)
+    followPhoneLook = Property(bool, _follow_phone_look, notify=changed)
+
+    @Slot(bool)
+    def setFollowPhoneLook(self, on: bool) -> None:  # noqa: N802
+        from jellytoast import look_follow
+
+        look_follow.set_enabled(bool(on))
+        self.changed.emit()
+
     # ── the look (classic / terminal): applies on the next start ──
     def _looks(self):
         from jellytoast.look import LOOKS

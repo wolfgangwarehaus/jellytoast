@@ -171,7 +171,7 @@ Item {
         SheetRow {
             objectName: "removeStation"
             iconName: "win_close"
-            tint: "#e57373"
+            tint: theme.danger
             text: qsTr("Remove station")
             onClicked: { stations.remove(stationSheet.row); stationSheet.close() }
         }
