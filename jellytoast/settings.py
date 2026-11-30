@@ -150,6 +150,17 @@ class Settings:
         self._s.setValue("server/subsonic_auth_mode_plain", bool(v))
 
     @property
+    def subsonic_auth_mode_api_key(self) -> bool:
+        """True when the stored Subsonic secret is an OpenSubsonic API key
+        (Navidrome 0.65+), sent as ``apiKey=`` with no username, rather
+        than a password. Persisted so a relaunch keeps using key auth."""
+        return self._s.value("server/subsonic_auth_mode_api_key", False, type=bool)
+
+    @subsonic_auth_mode_api_key.setter
+    def subsonic_auth_mode_api_key(self, v: bool):
+        self._s.setValue("server/subsonic_auth_mode_api_key", bool(v))
+
+    @property
     def server_url(self) -> str:
         return self._s.value("server/url", "", type=str)
 

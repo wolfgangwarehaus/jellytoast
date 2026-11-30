@@ -242,6 +242,9 @@ class SubsonicProvider(MediaProvider):
         # Restore it here so a provider rebuilt on launch keeps using plain
         # auth instead of reverting to token auth and looping into logout.
         self._auth_mode_plain = self.settings.subsonic_auth_mode_plain
+        # The stored secret is an OpenSubsonic API key, not a password —
+        # see authenticate().
+        self._auth_mode_api_key = self.settings.subsonic_auth_mode_api_key
         # (server_url, {extension name: versions}) — see _extensions().
         self._ext_cache: Optional[Tuple[str, Dict[str, List[int]]]] = None
 
@@ -306,6 +309,10 @@ class SubsonicProvider(MediaProvider):
         mpv plays nothing and image decoders see invalid data. The
         ``_request`` helper adds ``f=json`` itself; ``_build_url``
         does not."""
+        if getattr(self, "_auth_mode_api_key", False):
+            # OpenSubsonic API key (Navidrome 0.65+): the key alone names
+            # the user. Sending u/p/t/s alongside it is an error (43).
+            return {"apiKey": self._password, "v": PROTOCOL_VERSION, "c": CLIENT_NAME}
         if getattr(self, "_auth_mode_plain", False):
             # LDAP-backed account: the server rejected token+salt (error
             # 41), so every request must carry the plain password (``p=``).
@@ -391,8 +398,8 @@ class SubsonicProvider(MediaProvider):
         if resp.get("status") == "failed":
             err = resp.get("error") or {}
             code = err.get("code", -1)
-            if code in (40, 41):
-                # Definitive auth-reject — feed the auth-failure tracker
+            if code in (40, 41, 44):
+                # Definitive auth-reject (44: the API key was revoked) — feed the auth-failure tracker
                 # so the UI can drop to LoginView after a string of
                 # these. Silent "No albums yet" with bad stored creds
                 # is the worst stuck state to leave the user in.
@@ -413,7 +420,7 @@ class SubsonicProvider(MediaProvider):
         Subsonic server errors the call — cached as "none"; a network error
         isn't cached, so a later call retries."""
         url = self._server_url
-        cache = self._ext_cache
+        cache = getattr(self, "_ext_cache", None)
         if cache is not None and cache[0] == url:
             return cache[1]
         try:
@@ -473,15 +480,62 @@ class SubsonicProvider(MediaProvider):
             raw=resp,
         )
 
+    # Navidrome's API keys start with this; other servers' keys are tried
+    # only after the password route is refused (see authenticate()).
+    _NAVIDROME_KEY_PREFIX = "nds_"
+
+    def _supports_api_key(self) -> bool:
+        return "apiKeyAuthentication" in self._extensions()
+
+    def _sign_in_with_api_key(self, key: str, typed_username: str) -> str:
+        """Verify ``key`` as an OpenSubsonic API key and return the account
+        name it belongs to (``tokenInfo``; the typed name if the server
+        lacks that call). Leaves the provider in key mode on success and
+        clean on failure."""
+        self._username = typed_username
+        self._password = key
+        self._auth_mode_plain = False
+        self._auth_mode_api_key = True
+        try:
+            try:
+                resp = self._request("tokenInfo")
+                name = (resp.get("tokenInfo") or {}).get("username") or typed_username
+            except SubsonicError as e:
+                if e.code in (40, 41, 42, 43, 44):
+                    raise
+                self._request("ping")
+                name = typed_username
+        except Exception:
+            self._username = ""
+            self._password = ""
+            self._auth_mode_api_key = False
+            raise
+        self._username = name
+        return name
+
     def authenticate(self, server_url: str, username: str, password: str) -> AuthResult:
         """Sign in by sending a credentialed ping. Subsonic has no
         separate login endpoint — every request is independently
-        authenticated. We use ping as a credential test."""
+        authenticated. We use ping as a credential test.
+
+        The password field also takes an OpenSubsonic API key (Navidrome
+        0.65+, made per player in Navidrome's UI, revocable): one that
+        looks like Navidrome's is tried as a key straight away; any other
+        is tried as a key only after the server turns it down as a
+        password. A key signs in as the user it belongs to, whatever was
+        typed as the username."""
         self._server_url = server_url.rstrip("/")
         self._username = username
         self._password = password
-        # Reset to token auth; the error-41 fallback below flips it to plain.
+        # Reset to token auth; the fallbacks below flip it to plain or key.
         self._auth_mode_plain = False
+        self._auth_mode_api_key = False
+        # A pasted key often brings a stray space or newline with it; keys
+        # never contain whitespace, so trim one that looks like a key.
+        key = password.strip()
+        if key.startswith(self._NAVIDROME_KEY_PREFIX) and self._supports_api_key():
+            username = self._sign_in_with_api_key(key, username)
+            return self._persist_sign_in(username, key)
         try:
             self._request("ping")
         except SubsonicError as e:
@@ -515,15 +569,27 @@ class SubsonicProvider(MediaProvider):
                     self._auth_mode_plain = False
                     raise
                 # If we got here, plain-pass auth works. Persist.
+            elif e.code == 40 and password and self._supports_api_key():
+                # Not the password — maybe it's an API key. If the key is
+                # refused too, report the original "wrong password".
+                try:
+                    username = self._sign_in_with_api_key(key, username)
+                except SubsonicError:
+                    raise e from None
+                password = key
             else:
                 raise
-        # Verified — persist
+        return self._persist_sign_in(username, password)
+
+    def _persist_sign_in(self, username: str, password: str) -> AuthResult:
+        """Save credentials that were just verified."""
         self.settings.server_url = self._server_url
         self.settings.username = username
         self.settings.user_id = username
         self.settings.access_token = password
         self.settings.provider_kind = "subsonic"
         self.settings.subsonic_auth_mode_plain = self._auth_mode_plain
+        self.settings.subsonic_auth_mode_api_key = self._auth_mode_api_key
         # Force-flush QSettings to disk RIGHT NOW. Auto-sync is on a
         # periodic timer + a destructor flush, but the destructor only
         # fires on a clean QCoreApplication shutdown — the tray-Quit
