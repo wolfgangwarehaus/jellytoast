@@ -19,6 +19,7 @@ Drawer {
     height: Math.min(col.implicitHeight + (theme.terminal ? 1 : 36), (parent ? parent.height : 800) * 0.85)
     dim: true
     Overlay.modal: Rectangle { color: "#80000000" }
+    BackKey { popup: sheet }
 
     // Frosted glass over the app (the page stack, or Now Playing while it's
     // up — both layers, so this is one quad per frame; the sheet lives in

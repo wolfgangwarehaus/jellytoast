@@ -65,6 +65,7 @@ Item {
             Icon { name: "chevron_down"; tint: theme.textDim; size: 16 }
         }
         onClicked: menu.popup(choice, choice.width - menu.width, choice.height)
+        BackKey { popup: menu }  // beside the menu: inside it an Item would be an entry
         Menu {
             id: menu
             margins: 0  // stays inside the window: a row near the bottom opens its menu upward

@@ -26,10 +26,11 @@ Drawer {
     dim: true
     Overlay.modal: Rectangle { color: "#80000000" }
     Shortcut {
-        sequences: [StandardKey.Cancel, StandardKey.Back]
+        sequences: [StandardKey.Cancel]
         enabled: sheet.opened
         onActivated: sheet.close()
     }
+    BackKey { popup: sheet }  // Back: Main.qml's one shortcut closes the newest popup
     onOpened: {
         if (cast.enabled)
             cast.scan()

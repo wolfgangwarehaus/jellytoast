@@ -16,6 +16,7 @@ Dialog {
     padding: theme.terminal ? 12 : 20
     topPadding: theme.terminal ? 12 : 8
     Overlay.modal: Rectangle { color: "#80000000" }
+    BackKey { popup: dlg }
 
     background: Rectangle {
         color: theme.terminal ? theme.background : theme.surface

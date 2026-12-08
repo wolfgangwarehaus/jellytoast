@@ -21,6 +21,7 @@ Popup {
     padding: 0
     modal: true
     focus: true
+    BackKey { popup: menu }
     // Dim only above the bar, so it stays readable under the menu.
     Overlay.modal: Item {
         Rectangle {

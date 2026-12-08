@@ -148,9 +148,39 @@ ApplicationWindow {
         return false
     }
 
+    // The popups open right now, oldest first (each popup base registers
+    // itself with BackKey). The Back key closes the newest one.
+    property var openPopups: []
+    function popupOpened(p) { win.openPopups = win.openPopups.filter(x => x !== p).concat([p]) }
+    function popupClosed(p) { win.openPopups = win.openPopups.filter(x => x !== p) }
+
+    // The Back key: what the phone's edge swipe presses (Plasma Mobile's
+    // back gesture). The newest popup closes, else win.back(). At the first
+    // page it does nothing; it never closes the window.
+    function backKey() {
+        // (Drop any that closed without saying so, or were destroyed.)
+        win.openPopups = win.openPopups.filter(p => p && p.opened)
+        if (win.openPopups.length > 0) {
+            win.openPopups[win.openPopups.length - 1].close()
+            return true
+        }
+        return win.back()
+    }
+
+    // Esc: popups close on it themselves (closePolicy), and a modal popup
+    // blocks this window-wide shortcut while it's up.
     Shortcut {
-        sequences: [StandardKey.Back, "Esc", "Back"]
+        sequences: ["Esc"]
         onActivated: win.back()
+    }
+    // Back is one shortcut for the whole app, and application-wide so a
+    // modal popup doesn't block it: two shortcuts on one key are ambiguous to
+    // Qt and neither fires (StandardKey.Back already holds the Back key, and
+    // it was listed twice here, so the edge swipe did nothing).
+    Shortcut {
+        context: Qt.ApplicationShortcut
+        sequences: ["Back", "Alt+Left"]
+        onActivated: win.backKey()
     }
     Connections {
         target: session
