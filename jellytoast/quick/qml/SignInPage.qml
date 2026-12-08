@@ -43,6 +43,9 @@ Item {
         anchors.bottomMargin: frame.contentBottom
         anchors.leftMargin: frame.contentSide
         anchors.rightMargin: frame.contentSide
+        // as wide as the page: unset, the content takes its widest row's width
+        // (the two server pills), and the form ran off a phone's right edge
+        contentWidth: width
         contentHeight: frame.listTop + form.implicitHeight + 48 + frame.listBottom
         boundsBehavior: Flickable.DragAndOvershootBounds
         clip: true
@@ -63,8 +66,10 @@ Item {
                 font.weight: Font.DemiBold
             }
 
-            // Server type: two pills.
-            Row {
+            // Server type: two pills (the second under the first where a
+            // narrow screen has no room for both)
+            Flow {
+                Layout.fillWidth: true
                 spacing: 8
                 Repeater {
                     model: [{ k: "jellyfin", label: "Jellyfin" }, { k: "subsonic", label: qsTr("Navidrome / Subsonic") }]
