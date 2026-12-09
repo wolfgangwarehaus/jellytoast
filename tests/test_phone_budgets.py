@@ -134,12 +134,26 @@ def test_a_normal_start_leaves_no_marker(render_env, monkeypatch, tmp_path):
     _clear_qt_env()
 
 
-def test_visualizer_feeds_the_shader_directly(qapp):
+def test_visualizer_feeds_the_shader_directly(qapp, monkeypatch):
     """The bridge sets the shader's uniforms and restarts its glide itself
     each frame (no JS per frame); a destroyed shader is let go."""
+    from types import SimpleNamespace
+
     from PySide6.QtCore import QObject, Slot
 
+    import jellytoast.quick.visualizer as qv
     from jellytoast.quick.visualizer import Visualizer
+
+    # Band frames a 30 fps frame apart, as from the engine: back to back,
+    # the second frame came microseconds after the first, eased the bars
+    # by less than the "nothing visible changed" step and was skipped.
+    clock = {"t": 100.0}
+
+    def _tick():
+        clock["t"] += 1 / 30
+        return clock["t"]
+
+    monkeypatch.setattr(qv, "time", SimpleNamespace(monotonic=_tick))
 
     class _Glide(QObject):
         def __init__(self):
