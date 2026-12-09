@@ -99,7 +99,11 @@ class TestHealQtPluginPath:
 
         added = fix.heal_qt_plugin_path()
         assert added == ARCH_PLUGINS
-        assert os.environ["QT_PLUGIN_PATH"] == ARCH_PLUGINS
+        # PySide's own plugins stay ahead of the system's (Qt takes a
+        # plugin key from the first dir that has it: the system FFmpeg
+        # backend would shadow the bundled one and fail to load).
+        bundled = os.path.join(PIPX_PYSIDE, "Qt", "plugins")
+        assert os.environ["QT_PLUGIN_PATH"] == os.pathsep.join([bundled, ARCH_PLUGINS])
 
     def test_appends_after_existing_path(self, monkeypatch):
         monkeypatch.setattr(fix, "_pyside_location", lambda: PIPX_PYSIDE)
@@ -112,7 +116,8 @@ class TestHealQtPluginPath:
         added = fix.heal_qt_plugin_path()
         assert added == ARCH_PLUGINS
         # Existing entry preserved and kept at HIGHER priority (earlier).
-        assert os.environ["QT_PLUGIN_PATH"] == os.pathsep.join(["/pre/existing", ARCH_PLUGINS])
+        bundled = os.path.join(PIPX_PYSIDE, "Qt", "plugins")
+        assert os.environ["QT_PLUGIN_PATH"] == os.pathsep.join(["/pre/existing", bundled, ARCH_PLUGINS])
 
     def test_noop_leaves_env_untouched(self, monkeypatch):
         # Non-KDE → no change, QT_PLUGIN_PATH untouched.
