@@ -130,7 +130,7 @@ ApplicationWindow {
                     spacing: 6
                     Repeater {
                         model: [theme.background, theme.panel, theme.line, theme.textDim, theme.text, theme.accent, theme.second]
-                        Rectangle { required property color modelData; width: 36; height: 28; color: modelData; border.width: 1; border.color: theme.line }
+                        Rectangle { required property color modelData; width: 36; height: 28; color: modelData; border.width: theme.border; border.color: theme.line }
                     }
                 }
             }

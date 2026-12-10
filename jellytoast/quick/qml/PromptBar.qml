@@ -26,7 +26,7 @@ Item {
         anchors.fill: parent
         // No fill of its own: the top area's pane is the ground under it.
         color: theme.terminal ? "transparent" : theme.panel
-        border.width: 1
+        border.width: theme.border
         border.color: theme.line
         radius: theme.radius
     }

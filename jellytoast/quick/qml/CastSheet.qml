@@ -74,7 +74,7 @@ Drawer {
             anchors.fill: parent
             anchors.topMargin: sheet.gap
             color: "transparent"
-            border.width: 1
+            border.width: theme.border
             border.color: theme.line
         }
     }

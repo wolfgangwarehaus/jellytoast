@@ -145,18 +145,23 @@ def _start_services(app, core: dict, *, scrobble: bool = True) -> None:
 
 
 def _apply_font(app) -> None:
-    """Settings → Display → Font, else the desktop app's built-in stack
-    (Inter → Noto Sans → sans-serif; the Widgets UI gets it from QSS)."""
+    """Settings → Display → Font, else the phone theme's font while
+    jellytoast follows it (jellytoast.look_follow), else the look's built-in
+    stack (Inter → Noto Sans → sans-serif; the Widgets UI gets it from QSS).
+    Run again on every theme change: the phone's theme can bring a font."""
     from PySide6.QtGui import QFont
 
-    from jellytoast import look
+    from jellytoast import look, look_follow
     from jellytoast.settings import get_settings
 
     fam = (get_settings().font_family or "").strip()
     if not fam and look.system():
         return  # the system look keeps the platform's font
+    families = [fam] if fam else look_follow.font_families(look.terminal()) + list(look.font_families())
+    if app.font().families() == families:
+        return
     f = QFont(app.font())
-    f.setFamilies([fam] if fam else list(look.font_families()))
+    f.setFamilies(families)
     app.setFont(f)
 
 
@@ -253,7 +258,10 @@ def build_engine(app, *, start_core: bool = True):
     style = os.environ.get("JT_QUICK_STYLE") or _controls_style()
     if style and QQuickStyle.name() != style:  # once per process (a 2nd engine can't change it)
         QQuickStyle.setStyle(style)
-    _apply_font(app)
+    _apply_font(app)  # and again on every theme change (Theme._refont)
+    from jellytoast import look_follow
+
+    look_follow.watcher()  # the phone's theme, live (where fajita-look is)
     signed_in = bool(get_provider().is_authenticated)
 
     qmlRegisterType(TracksModel, "Jellytoast", 1, 0, "TracksModel")

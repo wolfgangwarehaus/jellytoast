@@ -22,7 +22,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         color: "transparent"
-        border.width: 1
+        border.width: theme.border
         border.color: theme.line
     }
 

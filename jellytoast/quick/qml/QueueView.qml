@@ -166,7 +166,7 @@ Item {
                 visible: qrow.lifted
                 color: "transparent"
                 border.color: theme.accent
-                border.width: 1
+                border.width: theme.border
                 radius: theme.terminal ? 0 : 6
             }
         }

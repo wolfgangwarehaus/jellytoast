@@ -74,7 +74,7 @@ Drawer {
         anchors.fill: parent
         z: 10
         color: "transparent"
-        border.width: 1
+        border.width: theme.border
         border.color: theme.line
     }
 }

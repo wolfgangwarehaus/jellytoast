@@ -49,7 +49,7 @@ Popup {
         Rectangle {  // the block's outline
             anchors.fill: parent
             color: "transparent"
-            border.width: 1
+            border.width: theme.border
             border.color: theme.line
         }
     }

@@ -333,7 +333,7 @@ Rectangle {
                 height: 26
                 radius: 13
                 color: "transparent"
-                border.width: 1
+                border.width: theme.border
                 border.color: theme.accent
                 Label {
                     id: liveLabel

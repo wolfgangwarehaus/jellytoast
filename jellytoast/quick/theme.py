@@ -107,19 +107,26 @@ SCROLL_DECELERATION = 1400.0
 SCROLL_MAX_VELOCITY = 7000.0
 
 
-def _memo(fn, role: str = ""):
+def _memo(fn, role: str = "", phone: str = ""):
     """A colour getter computed once per theme: QML reads these per item
     (theme.line, theme.background, …), and each read re-derived the colour
     from the token tables — ~4% of the phone's UI thread while scrolling
     (2026-11-11). Cleared on `changed` (every theme change emits it).
     ``role`` names the colour's entry in :func:`system_roles`: under the
-    system look that is the answer, not the app's own tokens."""
+    system look that is the answer, not the app's own tokens. ``phone``
+    names the phone theme's role (jellytoast.look_follow): while jellytoast
+    follows the phone's theme, the theme's own colour for it is the answer."""
     key = fn.__name__ if fn.__name__ != "<lambda>" else id(fn)
 
     def get(self):
         memo = self._memo
         if key not in memo:
-            memo[key] = self._system()[role] if role and _look.system() else fn(self)
+            if role and _look.system():
+                memo[key] = self._system()[role]
+            elif phone and phone in self._phone()["roles"]:
+                memo[key] = QColor(self._phone()["roles"][phone])
+            else:
+                memo[key] = fn(self)
         return memo[key]
 
     return get
@@ -134,6 +141,9 @@ class Theme(QObject):
         # Cleared FIRST (slots run in connection order), before QML re-reads.
         self.changed.connect(self._memo.clear)
         PlayerBus.get().theme_changed.connect(self.changed)
+        # The phone's theme can bring a font (jellytoast.look_follow). A
+        # bound method: the connection goes with this object (the engine's).
+        PlayerBus.get().theme_changed.connect(self._refont)
         if _look.system():
             # The system look follows the platform: a new system palette
             # (a colour scheme change, light ↔ dark) re-reads every colour.
@@ -142,6 +152,16 @@ class Theme(QObject):
             app = QGuiApplication.instance()
             if app is not None:
                 app.paletteChanged.connect(lambda *_: self.changed.emit())
+
+    @Slot()
+    def _refont(self) -> None:
+        from PySide6.QtGui import QGuiApplication
+
+        from jellytoast.quick import _apply_font
+
+        app = QGuiApplication.instance()
+        if app is not None:
+            _apply_font(app)
 
     def _system(self) -> dict:
         """The platform palette as theme roles (the system look), once per
@@ -152,6 +172,16 @@ class Theme(QObject):
 
             memo["_system"] = system_roles(QGuiApplication.palette())
         return memo["_system"]
+
+    def _phone(self) -> dict:
+        """The phone's theme while jellytoast follows it (roles + look),
+        once per theme change; empty tables otherwise."""
+        memo = self._memo
+        if "_phone" not in memo:
+            from jellytoast import look_follow
+
+            memo["_phone"] = (None if _look.system() else look_follow.active()) or {"roles": {}, "look": {}}
+        return memo["_phone"]
 
     def _bg(self) -> QColor:
         if _look.system():
@@ -184,29 +214,38 @@ class Theme(QObject):
         lum = 0.2126 * c.redF() + 0.7152 * c.greenF() + 0.0722 * c.blueF()
         return QColor("#111111") if lum > 0.6 else QColor("#ffffff")
 
-    background = Property(QColor, _memo(_bg), notify=changed)
-    text = Property(QColor, _memo(lambda self: _qcolor(_u.TEXT), "text"), notify=changed)
-    textDim = Property(QColor, _memo(lambda self: _qcolor(_u.TEXT_DIM), "textDim"), notify=changed)
-    textFaint = Property(QColor, _memo(_text_faint, "textFaint"), notify=changed)
-    accent = Property(QColor, _memo(lambda self: _qcolor(_u.ACCENT), "accent"), notify=changed)
-    onAccent = Property(QColor, _memo(_on_accent), notify=changed)
-    groove = Property(QColor, _memo(lambda self: _qcolor(_u.SLIDER_GROOVE), "groove"), notify=changed)
+    background = Property(QColor, _memo(_bg, phone="bg"), notify=changed)
+    text = Property(QColor, _memo(lambda self: _qcolor(_u.TEXT), "text", "text"), notify=changed)
+    textDim = Property(QColor, _memo(lambda self: _qcolor(_u.TEXT_DIM), "textDim", "dim"), notify=changed)
+    textFaint = Property(QColor, _memo(_text_faint, "textFaint", "faint"), notify=changed)
+    accent = Property(QColor, _memo(lambda self: _qcolor(_u.ACCENT), "accent", "accent"), notify=changed)
+    onAccent = Property(QColor, _memo(_on_accent, phone="accent_text"), notify=changed)
+    groove = Property(
+        QColor, _memo(lambda self: _qcolor(_u.SLIDER_GROOVE), "groove", "line"), notify=changed
+    )
+
+    def _danger(self) -> QColor:
+        if "danger" in self._phone()["roles"]:
+            return QColor(self._phone()["roles"]["danger"])
+        return _qcolor(_u.ERROR_FG)
 
     def _on_danger(self) -> QColor:
-        c = _qcolor(_u.ERROR_FG)
+        c = self._danger()
         lum = 0.2126 * c.redF() + 0.7152 * c.greenF() + 0.0722 * c.blueF()
         return QColor("#111111") if lum > 0.45 else QColor("#ffffff")
 
     # Errors and destructive actions (the theme's base08), and the ink on a
     # danger fill (the swipe-to-remove strip).
-    danger = Property(QColor, _memo(lambda self: _qcolor(_u.ERROR_FG)), notify=changed)
+    danger = Property(QColor, _memo(_danger), notify=changed)
     onDanger = Property(QColor, _memo(_on_danger), notify=changed)
 
     # ── The terminal look (docs/redesign/PLAN.md) ──
     # `second` is the cooler accent (fetch keys, PLAY badge); `panel` is a
     # block's fill (one step above the ground); `line` its 1 px border.
-    second = Property(QColor, _memo(lambda self: _qcolor(_u.SECOND), "second"), notify=changed)
-    panel = Property(QColor, _memo(lambda self: _over(_qcolor(_u.BG_CARD), self._bg()), "panel"), notify=changed)
+    second = Property(QColor, _memo(lambda self: _qcolor(_u.SECOND), "second", "second"), notify=changed)
+    panel = Property(
+        QColor, _memo(lambda self: _over(_qcolor(_u.BG_CARD), self._bg()), "panel", "panel"), notify=changed
+    )
     def _line(self) -> QColor:
         """The block border. The terminal look's joined blocks are the only
         structure on a phone screen, so it runs one step brighter there
@@ -216,14 +255,29 @@ class Theme(QObject):
             c.setAlphaF(min(1.0, c.alphaF() * 1.75))
         return _over(c, self._bg())
 
-    line = Property(QColor, _memo(_line, "line"), notify=changed)
+    line = Property(QColor, _memo(_line, "line", "line"), notify=changed)
     terminal = Property(bool, lambda self: _look.terminal(), constant=True)
     # "terminal" | "classic" | "system" (jellytoast.look): what this process
     # runs. `system` is the classic layout in the platform's colours and font.
     look = Property(str, lambda self: _look.name(), constant=True)
     system = Property(bool, lambda self: _look.system(), constant=True)
-    # Corner radius for the classic parts; the terminal look is square.
-    radius = Property(int, lambda self: 0 if _look.terminal() else 12, constant=True)
+    def _radius(self) -> int:
+        """Corner radius for the classic parts — the phone theme's own while
+        following it. The terminal look is square whatever the theme: its
+        boxes are joined, sharing their 1 px lines."""
+        if _look.terminal():
+            return 0
+        return int(self._phone()["look"].get("radius", 12))
+
+    def _border(self) -> int:
+        """Line width of boxes and outlines: the phone theme's own while
+        following it, else 1. Never 0 in the terminal look, where the
+        lines are the only structure on the screen."""
+        n = int(self._phone()["look"].get("border", 1))
+        return max(1, n) if _look.terminal() else n
+
+    radius = Property(int, _radius, notify=changed)
+    border = Property(int, _border, notify=changed)
     # Classic look: one type scale, phone values (desktop's design_tokens
     # scale, one step up): display 28 · title 22 · heading 18 · body 14 ·
     # caption 13 · label 12. The terminal look has TWO sizes only — text (14)
@@ -253,8 +307,9 @@ class Theme(QObject):
         """A card on a sheet: the surface, a touch toward the text colour."""
         return _over(_with_alpha(_qcolor(_u.TEXT), 0.07), self._surface())
 
-    surface = Property(QColor, _memo(_surface, "surface"), notify=changed)
-    raised = Property(QColor, _memo(_raised, "raised"), notify=changed)
+    # The phone theme has no sheet colour of its own: sheets are panels there.
+    surface = Property(QColor, _memo(_surface, "surface", "panel"), notify=changed)
+    raised = Property(QColor, _memo(_raised, "raised", "raised"), notify=changed)
     scrollDeceleration = Property(
         float, lambda self: _env_num("JT_SCROLL_DECEL", SCROLL_DECELERATION), constant=True
     )

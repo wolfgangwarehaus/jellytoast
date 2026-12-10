@@ -44,7 +44,7 @@ Item {
         hoverEnabled: false
         background: Rectangle {
             color: box.pressed ? Qt.rgba(theme.text.r, theme.text.g, theme.text.b, 0.08) : "transparent"
-            border.width: 1
+            border.width: theme.border
             border.color: theme.line
         }
         contentItem: Label {
@@ -88,7 +88,7 @@ Item {
             width: visible ? 2 * bar.unit - 1 : 0
             height: bar.boxHeight
             color: "transparent"
-            border.width: 1
+            border.width: theme.border
             border.color: field.activeFocus ? theme.accent : theme.line
             TextField {
                 id: field

@@ -18,7 +18,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         color: theme.panel
-        border.width: 1
+        border.width: theme.border
         border.color: theme.line
         radius: theme.radius
     }

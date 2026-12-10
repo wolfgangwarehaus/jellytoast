@@ -24,6 +24,12 @@ class Prefs(QObject):
         bus.replaygain_changed.connect(lambda _m: self.changed.emit())
         bus.offline_mode_changed.connect(lambda _on: self.changed.emit())
         bus.bit_perfect_active_changed.connect(lambda _on: self.changed.emit())
+        bus.theme_changed.connect(self.changed)
+        from jellytoast import look_follow
+
+        w = look_follow.watcher()  # the plain list changed on the phone
+        if w is not None:
+            w.changed.connect(self.changed)
 
     # ── option lists ({label, value}) ──
     def _qualities(self):
@@ -168,7 +174,8 @@ class Prefs(QObject):
         apply_theme_family(st.theme_family or "jellytoast", st.theme_mode or "dark", bool(on))
         self.changed.emit()
 
-    # ── follow the phone's theme (fajita-look): at the next start ──
+    # ── follow the phone's theme (fajita-look): live; on the phone the
+    #    switch is fajita-look's plain list ──
     def _phone_look_available(self) -> bool:
         from jellytoast import look_follow
 

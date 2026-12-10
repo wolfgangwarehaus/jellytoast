@@ -303,7 +303,7 @@ Sheet {
             height: 38
             radius: 19
             color: "transparent"
-            border.width: 1
+            border.width: theme.border
             border.color: theme.textFaint
             Row {
                 anchors.centerIn: parent
