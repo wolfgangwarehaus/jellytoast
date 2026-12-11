@@ -10,6 +10,8 @@ Categories=AudioVideo;Audio;Player;
 Keywords=jellyfin;subsonic;navidrome;music;media;player;chromecast;airplay;
 StartupNotify=true
 StartupWMClass=jellytoast
+# stays when closed while it plays: the Sizzlin Fajita switcher puts it in the tray at once
+X-SizzlinFajita-ClosesToBackground=playing
 # No MimeType / %U: jellytoast is a streaming client and has no local-file
 # or URL-open handler (no QFileOpenEvent filter, no argv parsing — the
 # single-instance relay only sends "raise"). Advertising audio/* handling
