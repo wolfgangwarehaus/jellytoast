@@ -14,11 +14,12 @@ Popup {
     signal picked(string key)
 
     parent: Overlay.overlay
-    x: 0
-    y: barTop - height
-    width: parent ? parent.width : 400
-    height: Math.min(col.implicitHeight, barTop)
-    padding: 0
+    // the layered feel: a round pane floating 8 px over the floating bar
+    x: theme.floatInset
+    y: barTop - height - (theme.layered ? 8 : 0)
+    width: parent ? parent.width - 2 * theme.floatInset : 400
+    height: Math.min(col.implicitHeight + 2 * padding, barTop)
+    padding: theme.layered ? 6 : 0
     modal: true
     focus: true
     BackKey { popup: menu }
@@ -39,7 +40,12 @@ Popup {
     }
 
     background: Item {
+        FloatPane {
+            anchors.fill: parent
+            behind: menu.visible && ApplicationWindow.window ? ApplicationWindow.window.frostBehind : null
+        }
         FrostedPane {
+            visible: !theme.layered
             anchors.fill: parent
             behind: menu.visible && ApplicationWindow.window ? ApplicationWindow.window.frostBehind : null
             radius: 0
@@ -47,9 +53,10 @@ Popup {
             tintOpacity: 0.78
         }
         Rectangle {  // the block's outline
+            visible: !theme.layered
             anchors.fill: parent
             color: "transparent"
-            border.width: theme.border
+            border.width: theme.outline
             border.color: theme.line
         }
     }
@@ -76,6 +83,8 @@ Popup {
                     background: Rectangle {
                         color: theme.accent
                         opacity: row.here ? 0.16 : (row.pressed ? 0.08 : 0)
+                        // layered: the current one an inset pill
+                        radius: theme.layered ? theme.radiusLarge - 6 : 0
                     }
                     contentItem: Label {
                         text: row.modelData.label
@@ -85,12 +94,13 @@ Popup {
                         font.pixelSize: theme.sizeBody
                         font.capitalization: Font.AllLowercase
                     }
-                    Rectangle {  // the cell's divider
+                    Rectangle {  // the cell's divider (layered: a hairline, in from the sides)
                         visible: row.index < menu.sections.length - 1
                         anchors.bottom: parent.bottom
-                        width: parent.width
+                        x: theme.layered ? 12 : 0
+                        width: parent.width - 2 * x
                         height: 1
-                        color: theme.line
+                        color: theme.layered ? theme.hairline : theme.line
                     }
                     onClicked: {
                         menu.close()

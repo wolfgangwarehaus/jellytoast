@@ -9,6 +9,8 @@ import QtQuick.Layouts
 Item {
     id: mini
     signal open()
+    // what the glass blurs in the layered feel (the pages)
+    property Item frostBehind: null
 
     implicitHeight: 92
 
@@ -19,11 +21,17 @@ Item {
 
     // A block like the page's: a 1 px outline over the ground (the frosted
     // pane under the bottom area), touching the page's block above.
+    // The layered feel: a round glass card floating over the bar instead.
     Rectangle {
         anchors.fill: parent
+        visible: !theme.layered
         color: "transparent"
-        border.width: theme.border
+        border.width: theme.outline
         border.color: theme.line
+    }
+    FloatPane {
+        anchors.fill: parent
+        behind: mini.frostBehind
     }
 
     // WithinBounds takes the touch on press: the default only takes a

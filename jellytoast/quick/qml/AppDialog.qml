@@ -20,8 +20,8 @@ Dialog {
 
     background: Rectangle {
         color: theme.terminal ? theme.background : theme.surface
-        radius: theme.terminal ? 0 : 16
-        border.width: theme.terminal ? 1 : 0
+        radius: theme.layered ? theme.radiusLarge : (theme.terminal ? 0 : 16)  // the layered feel: a round pane
+        border.width: theme.terminal ? (theme.layered ? theme.outline : 1) : 0
         border.color: theme.line
     }
 

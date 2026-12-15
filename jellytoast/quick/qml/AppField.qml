@@ -15,7 +15,7 @@ TextField {
     leftPadding: 12
     rightPadding: 12
     background: Rectangle {
-        radius: theme.terminal ? 0 : 10
+        radius: theme.layered ? Math.min(height / 2, theme.radiusBar) : (theme.terminal ? 0 : 10)  // the layered feel: the bar's corner
         color: theme.terminal ? "transparent" : theme.background
         border.width: theme.terminal || field.activeFocus ? 1 : 0
         border.color: field.activeFocus ? theme.accent : theme.line

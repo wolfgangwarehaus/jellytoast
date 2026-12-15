@@ -13,7 +13,8 @@ Item {
     // Kept for the pages that set it; the panel draws no label either way.
     property bool titled: true
     property int padding: 12
-    property color fill: theme.terminal ? "transparent" : theme.panel
+    // the layered feel (2026-12-14): a round pane on the panel fill, its line round too
+    property color fill: theme.terminal && !theme.layered ? "transparent" : theme.panel
     default property alias content: body.data
 
     implicitWidth: 200
@@ -22,8 +23,8 @@ Item {
     Rectangle {
         anchors.fill: parent
         color: root.fill
-        radius: theme.radius
-        border.width: theme.terminal ? 1 : 0
+        radius: theme.layered ? theme.radiusLarge : theme.radius
+        border.width: theme.terminal ? (theme.layered ? theme.outline : 1) : 0
         border.color: theme.line
     }
     Item {

@@ -130,8 +130,21 @@ def test_parse_reads_roles_and_look_leniently():
         "border": 1,
         "font": "JetBrains Mono",
         "mono": "JetBrains Mono",
+        "feel": {"layered": False},
     }
     assert look_follow.parse(json.dumps(GOOD))["roles"] == {}  # an older file: no roles, no look
+
+
+def test_parse_reads_the_layered_feel():
+    layered = dict(PHONE, tokens={"layered": True, "radius_large": 20, "radius_bar": 99, "glass": False,
+                                  "glass_tint": "x", "shadow_y": 12, "shadow_opacity": 0.45})
+    feel = look_follow.parse(json.dumps(layered))["look"]["feel"]
+    assert feel["layered"] and feel["radius_large"] == 20
+    assert feel["radius_bar"] == 40  # clamped
+    assert feel["glass"] is False and feel["glass_tint"] == 0.7  # a bad value: the default
+    assert feel["shadows"] and feel["shadow_y"] == 12 and feel["shadow_opacity"] == 0.45
+    flat = dict(PHONE, tokens={"layered": False, "radius_large": 0})
+    assert look_follow.parse(json.dumps(flat))["look"]["feel"] == {"layered": False}
 
 
 def test_follows_then_goes_back_on_stock(phone):

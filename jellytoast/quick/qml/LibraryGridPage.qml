@@ -60,7 +60,8 @@ Item {
     // and its count ("albums · 1284"), like the mock.
     Panel {
         objectName: "libraryPanel"
-        visible: theme.terminal && session.signedIn
+        // the layered feel: no frame, the tiles and rows lie on the ground
+        visible: theme.terminal && !theme.layered && session.signedIn
         anchors.fill: parent
         // Joined to the chrome (shares the prompt bar's / mini's line).
         anchors.topMargin: page.edgeTop

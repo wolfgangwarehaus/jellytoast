@@ -278,6 +278,71 @@ class Theme(QObject):
 
     radius = Property(int, _radius, notify=changed)
     border = Property(int, _border, notify=changed)
+
+    # ── The layered feel (the phone theme's ``tokens``, 2026-12-14) ──
+    # While jellytoast follows a phone theme in the layered feel, the
+    # terminal look parts into two layers: the content as round panes and
+    # rows on hairlines, apart from the screen's edges; the controls (the
+    # bottom bar, the mini player) floating over it as glass capsules with a
+    # soft offset shadow. Off (the flat feel, no phone theme, the classic or
+    # system look): every value below gives the joined, square boxes.
+    def _feel(self) -> dict:
+        return self._phone()["look"].get("feel") or {}
+
+    def _layered(self) -> bool:
+        return _look.terminal() and bool(self._feel().get("layered"))
+
+    def _feel_num(self, key: str, default):
+        return self._feel().get(key, default) if self._layered() else default
+
+    def _hairline(self) -> QColor:
+        return _with_alpha(self._line(), 0.45) if self._layered() else self._line()
+
+    def _shadow_color(self) -> QColor:
+        if not (self._layered() and self._feel().get("shadows", True)):
+            return QColor(0, 0, 0, 0)
+        light = self._bg().lightnessF() > 0.5
+        a = float(self._feel().get("shadow_opacity", 0.45)) * (0.33 if light else 1.0)
+        return QColor.fromRgbF(0, 0, 0, a)
+
+    def _glass_edge(self) -> QColor:
+        light = self._bg().lightnessF() > 0.5
+        return QColor.fromRgbF(1, 1, 1, 0.55 if light else 0.14)
+
+    layered = Property(bool, _layered, notify=changed)
+    # a pane's or sheet's corner; a floating bar's; a control's in it (no capsules)
+    radiusLarge = Property(int, lambda self: int(self._feel_num("radius_large", 0)), notify=changed)
+    radiusBar = Property(int, lambda self: int(self._feel_num("radius_bar", 0)), notify=changed)
+    radiusControl = Property(int, lambda self: int(self._feel_num("radius_control", 0)), notify=changed)
+    # the outline round a pane, bar, sheet or button: none in the layered feel
+    # (fill and shadow part them), the look's border otherwise
+    outline = Property(
+        int, lambda self: int(self._feel_num("outline", 0)) if self._layered() else self._border(), notify=changed
+    )
+    # the glass's wash: the panel at this opacity over the blur (1 = solid)
+    glassTint = Property(
+        float,
+        lambda self: float(self._feel_num("glass_tint", 0.7)) if self._feel().get("glass", True) else 1.0,
+        notify=changed,
+    )
+    glassEdge = Property(QColor, _memo(_glass_edge), notify=changed)
+    # the line between rows in the layered feel: the line at 45 %
+    hairline = Property(QColor, _memo(_hairline), notify=changed)
+    shadowColor = Property(QColor, _memo(_shadow_color), notify=changed)
+    shadowY = Property(int, lambda self: int(self._feel_num("shadow_y", 0)), notify=changed)
+    shadowBlur = Property(int, lambda self: int(self._feel_num("shadow_blur", 0)), notify=changed)
+    # floating controls sit this far in from the sides and up from the foot
+    floatInset = Property(int, lambda self: 10 if self._layered() else 0, notify=changed)
+    floatFoot = Property(int, lambda self: 14 if self._layered() else 0, notify=changed)
+
+    @Slot(float, result=int)
+    def pictureCorner(self, size: float) -> int:
+        """A cover's or tile's corner by its size: a rounded square at a
+        third of it, at most the panes' radius (layered); the look's radius
+        otherwise."""
+        if self._layered():
+            return int(min(self._feel_num("radius_large", 0), round(size / 3)))
+        return self._radius()
     # Classic look: one type scale, phone values (desktop's design_tokens
     # scale, one step up): display 28 · title 22 · heading 18 · body 14 ·
     # caption 13 · label 12. The terminal look has TWO sizes only — text (14)

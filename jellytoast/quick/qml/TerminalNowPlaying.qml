@@ -35,18 +35,28 @@ Item {
     // three ways, but never less than the info needs. Landscape: the right
     // column, split three ways. The cover gets the rest.
     readonly property real infoNeed: infoCol.implicitHeight + 2 * infoBox.padding
-    readonly property real boxH: landscape
-        ? Math.max(infoNeed, (height + 2) / 3)
-        : Math.max(infoNeed, (height - width + 2) / 3)
-    readonly property real artSide: landscape
-        ? Math.min(height, width * 0.55)
-        : Math.max(0, height - 3 * boxH + 2)
+    // The layered feel: the same split inside the 10 px margins, the panes
+    // 8 px apart (gw, gh, gap); joined, the boxes overlap by their 1 px line.
+    readonly property real gap: theme.layered ? 8 : 0
+    readonly property real gw: width - 2 * theme.floatInset
+    readonly property real gh: height - theme.floatInset - gap
+    readonly property real boxH: theme.layered
+        ? (landscape ? Math.max(infoNeed, (gh - 2 * gap) / 3)
+                     : Math.max(infoNeed, (gh - gw - 3 * gap) / 3))
+        : (landscape ? Math.max(infoNeed, (height + 2) / 3)
+                     : Math.max(infoNeed, (height - width + 2) / 3))
+    readonly property real artSide: theme.layered
+        ? (landscape ? Math.min(gh, gw * 0.55) : Math.max(0, gh - 3 * boxH - 3 * gap))
+        : (landscape ? Math.min(height, width * 0.55) : Math.max(0, height - 3 * boxH + 2))
 
         GridLayout {
             anchors.fill: parent
             columns: root.landscape ? 2 : 1
-            rowSpacing: -1     // joined: neighbours share their line
-            columnSpacing: -1
+            // the layered feel: round panes 8 px apart, 10 in from the edges
+            anchors.margins: theme.floatInset
+            anchors.bottomMargin: theme.layered ? 8 : 0
+            rowSpacing: theme.layered ? 8 : -1     // joined: neighbours share their line
+            columnSpacing: theme.layered ? 8 : -1
 
             // ── the cover, at the top (square; the queue takes its room
             // and the box under it when it's open) ──
@@ -69,7 +79,7 @@ Item {
                     // frames it like the boxes below (trial, 2026-11-11). A
                     // short screen crops it a touch rather than shrinking it.
                     anchors.fill: parent
-                    anchors.margins: 1
+                    anchors.margins: theme.layered ? 0 : 1
                     radius: 0
                     pixels: 1024
                     source: player.cover

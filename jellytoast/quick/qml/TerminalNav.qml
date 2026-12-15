@@ -7,6 +7,8 @@
 // On the search page the field takes the nav box's room too.
 // Joined like the page's blocks: no gaps, edge to edge, neighbours share
 // one 1 px line, and the bar's top line is the block's above it.
+// In the layered feel (theme.layered) the bar is a floating glass capsule
+// instead (FloatPane, over `frostBehind`), its cells parted by hairlines.
 import QtQuick
 import QtQuick.Controls
 
@@ -17,6 +19,8 @@ Item {
     property bool searching: false
     property alias text: field.text
     property alias field: field
+    // what the glass blurs in the layered feel (the pages)
+    property Item frostBehind: null
     signal back()
     signal home()
     signal nav()
@@ -29,10 +33,16 @@ Item {
     function clear() { field.text = "" }
 
     // One box's width: four across the full width, sharing their side lines.
-    readonly property real unit: (width + 3) / 4
+    readonly property real unit: theme.layered ? width / 4 : (width + 3) / 4
     readonly property int boxHeight: 48
 
-    implicitHeight: boxHeight - 1
+    implicitHeight: theme.layered ? boxHeight : boxHeight - 1
+
+    FloatPane {
+        anchors.fill: parent
+        radius: theme.radiusBar
+        behind: bar.frostBehind
+    }
 
     component Box: AbstractButton {
         id: box
@@ -44,8 +54,17 @@ Item {
         hoverEnabled: false
         background: Rectangle {
             color: box.pressed ? Qt.rgba(theme.text.r, theme.text.g, theme.text.b, 0.08) : "transparent"
-            border.width: theme.border
+            border.width: theme.layered ? 0 : theme.border
             border.color: theme.line
+            radius: theme.layered ? theme.radiusBar : 0
+            // the layered capsule's cells part by a hairline at their left
+            Rectangle {
+                visible: theme.layered && box.x > 0
+                width: 1
+                height: parent.height - 20
+                anchors.verticalCenter: parent.verticalCenter
+                color: theme.hairline
+            }
         }
         contentItem: Label {
             text: box.label
@@ -58,8 +77,8 @@ Item {
     }
 
     Row {
-        y: -1  // over the line of the block above
-        spacing: -1
+        y: theme.layered ? 0 : -1  // over the line of the block above
+        spacing: theme.layered ? 0 : -1
 
         Box {
             objectName: bar.canBack ? "termBack" : "termHome"
@@ -85,11 +104,30 @@ Item {
         // The search field: the search and nav boxes' room, while searching.
         Rectangle {
             visible: bar.searching
-            width: visible ? 2 * bar.unit - 1 : 0
+            width: visible ? 2 * bar.unit - (theme.layered ? 0 : 1) : 0
             height: bar.boxHeight
             color: "transparent"
-            border.width: theme.border
+            border.width: theme.layered ? 0 : theme.border
             border.color: field.activeFocus ? theme.accent : theme.line
+            // layered: a hairline at the left, the focus an accent underline
+            Rectangle {
+                visible: theme.layered
+                width: 1
+                height: parent.height - 20
+                anchors.verticalCenter: parent.verticalCenter
+                color: theme.hairline
+            }
+            Rectangle {
+                visible: theme.layered && field.activeFocus
+                height: 2
+                radius: 1
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.margins: 12
+                anchors.bottomMargin: 8
+                color: theme.accent
+            }
             TextField {
                 id: field
                 objectName: "promptField"

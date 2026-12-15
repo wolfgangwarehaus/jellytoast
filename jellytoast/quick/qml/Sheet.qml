@@ -16,7 +16,7 @@ Drawer {
     edge: Qt.BottomEdge
     modal: true
     width: parent ? parent.width : 400
-    height: Math.min(col.implicitHeight + (theme.terminal ? 1 : 36), (parent ? parent.height : 800) * 0.85)
+    height: Math.min(col.implicitHeight + (theme.layered ? 8 + 14 : (theme.terminal ? 1 : 36)), (parent ? parent.height : 800) * 0.85)
     dim: true
     Overlay.modal: Rectangle { color: "#80000000" }
     BackKey { popup: sheet }
@@ -26,17 +26,18 @@ Drawer {
     // the overlay, outside them). Runs past the bottom edge so only the top
     // corners are rounded; `track` follows the slide-in.
     background: Item {
+        // the layered feel: round top corners, solid (the scrim is behind it)
         FrostedPane {
             anchors.fill: parent
-            anchors.bottomMargin: theme.terminal ? 0 : -18
+            anchors.bottomMargin: theme.layered ? -theme.radiusLarge : (theme.terminal ? 0 : -18)
             // Only while open: a sheet keeping the window's content as its
             // texture source crashed window teardown.
             // (The window is null until the sheet is parented into the overlay.)
             behind: sheet.visible && ApplicationWindow.window ? ApplicationWindow.window.frostBehind : null
             track: sheet.position
-            radius: theme.terminal ? 0 : 18
+            radius: theme.layered ? theme.radiusLarge : (theme.terminal ? 0 : 18)
             tint: theme.surface
-            tintOpacity: 0.78
+            tintOpacity: theme.layered ? 1 : 0.78
         }
     }
 
@@ -55,7 +56,7 @@ Drawer {
     Flickable {
         id: flick
         anchors.fill: parent
-        anchors.topMargin: theme.terminal ? 1 : 22
+        anchors.topMargin: theme.layered ? 8 : (theme.terminal ? 1 : 22)
         contentHeight: col.implicitHeight + (theme.terminal ? 0 : 12)
         boundsBehavior: Flickable.StopAtBounds
         clip: true
@@ -72,9 +73,11 @@ Drawer {
         visible: theme.terminal
         parent: sheet.background
         anchors.fill: parent
+        anchors.bottomMargin: theme.layered ? -theme.radiusLarge : 0
+        radius: theme.layered ? theme.radiusLarge : 0
         z: 10
         color: "transparent"
-        border.width: theme.border
+        border.width: theme.outline
         border.color: theme.line
     }
 }

@@ -16,7 +16,8 @@ Item {
     signal repeatClicked()
 
     implicitHeight: 48
-    readonly property int gap: theme.terminal ? -1 : 6
+    // the layered feel: the keys share their round pane, no lines between them
+    readonly property int gap: theme.layered ? 0 : (theme.terminal ? -1 : 6)
     readonly property real unit: (width - 4 * gap) / 6
 
     Row {

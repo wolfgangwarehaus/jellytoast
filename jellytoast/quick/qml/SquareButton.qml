@@ -28,24 +28,34 @@ AbstractButton {
 
     focusPolicy: Qt.NoFocus
     hoverEnabled: false
+    // the layered feel: a boxed key's fill (its press, the accent pill) inset, 44 px high
+    readonly property real insetSide: theme.layered && boxed ? 6 : 0
+    readonly property real insetEnd: theme.layered && boxed ? Math.max(6, (height - 44) / 2) : 0
+    leftInset: insetSide
+    rightInset: insetSide
+    topInset: insetEnd
+    bottomInset: insetEnd
     implicitHeight: 44
     implicitWidth: Math.max(44, theme.terminal ? asciiLabel.implicitWidth + 8 : row.implicitWidth + 24)
 
     background: Rectangle {
-        radius: theme.radius > 0 ? 6 : 0
+        // the layered feel: a boxed key has no box (it sits in a round pane),
+        // its press a fill and the accent one an inset pill
+        radius: theme.layered ? Math.min(Math.min(height, width) / 2, theme.radiusControl) : (theme.radius > 0 ? 6 : 0)
         color: theme.terminal
             ? (root.accentCell ? theme.accent
                : (root.boxed && root.pressed ? Qt.rgba(theme.text.r, theme.text.g, theme.text.b, 0.08) : "transparent"))
             : (root.filled ? theme.accent : "transparent")
-        border.width: theme.terminal ? (root.boxed ? 1 : 0) : (root.ghost || root.filled ? 0 : 1)
+        border.width: theme.terminal ? (root.boxed && !theme.layered ? 1 : 0) : (root.ghost || root.filled ? 0 : 1)
         border.color: theme.line
         opacity: theme.terminal ? 1 : (root.enabled ? (root.pressed ? 0.75 : 1) : 0.4)
         // The accent cell keeps its neighbours' lines (it sits over them).
         Rectangle {
-            visible: root.accentCell
+            visible: root.accentCell && !theme.layered
             anchors.fill: parent
+            radius: parent.radius
             color: "transparent"
-            border.width: theme.border
+            border.width: theme.layered ? theme.outline : theme.border
             border.color: theme.line
         }
     }

@@ -37,9 +37,11 @@ Item {
         Rectangle {
             visible: theme.terminal && heading.rule
             anchors.top: parent.top
-            width: parent.width
+            // the layered feel: a hairline, in from the sides
+            x: theme.layered ? 12 : 0
+            width: parent.width - 2 * x
             height: 1
-            color: theme.line
+            color: theme.layered ? theme.hairline : theme.line
         }
     }
 

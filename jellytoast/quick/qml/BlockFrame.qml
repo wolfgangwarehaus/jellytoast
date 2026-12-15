@@ -24,7 +24,8 @@ Panel {
     readonly property real listBottom: theme.terminal ? 4 : insetBottom
 
     titled: false  // the prompt line already says where you are
-    visible: theme.terminal
+    // the layered feel: no frame, the rows lie on the ground on hairlines
+    visible: theme.terminal && !theme.layered
     anchors.fill: parent
     anchors.topMargin: edgeTop
     anchors.bottomMargin: edgeBottom

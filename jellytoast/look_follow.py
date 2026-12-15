@@ -145,6 +145,13 @@ def _int(v, default: int, lo: int, hi: int) -> int:
         return default
 
 
+def _real(v, default: float, lo: float, hi: float) -> float:
+    try:
+        return max(lo, min(hi, float(v)))
+    except (TypeError, ValueError):
+        return default
+
+
 def parse(raw: str) -> dict:
     """The file's theme. The base16 part is checked in full before anything
     is applied: sixteen slots, each a #rrggbb colour, and an accent slot that
@@ -176,6 +183,26 @@ def parse(raw: str) -> dict:
     for k in ("font", "mono"):
         if isinstance(raw_look.get(k), str) and raw_look[k].strip():
             look[k] = raw_look[k].strip()
+    # The theme's feel (fajita-look's ``tokens``, 2026-12-14): ``layered`` is
+    # the two-layer look — round panes apart from the edges, the controls
+    # floating as glass with a soft shadow; without it (the flat feel, or an
+    # older file) the terminal look's joined, square boxes stay.
+    raw_tokens = data.get("tokens") if isinstance(data.get("tokens"), dict) else {}
+    feel: dict = {"layered": raw_tokens.get("layered") is True}
+    if feel["layered"]:
+        feel["radius_large"] = _int(raw_tokens.get("radius_large"), 20, 0, 40)
+        feel["radius_bar"] = _int(raw_tokens.get("radius_bar"), 14, 0, 40)
+        # the controls in a bar (no capsules, 2026-12-15)
+        feel["radius_control"] = _int(raw_tokens.get("radius_control"), 10, 0, 40)
+        # the outline round what floats: none in the layered feel (2026-12-15)
+        feel["outline"] = _int(raw_tokens.get("outline"), 0, 0, 8)
+        feel["glass"] = raw_tokens.get("glass") is not False
+        feel["glass_tint"] = _real(raw_tokens.get("glass_tint"), 0.7, 0.3, 1.0)
+        feel["shadows"] = raw_tokens.get("shadows") is not False
+        feel["shadow_y"] = _int(raw_tokens.get("shadow_y"), 12, 0, 40)
+        feel["shadow_blur"] = _int(raw_tokens.get("shadow_blur"), 30, 0, 80)
+        feel["shadow_opacity"] = _real(raw_tokens.get("shadow_opacity"), 0.45, 0.0, 1.0)
+    look["feel"] = feel
     return {
         "id": str(data.get("id", "")),
         "name": str(data.get("name") or "Phone look"),

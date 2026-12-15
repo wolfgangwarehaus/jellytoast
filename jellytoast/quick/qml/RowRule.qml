@@ -8,7 +8,10 @@ Rectangle {
     anchors.left: parent ? parent.left : undefined
     anchors.right: parent ? parent.right : undefined
     anchors.bottom: parent ? parent.bottom : undefined
+    // the layered feel: rows on hairlines, in from the text's edge
+    anchors.leftMargin: theme.layered ? 12 : 0
+    anchors.rightMargin: theme.layered ? 12 : 0
     height: 1
     z: 1
-    color: theme.line
+    color: theme.layered ? theme.hairline : theme.line
 }

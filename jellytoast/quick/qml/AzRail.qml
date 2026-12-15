@@ -142,7 +142,7 @@ Item {
     // box on the page's ground, the letter in the accent).
     Rectangle {
         visible: rail.engaged
-        width: 64; height: 64; radius: theme.terminal ? 0 : 32
+        width: 64; height: 64; radius: theme.layered ? theme.radiusLarge : (theme.terminal ? 0 : 32)
         color: theme.terminal ? theme.background : theme.accent
         border.width: theme.terminal ? 1 : 0
         border.color: theme.line

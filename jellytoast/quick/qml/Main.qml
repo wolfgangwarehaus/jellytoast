@@ -336,7 +336,7 @@ ApplicationWindow {
             anchors.fill: parent
             z: 0
             readonly property real insetTop: topArea.height
-            readonly property real insetBottom: theme.terminal ? bottomArea.height : (mini.visible ? mini.height : 0)
+            readonly property real insetBottom: theme.terminal ? bottomArea.height + theme.floatFoot : (mini.visible ? mini.height : 0)
             clip: true
             Component.onCompleted: {
                 if (session.signedIn)
@@ -400,7 +400,8 @@ ApplicationWindow {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             height: theme.terminal ? bottomArea.height : 0
-            visible: theme.terminal && bottomArea.height > 0
+            // the layered feel: the bar and the mini card float on their own glass
+            visible: theme.terminal && !theme.layered && bottomArea.height > 0
             z: 1
             behind: theme.terminal ? stack : null
             tintOpacity: 0.5
@@ -412,6 +413,11 @@ ApplicationWindow {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
+            // the layered feel: 10 px in from the sides, 14 over the foot, the card apart from the bar
+            anchors.leftMargin: theme.floatInset
+            anchors.rightMargin: theme.floatInset
+            anchors.bottomMargin: theme.floatFoot
+            spacing: theme.layered ? 8 : 0
             visible: theme.terminal
             Loader {
                 objectName: "termMini"
@@ -419,7 +425,7 @@ ApplicationWindow {
                 active: theme.terminal && player.hasTrack && !nowPlaying.shown
                 visible: active
                 height: active ? 92 : 0
-                sourceComponent: TerminalMini { onOpen: nowPlaying.open() }
+                sourceComponent: TerminalMini { frostBehind: stack; onOpen: nowPlaying.open() }
             }
             Loader {
                 id: termNav
@@ -430,6 +436,7 @@ ApplicationWindow {
                 height: active && item ? item.implicitHeight : 0
                 sourceComponent: TerminalNav {
                     objectName: "promptBar"
+                    frostBehind: stack
                     section: (win.sections.find(s => s.key === win.section) || { label: win.section }).label.toLowerCase()
                     canBack: stack.depth > 1 || nowPlaying.shown
                     searching: win.onSearchPage
@@ -500,7 +507,7 @@ ApplicationWindow {
         width: win.width
         // Terminal look: Now Playing lives between the prompt bar and the
         // tab strip (both stay, the mini block hides), like the mock.
-        height: theme.terminal ? win.height - topArea.height - bottomArea.height : win.height
+        height: theme.terminal ? win.height - topArea.height - bottomArea.height - theme.floatFoot : win.height
         y: shown ? dragOffset + (theme.terminal ? topArea.height : 0) : win.height
         z: 10
         layer.enabled: win.frost && shown  // its sheets sample it (one quad)
@@ -621,11 +628,12 @@ ApplicationWindow {
         }
         z: 20
         anchors.horizontalCenter: parent.horizontalCenter
-        y: parent.height - (theme.terminal ? bottomArea.height + 8 : 76) - 64
+        y: parent.height - (theme.terminal ? bottomArea.height + theme.floatFoot + 8 : 76) - 64
         width: toastLabel.implicitWidth + 32
         height: 40
-        // Terminal look: a boxed pane like any other (panel fill, 1 px line).
-        radius: theme.terminal ? 0 : 20
+        // Terminal look: a boxed pane like any other (panel fill, 1 px line);
+        // the layered feel: a capsule, floating like the bar.
+        radius: theme.terminal && !theme.layered ? 0 : 20
         color: theme.terminal ? theme.panel : theme.text
         border.width: theme.terminal ? 1 : 0
         border.color: theme.line

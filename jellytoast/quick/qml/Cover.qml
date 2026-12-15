@@ -14,7 +14,11 @@ Item {
     // Asked-for radius; the terminal look squares everything but the round
     // (artist) covers, which stay circles.
     property int radius: 8
-    readonly property int effectiveRadius: theme.terminal ? 0 : radius  // portraits too (august, 2026-11-08: square everywhere)
+    // portraits too (august, 2026-11-08: square everywhere). The layered feel
+    // (2026-12-14) rounds every picture: a third of its size, at most the panes' radius.
+    readonly property int effectiveRadius: theme.layered
+        ? Math.min(theme.radiusLarge, Math.round(Math.min(width, height) / 3))
+        : (theme.terminal ? 0 : radius)
     property int pixels: 512
     // Faint glyph on the placeholder (art missing or still loading), like
     // the desktop grids: "user" for artists, a music note otherwise.
