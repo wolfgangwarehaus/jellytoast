@@ -86,9 +86,13 @@ class MprisRoot(ServiceInterface):
 
     @method()
     def Quit(self):
-        from PySide6.QtWidgets import QApplication
+        # This runs on the D-Bus thread. A direct quit() there waits for the
+        # window thread with the GIL held, while that thread waits for the
+        # GIL to run aboutToQuit: the app hung for good, and no new launch
+        # got past it. Queued, the main thread does it.
+        from PySide6.QtCore import QCoreApplication, QMetaObject, Qt
 
-        QApplication.instance().quit()
+        QMetaObject.invokeMethod(QCoreApplication.instance(), "quit", Qt.QueuedConnection)
 
     @dbus_property(access=PropertyAccess.READ)
     def CanQuit(self) -> "b":

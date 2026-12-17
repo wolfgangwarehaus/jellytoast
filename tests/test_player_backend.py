@@ -219,6 +219,27 @@ class TestOnPausedGate:
         assert resumes == []
         assert pauses == []
 
+    def test_boot_fire_leaves_a_restored_track_paused(self, controller):
+        """Nothing loaded, nothing played yet: the observer's first fire
+        (pause=False) must not turn the restored, paused track into a
+        playing one — the phone then hid the app on close instead of
+        quitting."""
+        controller._mpv.path = None
+        np = NowPlaying(item_id="t1", is_paused=True)
+        set_now_playing(np)
+        controller._on_paused(False)
+        assert np.is_paused is True
+
+    def test_no_path_mid_load_still_follows_mpv(self, controller):
+        controller._mpv.path = None
+        np = NowPlaying(item_id="t1", is_paused=False)
+        set_now_playing(np)
+        controller._begin_play_session(np)
+        controller._on_paused(True)
+        assert np.is_paused is True
+        controller._on_paused(False)
+        assert np.is_paused is False
+
     def test_with_path_emits_resumed(self, controller):
         controller._mpv.path = "stream://x"
         resumes = _capture(controller.bus.playback_resumed)

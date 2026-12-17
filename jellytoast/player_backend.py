@@ -2515,7 +2515,6 @@ class MpvController(_CastTransportMixin, QObject):
     @Slot(bool)
     def _on_paused(self, paused: bool):
         np = get_now_playing()
-        np.is_paused = paused
         # The pause property observer fires once on registration with
         # mpv's default pause=False — even when mpv has nothing loaded.
         # Without this gate, that initial fire emits playback_resumed
@@ -2531,7 +2530,15 @@ class MpvController(_CastTransportMixin, QObject):
             except Exception:
                 path = None
             if not path:
+                # That boot-time fire must not touch the restored track's
+                # flag either: marked as playing, a phone kept the app
+                # running in the background when it was closed right after
+                # it opened. With a play session going (a track still
+                # loading) the flag follows mpv as usual.
+                if self._session_id:
+                    np.is_paused = paused
                 return
+        np.is_paused = paused
         if paused:
             self._persist_position()  # paused: keep the exact spot
             self.bus.playback_paused.emit()
