@@ -12,6 +12,7 @@ Item {
     property string kind: "song"  // | "favSongs"
     property string title: qsTr("Songs")
     readonly property bool loading: lib.loading
+    readonly property string headValue: lib.complete && lib.count > 0 ? String(lib.count) : ""  // part of a list is no count
     LibraryModel { id: lib; kind: page.kind }
     Component.onCompleted: if (session.signedIn) lib.reload()
 
@@ -70,7 +71,7 @@ Item {
         footer: Item {
             width: list.width
             height: lib.loading ? 56 : 0
-            BusyIndicator { anchors.centerIn: parent; running: lib.loading; visible: running }
+            BusyIndicator { anchors.centerIn: parent; running: lib.loading && !theme.phone; visible: running }
         }
     }
     AzRail {
@@ -78,8 +79,8 @@ Item {
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-        anchors.topMargin: 4 + (theme.terminal ? frame.contentTop : page.insetTop)
-        anchors.bottomMargin: 4 + (theme.terminal ? frame.contentBottom : page.insetBottom)
+        anchors.topMargin: 4 + (frame.boxed ? frame.contentTop : page.insetTop)
+        anchors.bottomMargin: 4 + (frame.boxed ? frame.contentBottom : page.insetBottom)
         // Centred in the rows' 16 px right padding (plus the block's frame).
         inset: 8 + frame.contentSide
         model: lib

@@ -30,6 +30,9 @@ Item {
     signal edited(string text)
 
     function focusField() { field.forceActiveFocus() }
+    // Hidden, a field keeps the focus: the phone's keyboard stayed up over every
+    // page after a search, and a closing dialog handed the focus back to it.
+    onSearchingChanged: if (!searching) field.focus = false
     function clear() { field.text = "" }
 
     // One box's width: four across the full width, sharing their side lines.

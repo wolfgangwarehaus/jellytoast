@@ -15,6 +15,11 @@ Item {
     property string title: qsTr("Downloads")
     readonly property bool loading: false
     signal openItem(string kind, var item)
+    readonly property string headValue: dl.count > 0 ? (dl.storageUsed || String(dl.count)) : ""
+    readonly property var barActions: dl.count === 0 ? [] : [
+        { name: "termPauseDownloads", icon: dl.paused ? "play" : "pause", text: dl.paused ? qsTr("Resume") : qsTr("Pause"),
+          run: () => dl.togglePause() }
+    ]
 
     DownloadsModel { id: dl }
     Component.onCompleted: dl.reload()
@@ -35,7 +40,8 @@ Item {
         anchors.topMargin: theme.terminal ? frame.contentTop : page.insetTop
         anchors.leftMargin: 16 + frame.contentSide
         anchors.rightMargin: 8 + frame.contentSide
-        height: 48
+        height: theme.phone ? 0 : 48
+        visible: !theme.phone  // the phone: in its header and bar
         Label {
             Layout.fillWidth: true
             text: dl.count > 0 && dl.storageUsed ? qsTr("%1 on this device").arg(dl.storageUsed) : ""
@@ -50,7 +56,7 @@ Item {
             onClicked: dl.togglePause()
         }
         SquareButton {
-            objectName: "termPauseDownloads"
+            objectName: theme.phone ? "" : "termPauseDownloads"
             visible: dl.count > 0 && theme.terminal
             Layout.preferredHeight: 36
             iconName: dl.paused ? "play" : "pause"
@@ -66,7 +72,7 @@ Item {
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.WordWrap
         color: theme.textDim
-        text: qsTr("Nothing downloaded yet. Long-press an album or playlist and choose Download.")
+        text: theme.phone ? qsTr("nothing downloaded yet") : qsTr("Nothing downloaded yet. Long-press an album or playlist and choose Download.")
         font.capitalization: theme.terminal ? Font.AllLowercase : Font.MixedCase
     }
 
@@ -76,7 +82,8 @@ Item {
         maximumFlickVelocity: theme.scrollMaxVelocity
         id: list
         objectName: "downloadList"
-        anchors.top: bar.bottom
+        anchors.top: theme.phone ? parent.top : bar.bottom
+        topMargin: theme.phone ? frame.listTop : 0
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
@@ -100,13 +107,13 @@ Item {
             width: list.width
             height: 68
             padding: 0
-            leftPadding: 12
-            rightPadding: 16
+            leftPadding: theme.phone ? theme.listInset : 12
+            rightPadding: theme.phone ? theme.listInset : 16
             focusPolicy: Qt.NoFocus
             hoverEnabled: false
             background: Rectangle {
                 color: theme.background  // the ground: blocks have no fill under the look
-                Rectangle { anchors.fill: parent; color: theme.text; opacity: drow.pressed ? 0.08 : 0 }
+                Rectangle { anchors.fill: parent; color: theme.phone ? theme.raised : theme.text; opacity: drow.pressed ? (theme.phone ? 1 : 0.08) : 0 }
             }
             onClicked: if (drow.kind !== "track") page.openItem(drow.kind, dl.get(drow.index))
             swipe.right: Rectangle {
@@ -119,6 +126,7 @@ Item {
                 }
             }
             swipe.onCompleted: dl.remove(drow.index)
+            RowRule { visible: theme.phone }
             contentItem: RowLayout {
                 spacing: 12
                 Cover {
@@ -163,7 +171,7 @@ Item {
                     }
                     BlockMeter {  // the same, as blocks, under the terminal look
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 6
+                        Layout.preferredHeight: theme.phone ? 12 : 6
                         visible: theme.terminal && (drow.state === "pending" || drow.state === "downloading")
                         segments: 24
                         value: Math.max(0.02, drow.progress)
@@ -172,6 +180,7 @@ Item {
                 Icon {
                     visible: drow.state === "complete"
                     name: "download"
+                    phoneName: "downloaded"
                     tint: theme.accent
                     size: 18
                 }

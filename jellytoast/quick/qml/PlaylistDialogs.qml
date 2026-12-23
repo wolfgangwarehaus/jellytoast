@@ -22,11 +22,8 @@ Item {
         id: renameDialog
         objectName: "renameDialog"
         property var item: ({})
-        parent: Overlay.overlay
-        anchors.centerIn: parent
-        width: Math.min(parent.width - 32, 380)
-        modal: true
         title: qsTr("Rename playlist")
+        verb: qsTr("Rename")
         standardButtons: Dialog.Cancel | Dialog.Save
         AppField {
             id: renameField
@@ -43,17 +40,17 @@ Item {
         id: deleteDialog
         objectName: "deletePlaylistDialog"
         property var item: ({})
-        parent: Overlay.overlay
-        anchors.centerIn: parent
-        width: Math.min(parent.width - 32, 380)
-        modal: true
-        title: qsTr("Delete playlist?")
+        // The phone's question names the thing.
+        title: theme.phone ? qsTr("delete “%1”?").arg(item.name || "") : qsTr("Delete playlist?")
+        verb: qsTr("Delete")
+        destructive: true
+        asWritten: true
         standardButtons: Dialog.Cancel | Dialog.Ok
         Label {
             objectName: "deletePlaylistText"
             width: deleteDialog.availableWidth
             wrapMode: Text.WordWrap
-            color: theme.text
+            color: theme.phone ? theme.textDim : theme.text
             // Only while open: wrapping a long message in a dialog that isn't
             // laid out yet was a binding loop on its height at start.
             text: deleteDialog.visible

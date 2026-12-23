@@ -54,8 +54,8 @@ Sheet {
                 text: menu.item.name || ""
                 color: theme.text
                 elide: Text.ElideRight
-                font.pixelSize: theme.px(17)
-                font.weight: Font.DemiBold
+                font.pixelSize: theme.phone ? theme.sizeHeading : theme.px(17)
+                font.weight: theme.phone ? Font.Medium : Font.DemiBold
             }
             Label {
                 width: parent.width
@@ -85,6 +85,7 @@ Sheet {
     }
     SheetRow {
         iconName: "music_note"
+        phoneIcon: "radio"
         glyph: "fm"  // like Radio in the section list (music_note reads "~", home's)
         text: qsTr("Start radio")
         visible: menu.radioable
@@ -116,6 +117,7 @@ Sheet {
     SheetRow {
         objectName: "addToPlaylistRow"
         iconName: "list"
+        phoneIcon: "add"
         text: qsTr("Add to playlist…")
         visible: playlists.available && ["track", "album", "playlist", "artist"].indexOf(menu.item.kind) >= 0
                  && (menu.item.id || "") !== ""
@@ -131,6 +133,7 @@ Sheet {
     SheetRow {
         objectName: "renamePlaylistRow"
         iconName: "settings"
+        phoneIcon: "edit"
         text: qsTr("Rename playlist")
         visible: menu.item.kind === "playlist" && playlists.available
                  && menu.item.canDelete !== false
@@ -139,6 +142,7 @@ Sheet {
     SheetRow {
         objectName: "deletePlaylistRow"
         iconName: "win_close"
+        phoneIcon: "delete"
         text: qsTr("Delete playlist")
         visible: menu.item.kind === "playlist" && playlists.available
                  && menu.item.canDelete !== false

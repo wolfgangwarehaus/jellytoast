@@ -6,6 +6,8 @@
                                            takes settings-top and settings-bottom)
     dev/qshots.py --label before …         shots under a name (default: HHMMSS)
     dev/qshots.py --compare before after   the two runs side by side, per scene
+    dev/qshots.py --fake …                 fill the player instead of playing an
+                                           album (on the phone: no audio at all)
     dev/qshots.py --list                   the scenes
 
 Drives the running rig (dev/quick_rig.sh start) over its bridge; prints the
@@ -52,17 +54,23 @@ def idle(extra: float = 0.4):
 
 def reset(section: str = "album"):
     """Back to a section's top: sheets, menus and Now Playing closed."""
-    for _ in range(2):
-        try:
-            q("key", "esc")
-        except RuntimeError:
-            pass
+    # (Not Esc: at a first page the phone look opens its sidebar with it.)
+    js("win.openPopups.slice().forEach(p => p.close())")
+    idle(0.3)
     js("nowPlaying.close()")
     js(f"win.showSection('{section}')")
     idle(0.8)
 
 
+FAKE = False  # --fake: Now Playing filled in, nothing plays
+
+
 def ensure_playing():
+    if FAKE:  # the first album's cover
+        q("exec", "a = albums.get(0) or {}\n"
+                  "rig.fake_now_playing('La Femme d\u2019argent', 'Air', 'Moon Safari',"
+                  " album_id=a.get('id', ''), duration_ms=428000, position_ms=161000, playing=False)")
+        return
     if js("player.hasTrack") and js("player.cover") != "":
         return
     reset("album")
@@ -72,6 +80,21 @@ def ensure_playing():
     time.sleep(3)
     js("stack.pop()")
     idle()
+
+
+def places():
+    """The sections: the phone look's sidebar opens on Back at a first page."""
+    if js("theme.phone"):
+        js("win.backKey()")
+    else:
+        q("tap", "promptPath")
+    idle(0.6)
+
+
+def first_tile():
+    # clear of the phone look's header, which lies over the page
+    q("tap", "100,200")
+    idle(1.5)
 
 
 def hold_rail(frac: float = 0.45):
@@ -97,9 +120,9 @@ QTest.mouseRelease(rig.window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.No
 def settings_scroll(where: str):
     js("stack.push(settingsPage)")
     idle(0.8)
-    if where == "bottom":
+    if where != "top":
         js("var f = stack.currentItem.children.find(c => c.objectName === 'settingsFlick');"
-           " f.contentY = f.contentHeight - f.height")
+           f" f.contentY = (f.contentHeight - f.height) * {1 if where == 'bottom' else 0.5}")
         idle()
 
 
@@ -122,20 +145,30 @@ SCENES = {
     "favorites": ("Favorites", lambda: reset("favorite")),
     "radio": ("Radio", lambda: reset("radio")),
     "downloads": ("Downloads", lambda: reset("download")),
-    "album": ("An album page", lambda: (reset("album"), q("tap", "100,200"), idle(1.5))),
-    "artist": ("An artist page", lambda: (reset("artist"), q("tap", "100,200"), idle(1.5))),
+    "album": ("An album page", lambda: (reset("album"), first_tile())),
+    "artist": ("An artist page", lambda: (reset("artist"), first_tile())),
     "search": ("Search results", lambda: (reset("album"), q("tap", "termSearch"), q("type", "the"), time.sleep(2), idle())),
-    "nav": ("Section menu", lambda: (reset("album"), q("tap", "promptPath"), idle(0.6))),
+    "nav": ("Section menu / sidebar", lambda: (reset("album"), places())),
     "options": ("⋯ on a library page", lambda: (reset("album"), q("tap", "termMore"), idle(0.6))),
     "item-menu": ("Long-press menu", lambda: (reset("album"), q("long", "100,200"), idle(0.6))),
     "settings-top": ("Settings, top", lambda: (reset("album"), settings_scroll("top"))),
+    "settings-middle": ("Settings, middle", lambda: (reset("album"), settings_scroll("middle"))),
     "settings-bottom": ("Settings, bottom", lambda: (reset("album"), settings_scroll("bottom"))),
     "signout": ("Sign-out dialog", lambda: (reset("album"), settings_scroll("top"), q("tap", "signOutButton"), idle(0.6))),
-    "add-station": ("Add-station dialog", lambda: (reset("radio"), q("tap", "text:[ add station ]"), idle(0.6))),
+    "add-station": ("Add-station dialog", lambda: (reset("radio"), q("tap", "addStation"), idle(0.6))),
     "mini": ("Mini player over a page", lambda: (ensure_playing(), reset("album"))),
     "np": ("Now Playing", open_np),
     "np-queue": ("Now Playing, queue", lambda: (open_np(), q("tap", "termNpQueue"), idle())),
+    "np-lyrics": ("Now Playing, lyrics", lambda: (open_np(), q("tap", "termNpLyr"), idle(1.0))),
     "np-menu": ("Now Playing ⋯", lambda: (open_np(), q("tap", "termMore"), idle(0.6))),
+    "sleep": ("Sleep timer", lambda: (open_np(), js("nowPlaying.openSleep()"), idle(0.6))),
+    "cast": ("Play on…", lambda: (reset("album"), js("castSheet.open()"), idle(1.0))),
+    "choice": ("A setting's choices", lambda: (reset("album"), settings_scroll("top"), q("tap", "lookRow"), idle(0.6))),
+    "popular": ("Popular stations", lambda: (reset("radio"), q("tap", "browsePopular"), idle(0.6))),
+    "to-playlist": ("Add to playlist", lambda: (reset("album"), js("addToPlaylistSheet.show({kind: 'album', id: 'x', name: 'x'})"), idle(1.0))),
+    "delete-playlist": ("Delete a playlist?", lambda: (reset("playlist"), js("playlistDialogs.confirmDelete({id: 'x', name: 'Road trip'})"), idle(0.6))),
+    "rename-playlist": ("Rename a playlist", lambda: (reset("playlist"), js("playlistDialogs.rename({id: 'x', name: 'Road trip'})"), idle(0.6))),
+    "toast": ("A toast", lambda: (ensure_playing(), reset("album"), js("toast.show('Added to queue')"), time.sleep(0.4))),
     "az": ("A–Z rail held", lambda: (reset("artist"), hold_rail(), time.sleep(1.2))),
 }
 AFTER = {"az": release_rail}  # undo a held press after the shot
@@ -200,6 +233,10 @@ def main(argv: list[str]) -> int:
             cells += [(f"{n} · {argv[1]}", os.path.join(a, n + ".png")), (f"{n} · {argv[2]}", os.path.join(b, n + ".png"))]
         print(sheet(os.path.join(SHOTS, f"compare-{argv[1]}-{argv[2]}.png"), cells, cols=4))
         return 0
+    global FAKE
+    if "--fake" in argv:
+        FAKE = True
+        argv = [a for a in argv if a != "--fake"]
     label = time.strftime("%H%M%S")
     if "--label" in argv:
         i = argv.index("--label")

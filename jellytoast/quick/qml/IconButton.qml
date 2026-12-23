@@ -10,14 +10,16 @@ AbstractButton {
 
     implicitWidth: 48
     implicitHeight: 48
+    Accessible.name: text !== "" ? text : iconName
     focusPolicy: Qt.NoFocus
     hoverEnabled: false
 
     background: Rectangle {
-        visible: !theme.terminal
-        radius: width / 2
-        color: theme.text
-        opacity: root.pressed ? 0.12 : 0
+        visible: !theme.terminal || theme.phone
+        // the phone: a raised fill under the finger, the look's corners
+        radius: theme.phone ? theme.radiusControl : width / 2
+        color: theme.phone ? theme.raised : theme.text
+        opacity: root.pressed ? (theme.phone ? 1 : 0.12) : 0
         Behavior on opacity { NumberAnimation { duration: 90 } }
     }
     contentItem: Item {

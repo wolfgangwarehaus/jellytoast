@@ -43,6 +43,7 @@ Slider {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             value: s.visualPosition
+            marker: true
             fill: s.enabled ? theme.accent : theme.textFaint
         }
         // Terminal look, vertical: a 1 px line, the accent below the handle.

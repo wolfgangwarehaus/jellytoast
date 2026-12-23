@@ -26,6 +26,11 @@ AbstractButton {
     // A boxed, filled cell is the one accent fill (the cassette's play key).
     readonly property bool accentCell: theme.terminal && boxed && filled
 
+    // The phone: a glyph button where it is a glyph alone (no fill, raised
+    // under the finger), the phone's word button where it has a word.
+    readonly property bool phoneWord: theme.phone && text !== ""
+    Accessible.name: text !== "" ? text : iconName
+
     focusPolicy: Qt.NoFocus
     hoverEnabled: false
     // the layered feel: a boxed key's fill (its press, the accent pill) inset, 44 px high
@@ -36,22 +41,29 @@ AbstractButton {
     topInset: insetEnd
     bottomInset: insetEnd
     implicitHeight: 44
-    implicitWidth: Math.max(44, theme.terminal ? asciiLabel.implicitWidth + 8 : row.implicitWidth + 24)
+    implicitWidth: Math.max(44, theme.phone ? row.implicitWidth + (text !== "" ? 28 : 8)
+        : theme.terminal ? asciiLabel.implicitWidth + 8 : row.implicitWidth + 24)
 
     background: Rectangle {
         // the layered feel: a boxed key has no box (it sits in a round pane),
         // its press a fill and the accent one an inset pill
         radius: theme.layered ? Math.min(Math.min(height, width) / 2, theme.radiusControl) : (theme.radius > 0 ? 6 : 0)
-        color: theme.terminal
+        color: theme.phone
+            ? (root.pressed ? theme.raised
+               : !root.phoneWord ? "transparent"
+               : root.filled ? (root.enabled ? theme.accent : theme.raised)
+               : root.ghost || theme.outline > 0 ? "transparent" : theme.raised)
+            : theme.terminal
             ? (root.accentCell ? theme.accent
                : (root.boxed && root.pressed ? Qt.rgba(theme.text.r, theme.text.g, theme.text.b, 0.08) : "transparent"))
             : (root.filled ? theme.accent : "transparent")
-        border.width: theme.terminal ? (root.boxed && !theme.layered ? 1 : 0) : (root.ghost || root.filled ? 0 : 1)
+        border.width: theme.phone ? (root.phoneWord && !root.filled && !root.ghost ? theme.outline : 0)
+            : theme.terminal ? (root.boxed && !theme.layered ? 1 : 0) : (root.ghost || root.filled ? 0 : 1)
         border.color: theme.line
         opacity: theme.terminal ? 1 : (root.enabled ? (root.pressed ? 0.75 : 1) : 0.4)
         // The accent cell keeps its neighbours' lines (it sits over them).
         Rectangle {
-            visible: root.accentCell && !theme.layered
+            visible: root.accentCell && !theme.layered && !theme.phone
             anchors.fill: parent
             radius: parent.radius
             color: "transparent"
@@ -62,7 +74,7 @@ AbstractButton {
     contentItem: Item {
         Label {
             id: asciiLabel
-            visible: theme.terminal
+            visible: theme.terminal && !theme.phone
             anchors.centerIn: parent
             text: root.asciiText
             // disabled reads as disabled: the background that carried it is not drawn here
@@ -74,7 +86,11 @@ AbstractButton {
         }
         Row {
             id: row
-            visible: !theme.terminal
+            readonly property color ink: !theme.phone ? root.tint
+                : !root.enabled ? theme.textFaint : root.pressed ? theme.accent
+                : root.phoneWord && root.filled ? theme.onAccent
+                : root.filled ? theme.accent : root.tint
+            visible: !theme.terminal || theme.phone
             anchors.centerIn: parent
             spacing: 8
             Icon {
@@ -82,15 +98,15 @@ AbstractButton {
                 visible: root.iconName !== ""
                 name: root.iconName
                 size: root.iconSize
-                tint: root.tint
+                tint: row.ink
             }
             Label {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: root.text !== ""
                 text: root.text
-                color: root.tint
+                color: row.ink
                 font.pixelSize: theme.sizeBody
-                font.weight: root.filled ? Font.DemiBold : Font.Normal
+                font.weight: root.filled && !theme.phone ? Font.DemiBold : Font.Normal
             }
         }
     }

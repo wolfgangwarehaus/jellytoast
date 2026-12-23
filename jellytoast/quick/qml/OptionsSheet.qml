@@ -49,7 +49,7 @@ Sheet {
 
     function libraryValue() {
         if (libraries.allSelected)
-            return qsTr("All")
+            return theme.phone ? qsTr("all") : qsTr("All")
         var on = libraries.items.filter(l => l.checked).map(l => l.name)
         return on.length <= 2 ? on.join(", ") : qsTr("%1 libraries").arg(on.length)
     }
@@ -67,15 +67,15 @@ Sheet {
         property string value
         property bool open: false
         width: parent ? parent.width : 300
-        height: visible ? 52 : 0
+        height: visible ? (theme.phone ? theme.pitch : 52) : 0
         focusPolicy: Qt.NoFocus
         hoverEnabled: false
-        leftPadding: 4
-        rightPadding: 4
+        leftPadding: theme.phone ? 0 : 4
+        rightPadding: theme.phone ? 0 : 4
         // The cell's divider; an open row's choices close the cell instead.
         property bool divided: !open
         SheetLine { anchors.bottom: parent.bottom; visible: theme.terminal && vrow.divided }
-        background: Rectangle { radius: theme.radius; color: theme.text; opacity: vrow.pressed ? 0.08 : 0 }
+        background: Rectangle { radius: theme.radius; color: theme.phone ? theme.raised : theme.text; opacity: vrow.pressed ? (theme.phone ? 1 : 0.08) : 0 }
         contentItem: Item {
             Label {
                 anchors.left: parent.left
@@ -99,7 +99,8 @@ Sheet {
                 }
                 Icon {
                     anchors.verticalCenter: parent.verticalCenter
-                    name: "chevron_down"
+                    visible: !theme.phone || vrow.open
+                    name: theme.phone ? "expand" : "chevron_down"
                     size: 18
                     tint: theme.textDim
                     // Glyphs don't turn over: the look keeps its `v`.
@@ -116,12 +117,12 @@ Sheet {
         property bool selected: false
         property bool own: true
         width: parent ? parent.width : 300
-        height: 46
+        height: theme.phone ? theme.pitch : 46
         focusPolicy: Qt.NoFocus
         hoverEnabled: false
-        leftPadding: 20
-        rightPadding: 8
-        background: Rectangle { radius: theme.radius; color: theme.text; opacity: crow.pressed ? 0.08 : 0 }
+        leftPadding: theme.phone ? 16 : 20
+        rightPadding: theme.phone ? 3 : 8
+        background: Rectangle { radius: theme.radius; color: theme.phone ? theme.raised : theme.text; opacity: crow.pressed ? (theme.phone ? 1 : 0.08) : 0 }
         contentItem: Item {
             Label {
                 anchors.left: parent.left
@@ -180,7 +181,7 @@ Sheet {
     // ── Sort by (+ direction) ──
     Item {
         width: parent.width
-        height: sheet.albumGrid ? 52 : 0
+        height: sheet.albumGrid ? (theme.phone ? theme.pitch : 52) : 0
         visible: sheet.albumGrid
         ValueRow {
             objectName: "sortRow"
@@ -214,7 +215,7 @@ Sheet {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             width: theme.terminal ? Math.max(48, dirLabel.implicitWidth + 16) : 0
-            height: 48
+            height: parent.height
             focusPolicy: Qt.NoFocus
             hoverEnabled: false
             onClicked: sheet.lib.setSort(sheet.lib.sortBy, !sheet.lib.sortDescending)
@@ -252,12 +253,12 @@ Sheet {
     // ── View: grid / list ──
     Item {
         width: parent.width
-        height: sheet.albumGrid || sheet.artists ? 52 : 0
+        height: sheet.albumGrid || sheet.artists ? (theme.phone ? theme.pitch : 52) : 0
         visible: sheet.albumGrid || sheet.artists
         SheetLine { anchors.bottom: parent.bottom }
         Label {
             anchors.left: parent.left
-            anchors.leftMargin: 4
+            anchors.leftMargin: theme.phone ? 0 : 4
             anchors.verticalCenter: parent.verticalCenter
             text: qsTr("View")
             color: theme.text
@@ -269,9 +270,24 @@ Sheet {
         Row {
             visible: theme.terminal
             anchors.right: parent.right
+            anchors.rightMargin: theme.phone ? -10 : 0  // the glyph, not its cell, at the edge
             anchors.verticalCenter: parent.verticalCenter
+            // the phone: both glyphs, the one that's on in the accent
             Repeater {
-                model: [{ mode: "grid", icon: "grid" }, { mode: "list", icon: "list" }]
+                model: theme.phone ? [{ mode: "grid", icon: "grid" }, { mode: "list", icon: "list" }] : []
+                GlyphKey {
+                    required property var modelData
+                    objectName: "view_" + modelData.mode
+                    height: theme.pitch
+                    iconName: modelData.icon
+                    text: modelData.mode === "grid" ? qsTr("Grid") : qsTr("List")
+                    tint: theme.textDim
+                    current: sheet.listView === (modelData.mode === "list")
+                    onClicked: sheet.setView(modelData.mode)
+                }
+            }
+            Repeater {
+                model: theme.phone ? [] : [{ mode: "grid", icon: "grid" }, { mode: "list", icon: "list" }]
                 AbstractButton {
                     id: tseg
                     required property var modelData

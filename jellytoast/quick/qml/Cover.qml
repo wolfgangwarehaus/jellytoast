@@ -25,6 +25,7 @@ Item {
     property string glyph: "music_note"
     // Terminal look: characters for the placeholder instead of the glyph's own.
     property string glyphChars
+    property string phoneGlyph: glyph  // its name among the phone's glyphs, if another
     // A gentle pulse while the art is on its way, so "loading" doesn't read
     // as "missing"; it settles after a while (art that never comes).
     property bool pulse: true
@@ -115,10 +116,11 @@ Item {
             anchors.centerIn: parent
             visible: root.glyph !== ""
             name: root.glyph
+            phoneName: root.phoneGlyph
             chars: root.glyphChars
             size: Math.max(14, Math.round(Math.min(root.width, root.height) * 0.32))
-            tint: theme.text
-            opacity: 0.34
+            tint: theme.phone ? theme.textFaint : theme.text
+            opacity: theme.phone ? 1 : 0.34
         }
     }
     Art {

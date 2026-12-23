@@ -20,6 +20,7 @@ Sheet {
 
     SheetHeading { text: qsTr("ADD TO PLAYLIST") }
     Label {
+        visible: !theme.phone  // you just tapped it
         width: parent.width
         text: sheet.item.name || ""
         color: theme.text
@@ -36,6 +37,7 @@ Sheet {
         objectName: "newPlaylistRow"
         visible: !sheet.naming
         iconName: "music_note"
+        phoneIcon: "add"
         glyph: "+"
         text: qsTr("New playlist…")
         onClicked: {
@@ -49,22 +51,11 @@ Sheet {
         visible: sheet.naming
         topPadding: theme.terminal ? 4 : 0
         bottomPadding: theme.terminal ? 4 : 0
-        TextField {
+        AppField {
             id: nameField
             objectName: "newPlaylistName"
             width: parent.width - createButton.width - 8
-            height: 44
             placeholderText: qsTr("Playlist name")
-            placeholderTextColor: theme.terminal ? theme.textDim : theme.textFaint
-            color: theme.text
-            font.pixelSize: theme.px(16)
-            leftPadding: 14
-            background: Rectangle {
-                radius: theme.terminal ? 0 : 12
-                color: theme.background
-                border.width: theme.terminal ? 1 : 0
-                border.color: theme.line
-            }
             onAccepted: createButton.clicked()
         }
         PillButton {
@@ -84,7 +75,7 @@ Sheet {
 
     BusyIndicator {
         anchors.horizontalCenter: parent.horizontalCenter
-        running: playlists.loading && playlists.items.length === 0
+        running: playlists.loading && playlists.items.length === 0 && !theme.phone
         visible: running
     }
     Repeater {
@@ -101,7 +92,7 @@ Sheet {
             }
             Label {
                 anchors.right: parent.right
-                anchors.rightMargin: 8
+                anchors.rightMargin: theme.phone ? 0 : 8
                 anchors.verticalCenter: parent.verticalCenter
                 text: modelData.count
                 color: theme.textDim

@@ -16,6 +16,16 @@ Item {
     property string title: ""
     readonly property bool loading: tracks.loading
     signal openItem(string kind, var item)
+    // The phone: how many songs in its header, the actions in its bar.
+    readonly property string headValue: list.count > 0 ? String(list.count) : ""
+    readonly property var barActions: [
+        { name: "termDownloadAlbum", icon: "download", text: qsTr("Download"),
+          run: () => actions.download(page.album.id, page.album.name) },
+        { name: "termShuffleAll", icon: "shuffle", text: qsTr("Shuffle"), enabled: list.count > 0,
+          run: () => tracks.shuffle() }
+    ]
+    readonly property var barPrimary: ({ name: "termPlayAll", text: qsTr("play"), enabled: list.count > 0,
+                                         run: () => tracks.play(0) })
 
     TracksModel { id: tracks; kind: page.kind }
     Component.onCompleted: tracks.load(album.id, album.name)
@@ -30,7 +40,7 @@ Item {
         maximumFlickVelocity: theme.scrollMaxVelocity
         flickDeceleration: theme.scrollDeceleration
         pressDelay: 100  // a scroll that starts at once never "presses" the item under it
-        topMargin: page.insetTop
+        topMargin: page.insetTop + (theme.phone ? 8 : 0)
         bottomMargin: 12 + page.insetBottom
 
         header: Item {
@@ -42,7 +52,7 @@ Item {
             ToneBackdrop {
                 objectName: "albumBackdrop"
                 anchors.fill: parent
-                anchors.topMargin: -page.insetTop
+                anchors.topMargin: -list.topMargin
                 source: page.album.cover || ""
             }
         Column {
@@ -61,7 +71,11 @@ Item {
                 radius: 12
                 source: page.album.cover || ""
             }
+            TextMetrics { id: nameWide; font.family: bigName.font.family; font.pixelSize: theme.sizeHeading; text: page.album.name || "" }
             Label {
+                id: bigName
+                // The phone's header says it already; here only what it cut short.
+                visible: !theme.phone || nameWide.advanceWidth > list.width - 84
                 width: parent.width - 32
                 anchors.horizontalCenter: parent.horizontalCenter
                 horizontalAlignment: Text.AlignHCenter
@@ -117,24 +131,24 @@ Item {
             }
             // Terminal look: download · play (wide) · shuffle as square buttons.
             Row {
-                visible: theme.terminal
+                visible: theme.terminal && !theme.phone  // the phone: in its bar
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: parent.width - 32
                 spacing: 6
                 readonly property real unit: (width - 12) / 4
                 SquareButton {
-                    objectName: "termDownloadAlbum"
+                    objectName: theme.phone ? "" : "termDownloadAlbum"
                     width: parent.unit; iconName: "download"
                     onClicked: actions.download(page.album.id, page.album.name)
                 }
                 SquareButton {
-                    objectName: "termPlayAll"
+                    objectName: theme.phone ? "" : "termPlayAll"
                     width: parent.unit * 2; iconName: "play"; text: qsTr("play"); filled: true
                     enabled: list.count > 0
                     onClicked: tracks.play(0)
                 }
                 SquareButton {
-                    objectName: "termShuffleAll"
+                    objectName: theme.phone ? "" : "termShuffleAll"
                     width: parent.unit; iconName: "shuffle"
                     enabled: list.count > 0
                     onClicked: tracks.shuffle()
@@ -176,7 +190,7 @@ Item {
             }
             BusyIndicator {
                 anchors.horizontalCenter: parent.horizontalCenter
-                running: tracks ? tracks.loading : false
+                running: tracks && !theme.phone ? tracks.loading : false
                 visible: running
             }
         }

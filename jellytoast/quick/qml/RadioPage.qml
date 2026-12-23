@@ -14,6 +14,12 @@ Item {
     property string title: qsTr("Radio")
     readonly property bool loading: stations.loading
 
+    readonly property string headValue: stations.count > 0 ? String(stations.count) : ""
+    readonly property var barActions: [
+        { name: "browsePopular", icon: "list", phoneIcon: "globe", text: qsTr("Browse popular"), run: () => popularSheet.open() }
+    ]
+    readonly property var barPrimary: ({ name: "addStation", text: qsTr("+ station"), run: () => addDialog.open() })
+
     RadioModel {
         id: stations
         onFailed: msg => toast.show(msg)
@@ -30,6 +36,7 @@ Item {
 
     Row {
         id: actionsRow
+        visible: !theme.phone  // the phone: in its bar
         anchors.top: parent.top
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.topMargin: 4 + (theme.terminal ? frame.contentTop : page.insetTop)
@@ -41,7 +48,7 @@ Item {
             id: browsePill
             bracket: true  // terminal: `[ browse popular ]`, like `[ sign out ]`
             compact: actionsRow.tight
-            objectName: "browsePopular"
+            objectName: theme.phone ? "" : "browsePopular"
             iconName: "search"
             text: qsTr("Browse popular")
             onClicked: popularSheet.open()
@@ -50,7 +57,7 @@ Item {
             id: addPill
             bracket: true
             compact: actionsRow.tight
-            objectName: "addStation"
+            objectName: theme.phone ? "" : "addStation"
             iconName: "music_note"
             text: qsTr("Add station")
             onClicked: addDialog.open()
@@ -64,15 +71,16 @@ Item {
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.WordWrap
         color: theme.textDim
-        text: qsTr("No stations yet. Browse popular ones or add a stream address.")
+        text: theme.phone ? qsTr("no stations yet") : qsTr("No stations yet. Browse popular ones or add a stream address.")
         font.capitalization: theme.terminal ? Font.AllLowercase : Font.MixedCase
     }
 
     ListView {
         id: list
         objectName: "stationList"
-        anchors.top: actionsRow.bottom
-        anchors.topMargin: 10
+        anchors.top: theme.phone ? parent.top : actionsRow.bottom
+        anchors.topMargin: theme.phone ? 0 : 10
+        topMargin: theme.phone ? frame.listTop : 0
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
@@ -97,9 +105,9 @@ Item {
             height: 68
             focusPolicy: Qt.NoFocus
             hoverEnabled: false
-            leftPadding: 12
-            rightPadding: 16
-            background: Rectangle { color: theme.text; opacity: srow.pressed ? 0.08 : 0 }
+            leftPadding: theme.phone ? theme.listInset : 12
+            rightPadding: theme.phone ? theme.listInset : 16
+            background: Rectangle { color: theme.phone ? theme.raised : theme.text; opacity: srow.pressed ? (theme.phone ? 1 : 0.08) : 0 }
             RowRule {}
             onClicked: stations.play(index)
             onPressAndHold: {
@@ -112,9 +120,9 @@ Item {
                 Item {
                     Layout.preferredWidth: 48
                     Layout.preferredHeight: 48
-                    Rectangle { anchors.fill: parent; radius: theme.terminal ? 0 : 8; color: theme.surface }
-                    Icon { anchors.centerIn: parent; name: "volume"; chars: "fm"; size: 22; tint: theme.textDim; visible: srow.cover === "" }
-                    Cover { anchors.fill: parent; radius: 8; pixels: 144; glyph: "volume"; glyphChars: "fm"; source: srow.cover; visible: srow.cover !== "" }
+                    Rectangle { anchors.fill: parent; radius: theme.layered ? 16 : theme.terminal ? 0 : 8; color: theme.surface }
+                    Icon { anchors.centerIn: parent; name: "volume"; phoneName: "radio"; chars: "fm"; size: 22; tint: theme.textDim; visible: srow.cover === "" }
+                    Cover { anchors.fill: parent; radius: 8; pixels: 144; glyph: "volume"; phoneGlyph: "radio"; glyphChars: "fm"; source: srow.cover; visible: srow.cover !== "" }
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -125,7 +133,7 @@ Item {
                         color: srow.playing ? theme.accent : theme.text
                         elide: Text.ElideRight
                         font.pixelSize: theme.px(15)
-                        font.weight: Font.Medium
+                        font.weight: theme.phone ? Font.Normal : Font.Medium
                     }
                     Label {
                         Layout.fillWidth: true
@@ -138,7 +146,7 @@ Item {
                 }
                 Label {
                     visible: srow.playing
-                    text: theme.terminal ? "· " + qsTr("live") : "● " + qsTr("LIVE")
+                    text: theme.phone ? qsTr("live") : theme.terminal ? "· " + qsTr("live") : "● " + qsTr("LIVE")
                     color: theme.accent
                     font.pixelSize: theme.px(11)
                     font.weight: theme.terminal ? Font.Normal : Font.Bold
@@ -157,7 +165,9 @@ Item {
         objectName: "stationSheet"
         property int row: -1
         property string name: ""
+        SheetHeading { visible: theme.phone; text: stationSheet.name; font.capitalization: Font.MixedCase }
         Label {
+            visible: !theme.phone
             width: parent.width
             text: stationSheet.name
             color: theme.text
@@ -177,6 +187,7 @@ Item {
         SheetRow {
             objectName: "removeStation"
             iconName: "win_close"
+            phoneIcon: "delete"
             tint: theme.danger
             text: qsTr("Remove station")
             onClicked: { stations.remove(stationSheet.row); stationSheet.close() }
@@ -198,11 +209,13 @@ Item {
                 width: parent ? parent.width : 300
                 SheetHeading {
                     visible: index === 0 || popularSheet.items[index - 1].category !== modelData.category
+                    section: true
                     text: theme.terminal ? modelData.category.toLowerCase() : modelData.category.toUpperCase()
                     font.pixelSize: theme.px(11)
                 }
                 SheetRow {
                     iconName: modelData.added ? "check" : "volume"
+                    phoneIcon: modelData.added ? "check" : "add"
                     // Terminal look: ok = in your list, + = tap to add ("vol" read as volume).
                     glyph: modelData.added ? "" : "+"
                     tint: modelData.added ? theme.accent : theme.text
@@ -222,11 +235,8 @@ Item {
     AppDialog {
         id: addDialog
         objectName: "addStationDialog"
-        parent: Overlay.overlay
-        anchors.centerIn: parent
-        width: Math.min(parent.width - 32, 380)
-        modal: true
         title: qsTr("Add station")
+        verb: qsTr("Add")
         standardButtons: Dialog.Cancel | Dialog.Save
         onOpened: { nameField.text = ""; urlField.text = ""; nameField.forceActiveFocus() }
         Column {

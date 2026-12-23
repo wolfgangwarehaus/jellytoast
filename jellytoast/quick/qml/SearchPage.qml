@@ -52,9 +52,11 @@ Item {
 
     Label {
         anchors.centerIn: parent
+        width: Math.min(implicitWidth, parent.width - 48)
+        elide: Text.ElideRight
         visible: results.query.trim() !== "" && !results.loading && results.count === 0 && !results.error
         color: theme.textDim
-        text: qsTr("No matches")
+        text: theme.phone ? qsTr("no match for “%1”").arg(results.query.trim()) : qsTr("No matches")
         font.capitalization: theme.terminal ? Font.AllLowercase : Font.MixedCase
     }
     // Before the first keystroke: say what the page is for instead of a
@@ -70,7 +72,7 @@ Item {
         anchors.top: list.top
         anchors.topMargin: 16
         anchors.horizontalCenter: parent.horizontalCenter
-        running: results.loading && results.count === 0
+        running: results.loading && results.count === 0 && !theme.phone
         visible: running
     }
 
@@ -78,7 +80,8 @@ Item {
         id: list
         objectName: "searchResults"
         anchors.top: field.visible ? field.bottom : parent.top
-        anchors.topMargin: field.visible ? 8 : page.insetTop + 8
+        anchors.topMargin: field.visible ? 8 : theme.phone ? 0 : page.insetTop + 8
+        topMargin: theme.phone ? page.insetTop + 8 : 0
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
@@ -93,17 +96,24 @@ Item {
         section.delegate: Label {
             required property string section
             width: list.width
-            leftPadding: 16
+            leftPadding: theme.phone ? theme.listInset : 16
             topPadding: 14
             bottomPadding: 4
             text: section
-            color: theme.textDim
+            color: theme.phone ? theme.textFaint : theme.textDim
             font.capitalization: theme.terminal ? Font.AllLowercase : Font.AllUppercase  // like every other heading
             font.pixelSize: theme.px(12)
-            font.weight: Font.DemiBold
-            font.letterSpacing: 1
+            font.weight: theme.phone ? Font.Normal : Font.DemiBold
+            font.letterSpacing: theme.phone ? 0 : 1
         }
-        onMovingChanged: if (moving) field.focus = false
+        onMovingChanged: {
+            if (!moving)
+                return
+            field.focus = false
+            // the phone types in its bar: a scroll puts its keyboard away too
+            if (theme.phone && Window.activeFocusItem)
+                Window.activeFocusItem.focus = false
+        }
 
         delegate: TrackRow {
             required property int index

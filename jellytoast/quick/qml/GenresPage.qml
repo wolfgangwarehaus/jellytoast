@@ -12,6 +12,7 @@ Item {
     property string title: qsTr("Genres")
     readonly property bool loading: lib.loading
     signal openItem(string kind, var item)
+    readonly property string headValue: lib.complete && lib.count > 0 ? String(lib.count) : ""  // part of a list is no count
     LibraryModel { id: lib; kind: "genre" }
     Component.onCompleted: if (session.signedIn) lib.reload()
 
@@ -55,13 +56,15 @@ Item {
             required property string itemId
             required property string name
             width: list.width
-            height: 56
+            height: theme.phone ? 48 : 56
+            leftPadding: theme.phone ? theme.listInset : 12
+            rightPadding: leftPadding
             focusPolicy: Qt.NoFocus
             hoverEnabled: false
-            background: Rectangle { color: theme.text; opacity: gRow.pressed ? 0.08 : 0 }
+            background: Rectangle { color: theme.phone ? theme.raised : theme.text; opacity: gRow.pressed ? (theme.phone ? 1 : 0.08) : 0 }
             contentItem: Label {
-                leftPadding: 8
-                text: theme.terminal ? "▸ " + gRow.name : gRow.name
+                leftPadding: theme.phone ? 0 : 8
+                text: theme.terminal && !theme.phone ? "▸ " + gRow.name : gRow.name
                 color: theme.text
                 font.pixelSize: theme.px(16)
                 verticalAlignment: Text.AlignVCenter
@@ -74,7 +77,7 @@ Item {
         footer: Item {
             width: list.width
             height: lib.loading ? 56 : 0
-            BusyIndicator { anchors.centerIn: parent; running: lib.loading; visible: running }
+            BusyIndicator { anchors.centerIn: parent; running: lib.loading && !theme.phone; visible: running }
         }
     }
     ItemMenu { id: menu }

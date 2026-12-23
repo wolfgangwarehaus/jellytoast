@@ -24,7 +24,7 @@ Drawer {
     readonly property int gap: Math.round(height * 0.22)
     modal: true
     dim: true
-    Overlay.modal: Rectangle { color: "#80000000" }
+    Overlay.modal: Rectangle { color: theme.scrim }
     Shortcut {
         sequences: [StandardKey.Cancel]
         enabled: sheet.opened
@@ -62,15 +62,15 @@ Drawer {
             // Only while open: a sheet keeping the window's content as its
             // texture source crashed window teardown.
             // (The window is null until the sheet is parented into the overlay.)
-            behind: sheet.visible && ApplicationWindow.window ? ApplicationWindow.window.frostBehind : null
+            behind: !theme.phone && sheet.visible && ApplicationWindow.window ? ApplicationWindow.window.frostBehind : null
             track: sheet.position
-            radius: theme.terminal ? 0 : 18
-            tint: theme.surface
+            radius: theme.layered ? theme.radiusLarge : theme.terminal ? 0 : 18
+            tint: theme.phone ? theme.panel : theme.surface
             tintOpacity: 0.78
         }
         // Terminal look: a 1 px outlined box, like the other sheets.
         Rectangle {
-            visible: theme.terminal
+            visible: theme.terminal && !theme.layered
             anchors.fill: parent
             anchors.topMargin: sheet.gap
             color: "transparent"
@@ -96,9 +96,9 @@ Drawer {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.topMargin: sheet.gap + 12
-        anchors.leftMargin: 20
-        anchors.rightMargin: 8
+        anchors.topMargin: sheet.gap + (theme.phone ? 2 : 12)
+        anchors.leftMargin: theme.phone ? 12 : 20
+        anchors.rightMargin: theme.phone ? 0 : 8
         height: 44
         Label {
             Layout.fillWidth: true
@@ -106,14 +106,21 @@ Drawer {
             color: theme.text
             // Terminal look: a sheet title is a panel title — body size,
             // lowercase ("play on"), like the other sheets' headings.
-            font.pixelSize: theme.terminal ? theme.sizeBody : theme.px(20)
-            font.weight: Font.DemiBold
+            font.pixelSize: theme.phone ? theme.sizeHeading : theme.terminal ? theme.sizeBody : theme.px(20)
+            font.weight: theme.phone ? Font.Medium : Font.DemiBold
             font.capitalization: theme.terminal ? Font.AllLowercase : Font.MixedCase
         }
         BusyIndicator {
             Layout.preferredWidth: 26; Layout.preferredHeight: 26
-            running: cast.scanning
+            running: cast.scanning && !theme.phone
             visible: running
+        }
+        Label {  // the phone: words, no spinner
+            visible: theme.phone && cast.scanning
+            Layout.rightMargin: 12
+            text: qsTr("looking…")
+            color: theme.textDim
+            font.pixelSize: theme.sizeLabel
         }
         IconButton {
             objectName: "castRescan"
@@ -123,6 +130,7 @@ Drawer {
         }
         IconButton {
             objectName: "castClose"
+            visible: !theme.phone  // back, or a tap over the sheet
             iconName: "win_close"
             onClicked: sheet.close()
         }
@@ -144,8 +152,8 @@ Drawer {
 
         ColumnLayout {
             id: col
-            x: 16
-            width: body.width - 32
+            x: theme.phone ? 12 : 16
+            width: body.width - 2 * x
             spacing: 2
 
             // Nothing enabled → nothing can be found.
@@ -175,9 +183,9 @@ Drawer {
                 Layout.fillWidth: true
                 Layout.preferredHeight: cardCol.implicitHeight + 32
                 Layout.bottomMargin: 14
-                radius: theme.terminal ? 0 : 18
-                color: theme.terminal ? "transparent" : theme.raised
-                border.width: theme.terminal ? 1 : 0
+                radius: theme.phone ? theme.radiusLarge / 2 : theme.terminal ? 0 : 18
+                color: theme.phone && theme.layered ? theme.raised : theme.terminal ? "transparent" : theme.raised
+                border.width: theme.phone ? theme.outline : theme.terminal ? 1 : 0
                 border.color: theme.line
 
                 ColumnLayout {
@@ -191,12 +199,12 @@ Drawer {
                         spacing: 14
                         Rectangle {
                             Layout.preferredWidth: 52; Layout.preferredHeight: 52
-                            radius: theme.terminal ? 0 : 26
-                            color: theme.accent
+                            radius: theme.phone ? theme.radiusControl : theme.terminal ? 0 : 26
+                            color: theme.phone ? "transparent" : theme.accent
                             Icon {
                                 anchors.centerIn: parent
                                 name: sheet.glyphFor(cast.activeKind, "")
-                                tint: theme.onAccent
+                                tint: theme.phone ? theme.accent : theme.onAccent
                                 size: 26
                             }
                         }
@@ -207,8 +215,9 @@ Drawer {
                                 text: qsTr("PLAYING ON")
                                 color: theme.accent
                                 font.pixelSize: theme.px(11)
-                                font.letterSpacing: 1.2
-                                font.weight: Font.DemiBold
+                                font.letterSpacing: theme.phone ? 0 : 1.2
+                                font.weight: theme.phone ? Font.Normal : Font.DemiBold
+                                font.capitalization: theme.phone ? Font.AllLowercase : Font.MixedCase
                             }
                             Label {
                                 objectName: "castCardName"
@@ -216,8 +225,8 @@ Drawer {
                                 text: cast.active
                                 color: theme.text
                                 elide: Text.ElideRight
-                                font.pixelSize: theme.px(18)
-                                font.weight: Font.DemiBold
+                                font.pixelSize: theme.phone ? theme.sizeHeading : theme.px(18)
+                                font.weight: theme.phone ? Font.Medium : Font.DemiBold
                             }
                         }
                     }
@@ -340,11 +349,11 @@ Drawer {
                 Layout.fillWidth: true
                 Layout.topMargin: 12
                 Layout.bottomMargin: 2
-                leftPadding: 4
-                color: theme.textDim
+                leftPadding: theme.phone ? 0 : 4
+                color: theme.phone ? theme.textFaint : theme.textDim
                 font.pixelSize: theme.px(12)
                 font.letterSpacing: theme.terminal ? 0 : 1.0
-                font.weight: Font.DemiBold
+                font.weight: theme.phone ? Font.Normal : Font.DemiBold
                 font.capitalization: theme.terminal ? Font.AllLowercase : Font.MixedCase
             }
 
@@ -356,23 +365,27 @@ Drawer {
                 property bool current: false
                 property bool busy: false
                 Layout.fillWidth: true
-                Layout.preferredHeight: 60
+                Layout.preferredHeight: theme.phone ? 48 : 60
                 focusPolicy: Qt.NoFocus
                 hoverEnabled: false
                 // Same geometry as SheetRow (the other sheets' rows): 22 px
                 // glyph, 16 px gap, 10 px corners — plus a detail line.
-                leftPadding: 4
+                leftPadding: theme.phone ? 0 : 4
+                Binding on rightPadding { when: theme.phone; value: 0 }
+                Binding on leftInset { when: theme.phone; value: -8 }
+                Binding on rightInset { when: theme.phone; value: -8 }
                 background: Rectangle {
-                    radius: theme.terminal ? 0 : 10
-                    color: drow.current ? theme.accent : theme.text
-                    opacity: drow.current ? 0.12 : (drow.pressed ? 0.08 : 0)
+                    radius: theme.phone ? theme.radiusControl : theme.terminal ? 0 : 10
+                    // the phone marks the current one by its colour alone
+                    color: theme.phone ? theme.raised : drow.current ? theme.accent : theme.text
+                    opacity: theme.phone ? (drow.pressed ? 1 : 0) : drow.current ? 0.12 : (drow.pressed ? 0.08 : 0)
                 }
                 contentItem: RowLayout {
                     spacing: 16
                     Icon {
                         name: drow.glyph
                         tint: drow.current ? theme.accent : theme.textDim
-                        size: 22
+                        size: theme.phone ? 18 : 22
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
@@ -383,7 +396,7 @@ Drawer {
                             color: drow.current ? theme.accent : theme.text
                             elide: Text.ElideRight
                             font.pixelSize: theme.px(16)
-                            font.weight: drow.current ? Font.DemiBold : Font.Normal
+                            font.weight: drow.current && !theme.phone ? Font.DemiBold : Font.Normal
                         }
                         Label {
                             Layout.fillWidth: true
@@ -396,7 +409,7 @@ Drawer {
                     }
                     BusyIndicator {
                         Layout.preferredWidth: 24; Layout.preferredHeight: 24
-                        running: drow.busy
+                        running: drow.busy && !theme.phone
                         visible: running
                     }
                     Icon { visible: drow.current; name: "check"; tint: theme.accent; size: 20 }
@@ -406,7 +419,7 @@ Drawer {
             DeviceRow {
                 objectName: "castThisDevice"
                 visible: cast.enabled
-                label: qsTr("This phone")
+                label: theme.phone ? qsTr("this phone") : qsTr("This phone")
                 glyph: "phone"
                 current: cast.active === ""
                 onClicked: { if (cast.active !== "") cast.disconnect(); sheet.close() }
@@ -464,7 +477,7 @@ Drawer {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     color: theme.textDim
-                    text: qsTr("No speakers or TVs found on this network.")
+                    text: theme.phone ? qsTr("no speakers or tvs on this network") : qsTr("No speakers or TVs found on this network.")
                 }
                 PillButton {
                     objectName: "castSearchAgain"
@@ -473,7 +486,7 @@ Drawer {
                 }
             }
             Label {
-                visible: cast.enabled && cast.scanning && cast.devices.length === 0
+                visible: cast.enabled && cast.scanning && cast.devices.length === 0 && !theme.phone  // its heading says so
                 Layout.fillWidth: true
                 Layout.topMargin: 14
                 color: theme.textDim

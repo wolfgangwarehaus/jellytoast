@@ -3,8 +3,8 @@
 ``fajita-look set <theme>`` renders the applied theme for other programs as
 ``~/.config/fajita-look/current/base16.json``: a base16 mapping with its
 accent slot, the theme's ``roles`` (bg, panel, raised, line, text, dim,
-faint, accent, accent_text, second, danger, ok, warn, info) and its ``look``
-(radius, border, font, mono). jellytoast imports the base16 part as its
+faint, accent, accent_text, second, danger, ok, warn, info, …), its ``look``
+(radius, border, font, mono) and its ``tokens`` (corners, type steps, times). jellytoast imports the base16 part as its
 palette, exactly as Settings → Display → Import scheme would; the phone UI
 then takes its colours from the roles and its corners, lines and fonts from
 the look (:func:`active`).
@@ -48,7 +48,24 @@ _HEX = re.compile(r"#[0-9a-fA-F]{6}\Z")
 ROLES = (
     "bg", "panel", "raised", "line", "text", "dim", "faint",
     "accent", "accent_text", "second", "danger", "ok", "warn", "info",
+    # the phone's own controls (the sidebar, a meter's value, the caret), 2026-12-22
+    "side", "accent_bright", "buffer", "cursor", "selection_bg", "selection_fg",
 )  # fmt: skip
+
+# The numbers the phone's own apps are laid out by (``tokens``): name, the
+# value DESIGN.md gives it, and the range taken. Colours are roles; corners,
+# glass and shadows are in ``feel``.
+_KIT = {
+    "font_size": (9.0, 6.0, 24.0),  # pt; the body size the other sizes are steps of
+    "type_label": (0.9, 0.5, 1.5),
+    "type_heading": (1.25, 0.8, 3.0),
+    "type_title": (1.6, 0.8, 4.0),
+    "type_glyph": (1.4, 0.8, 4.0),
+    "pitch": (40, 28, 80),  # one row
+    "quick": (120, 0, 1000),  # ms: a press, a toggle, what goes away
+    "slow": (220, 0, 2000),  # ms: a sheet, a sidebar
+    "scrim": (0.7, 0.0, 1.0),
+}
 
 
 def _config_dir() -> Path:
@@ -203,6 +220,11 @@ def parse(raw: str) -> dict:
         feel["shadow_blur"] = _int(raw_tokens.get("shadow_blur"), 30, 0, 80)
         feel["shadow_opacity"] = _real(raw_tokens.get("shadow_opacity"), 0.45, 0.0, 1.0)
     look["feel"] = feel
+    # The phone's own controls (``Theme.phone``): only with a file that has
+    # tokens. An older fajita-look gives none, and the terminal look keeps
+    # its characters.
+    if raw_tokens:
+        look["kit"] = {k: _real(raw_tokens.get(k), d, lo, hi) for k, (d, lo, hi) in _KIT.items()}
     return {
         "id": str(data.get("id", "")),
         "name": str(data.get("name") or "Phone look"),
@@ -212,6 +234,35 @@ def parse(raw: str) -> dict:
         "roles": roles,
         "look": look,
     }
+
+
+def back_swipe() -> bool:
+    """Whether the phone's edge swipe is what goes back here, so no page
+    needs a button for it: a phone session with Plasma Mobile's back gesture
+    on and this app not on its exception list. ``FAJITA_BACK_SWIPE=1|0``
+    says it outright (the phone's own apps read the same variable)."""
+    forced = os.environ.get("FAJITA_BACK_SWIPE", "").strip()
+    if forced:
+        return forced != "0"
+    phone = os.environ.get("QT_QUICK_CONTROLS_MOBILE", "").strip().lower() in ("1", "true")
+    if not phone and "phone" not in os.environ.get("PLASMA_PLATFORM", ""):
+        return False
+    base = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
+    try:
+        text = (Path(base) / "plasmamobilerc").read_text(encoding="utf-8")
+    except OSError:
+        return True
+    group, keys = "", {}
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("["):
+            group = line
+        elif group == "[BackGesture]" and "=" in line:
+            k, v = line.split("=", 1)
+            keys[k.strip()] = v.strip()
+    if keys.get("Enabled", "true").lower() == "false":
+        return False
+    return not any(_APP in a for a in keys.get("ExcludeApps", "").split(","))
 
 
 def _imported_base16() -> dict | None:

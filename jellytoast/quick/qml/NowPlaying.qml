@@ -20,7 +20,7 @@ Rectangle {
 
     Behavior on y {
         enabled: !drag.active
-        NumberAnimation { duration: 260; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: theme.phone ? theme.slow : 260; easing.type: Easing.OutCubic }
     }
 
     function open() { dragOffset = 0; shown = true }
@@ -29,6 +29,20 @@ Rectangle {
     // The terminal layout (a separate file) reaches the sheets through these.
     function openSleep() { sleepSheet.open() }
     function openMore() { npSheet.open() }
+
+    // The phone: the song's own actions, in the bar under it.
+    readonly property var barActions: [
+        { name: "termNpFavorite", icon: player.favorite ? "favorite_filled" : "favorite_outline",
+          text: player.favorite ? qsTr("Remove from favorites") : qsTr("Add to favorites"),
+          current: player.favorite, enabled: !player.live && player.hasTrack, run: () => player.toggleFavorite() },
+        { name: "termNpLyr", icon: "lyrics", text: qsTr("Lyrics"), current: np.surface === "lyrics",
+          run: () => np.toggleSurface("lyrics") },
+        { name: "termNpQueue", icon: "queue", text: qsTr("Queue"), current: np.surface === "queue",
+          run: () => np.toggleSurface("queue") }
+    ].concat(!cast.available ? [] : [
+        { name: "termNpCast", icon: "cast", phoneIcon: cast.active !== "" ? "cast_on" : "cast", text: qsTr("Play on…"),
+          current: cast.active !== "", run: () => np.openCast() }
+    ])
 
     // Swallow taps so nothing underneath reacts.
     MouseArea { anchors.fill: parent }
@@ -529,8 +543,8 @@ Rectangle {
                     text: player.title
                     color: theme.text
                     elide: Text.ElideRight
-                    font.pixelSize: theme.px(17)
-                    font.weight: Font.DemiBold
+                    font.pixelSize: theme.phone ? theme.sizeHeading : theme.px(17)
+                    font.weight: theme.phone ? Font.Medium : Font.DemiBold
                 }
                 Label {
                     width: parent.width
@@ -547,7 +561,7 @@ Rectangle {
         // only ♥ and the queue).
         SheetRow {
             objectName: "npCastRow"
-            visible: theme.terminal && cast.available
+            visible: theme.terminal && !theme.phone && cast.available  // the phone: in its bar
             iconName: "cast"
             tint: cast.active !== "" ? theme.accent : theme.text
             text: cast.active !== "" ? qsTr("Playing on %1").arg(cast.active) : qsTr("Play on…")
@@ -565,7 +579,7 @@ Rectangle {
         }
         SheetRow {
             objectName: "npLyricsRow"
-            visible: theme.terminal
+            visible: theme.terminal && !theme.phone
             iconName: "lyrics"
             tint: np.surface === "lyrics" ? theme.accent : theme.text
             text: np.surface === "lyrics" ? qsTr("Hide lyrics") : qsTr("Show lyrics")
@@ -574,6 +588,7 @@ Rectangle {
         SheetRow {
             objectName: "npAddToPlaylist"
             iconName: "list"
+            phoneIcon: "add"
             text: qsTr("Add to playlist…")
             visible: playlists.available && player.itemId !== ""
             onClicked: {
@@ -596,6 +611,7 @@ Rectangle {
         SheetRow {
             objectName: "npGoToAlbum"
             iconName: "grid"
+            phoneIcon: "album"
             text: qsTr("Go to album")
             visible: player.albumId !== ""
             onClicked: {

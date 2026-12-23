@@ -52,9 +52,9 @@ Item {
 
         ColumnLayout {
             id: form
-            x: 24
+            x: theme.phone ? theme.listInset : 24
             y: 24 + frame.listTop
-            width: parent.width - 48
+            width: parent.width - 2 * x
             spacing: 14
 
             Label {
@@ -62,6 +62,7 @@ Item {
                 text: qsTr("Connect to your music server")
                 color: theme.text
                 wrapMode: Text.WordWrap
+                visible: !theme.phone  // its header says where you are
                 font.pixelSize: theme.px(22)
                 font.weight: Font.DemiBold
             }
@@ -78,7 +79,9 @@ Item {
                         objectName: "kind_" + modelData.k
                         text: modelData.label
                         own: false  // server names keep their case
-                        filled: page.kind === modelData.k
+                        // the phone: one filled button to a page, the one that signs in
+                        filled: page.kind === modelData.k && !theme.phone
+                        picked: page.kind === modelData.k
                         onClicked: page.kind = modelData.k
                     }
                 }
@@ -86,15 +89,15 @@ Item {
 
             component Field: TextField {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 48
+                Layout.preferredHeight: theme.phone ? 44 : 48
                 color: theme.text
                 placeholderTextColor: theme.terminal ? theme.textDim : theme.textFaint
                 font.pixelSize: theme.px(16)
                 leftPadding: 16
                 background: Rectangle {
-                    radius: theme.terminal ? 0 : 12
-                    color: theme.terminal ? theme.background : theme.surface
-                    border.width: theme.terminal ? 1 : 0
+                    radius: theme.phone ? theme.radiusBar : theme.terminal ? 0 : 12
+                    color: theme.phone && theme.layered ? theme.raised : theme.terminal ? theme.background : theme.surface
+                    border.width: theme.phone ? (parent.activeFocus ? 1 : theme.outline) : theme.terminal ? 1 : 0
                     border.color: parent.activeFocus ? theme.accent : theme.line
                 }
             }

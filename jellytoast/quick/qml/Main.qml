@@ -37,13 +37,13 @@ ApplicationWindow {
     // ── sections ──
     readonly property var sections: [
         { key: "home", label: qsTr("Home"), icon: "home" },
-        { key: "album", label: qsTr("Albums"), icon: "grid" },
+        { key: "album", label: qsTr("Albums"), icon: "grid", phoneIcon: "album" },
         { key: "artist", label: qsTr("Artists"), icon: "user" },
-        { key: "playlist", label: qsTr("Playlists"), icon: "list" },
+        { key: "playlist", label: qsTr("Playlists"), icon: "list", phoneIcon: "playlist" },
         { key: "song", label: qsTr("Songs"), icon: "music_note" },
-        { key: "genre", label: qsTr("Genres"), icon: "sort" },
-        { key: "favorite", label: qsTr("Favorites"), icon: "favorite_outline" },
-        { key: "radio", label: qsTr("Radio"), icon: "volume" },
+        { key: "genre", label: qsTr("Genres"), icon: "sort", phoneIcon: "genre" },
+        { key: "favorite", label: qsTr("Favorites"), icon: "favorite_outline", gap: true },
+        { key: "radio", label: qsTr("Radio"), icon: "volume", phoneIcon: "radio" },
         { key: "download", label: qsTr("Downloads"), icon: "download" }
     ]
     property string section: "album"
@@ -94,10 +94,32 @@ ApplicationWindow {
     readonly property bool onSearchPage: stack.currentItem ? stack.currentItem.objectName === "searchPage" : false
 
     function openSearch() {
+        nowPlaying.close()
         if (!win.onSearchPage)
             stack.push(searchPage)
         if (theme.terminal && termNav.item)
             termNav.item.focusField()
+    }
+
+    // ── on the phone (theme.phone): what its header and bar show ──
+    readonly property var page: stack.currentItem
+    // Your own places in lowercase; an album's or artist's name as written.
+    readonly property string headTitle: {
+        var sec = win.sections.find(s => s.key === win.section)
+        if (!page)
+            return ""
+        if (stack.depth > 1 && page.album && page.album.name)
+            return page.album.name
+        if (stack.depth > 1)
+            return page.titleAsWritten === true ? page.title : String(page.title || "").toLowerCase()
+        return String(page.title || (sec ? sec.label : "")).toLowerCase()
+    }
+    // One value: what it's doing, else that you're offline, else how many.
+    readonly property string headValue: page && page.loading === true ? qsTr("loading…")
+        : prefs.offlineMode && session.signedIn && !(page && page.objectName === "settingsPage") ? qsTr("offline")
+        : page && page.headValue ? page.headValue : ""
+    function showOptions() {
+        optionsSheet.show(page && page.lib ? page.lib : null, page && page.title ? page.title : "")
     }
 
     // ── the terminal look's chrome (JT_LOOK=terminal) ──
@@ -156,7 +178,8 @@ ApplicationWindow {
 
     // The Back key: what the phone's edge swipe presses (Plasma Mobile's
     // back gesture). The newest popup closes, else win.back(). At the first
-    // page it does nothing; it never closes the window.
+    // page it does nothing — on the phone it opens the sidebar, as in its
+    // other apps; it never closes the window.
     function backKey() {
         // (Drop any that closed without saying so, or were destroyed.)
         win.openPopups = win.openPopups.filter(p => p && p.opened)
@@ -164,14 +187,20 @@ ApplicationWindow {
             win.openPopups[win.openPopups.length - 1].close()
             return true
         }
-        return win.back()
+        return win.back() || win.openPlaces()
+    }
+    function openPlaces() {
+        if (!theme.phone || !session.signedIn)
+            return false
+        win.sectionSheet.open()
+        return true
     }
 
     // Esc: popups close on it themselves (closePolicy), and a modal popup
     // blocks this window-wide shortcut while it's up.
     Shortcut {
         sequences: ["Esc"]
-        onActivated: win.back()
+        onActivated: win.back() || win.openPlaces()
     }
     // Back is one shortcut for the whole app, and application-wide so a
     // modal popup doesn't block it: two shortcuts on one key are ambiguous to
@@ -307,11 +336,20 @@ ApplicationWindow {
             }
         }
 
+        PhoneHeader {
+            objectName: "phoneHeader"
+            width: parent.width
+            height: visible ? implicitHeight : 0
+            visible: theme.phone
+            title: win.headTitle
+            value: win.headValue
+        }
+
         Rectangle {
             objectName: "offlineBanner"
             width: parent.width
             height: visible ? 30 : 0
-            visible: prefs.offlineMode && session.signedIn
+            visible: prefs.offlineMode && session.signedIn && !theme.phone  // the phone: the header's value
             color: "transparent"
             Label {
                 anchors.centerIn: parent
@@ -346,7 +384,7 @@ ApplicationWindow {
 
             pushEnter: Transition {
                 ParallelAnimation {
-                    NumberAnimation { property: "x"; from: stack.width * 0.3; to: 0; duration: 220; easing.type: Easing.OutCubic }
+                    NumberAnimation { property: "x"; from: stack.width * 0.3; to: 0; duration: theme.slow; easing.type: Easing.OutCubic }
                     NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 160 }
                 }
             }
@@ -406,8 +444,24 @@ ApplicationWindow {
             behind: theme.terminal ? stack : null
             tintOpacity: 0.5
         }
-        Column {
+        // Under Now Playing the ground runs on beneath the floating bar (the
+        // page's tiles showed there).
+        Rectangle {
+            visible: theme.layered && nowPlaying.shown
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            height: bottomArea.height + theme.floatFoot
+            z: 1
+            color: theme.background
+        }
+        // A Flow: one under the other, but side by side on a phone that lies
+        // sideways, where two bars and the header left the page half its height.
+        Flow {
             id: bottomArea
+            readonly property bool abreast: theme.phone && win.width > win.height && win.width >= 560
+            readonly property bool pair: abreast && termMini.visible && termNav.visible
+            readonly property real cellWidth: pair ? Math.floor((width - spacing) / 2) : width
             objectName: "bottomArea"
             z: 2
             anchors.left: parent.left
@@ -417,24 +471,46 @@ ApplicationWindow {
             anchors.leftMargin: theme.floatInset
             anchors.rightMargin: theme.floatInset
             anchors.bottomMargin: theme.floatFoot
-            spacing: theme.layered ? 8 : 0
+            spacing: theme.phone && theme.layered ? 6 : theme.layered ? 8 : 0
             visible: theme.terminal
             Loader {
+                id: termMini
                 objectName: "termMini"
-                width: parent.width
+                width: bottomArea.cellWidth
                 active: theme.terminal && player.hasTrack && !nowPlaying.shown
                 visible: active
-                height: active ? 92 : 0
-                sourceComponent: TerminalMini { frostBehind: stack; onOpen: nowPlaying.open() }
+                height: active ? (bottomArea.pair ? termNav.height : theme.phone ? 56 : 92) : 0
+                sourceComponent: theme.phone ? phoneMini : blockMini
+                Component { id: phoneMini; PhoneStrip { onOpen: nowPlaying.open() } }
+                Component { id: blockMini; TerminalMini { frostBehind: stack; onOpen: nowPlaying.open() } }
             }
             Loader {
                 id: termNav
                 objectName: "termNav"
-                width: parent.width
+                width: bottomArea.cellWidth
                 active: theme.terminal && session.signedIn
-                visible: active
+                visible: active && height > 0
                 height: active && item ? item.implicitHeight : 0
-                sourceComponent: TerminalNav {
+                sourceComponent: theme.phone ? phoneNav : blockNav
+                Component { id: phoneNav; PhoneBar {
+                    objectName: "promptBar"
+                    frostBehind: nowPlaying.shown ? null : stack
+                    readonly property bool plain: win.page !== null && win.page.barless === true  // settings: nothing to do there
+                    canBack: !theme.backSwipe && (stack.depth > 1 || nowPlaying.shown)
+                    canMenu: (!theme.backSwipe || bottomArea.abreast) && stack.depth <= 1 && !nowPlaying.shown
+                    canSearch: !nowPlaying.shown && !plain
+                    canMore: nowPlaying.shown || !plain
+                    searching: win.onSearchPage && !nowPlaying.shown
+                    actions: nowPlaying.shown ? nowPlaying.barActions : win.page && win.page.barActions ? win.page.barActions : []
+                    primary: !nowPlaying.shown && win.page && win.page.barPrimary ? win.page.barPrimary : null
+                    onBack: win.back()
+                    onNav: win.openPlaces()
+                    onSearch: win.openSearch()
+                    onEdited: text => win.termSearch(text)
+                    onSubmitted: text => win.termSearch(text)
+                    onMore: nowPlaying.shown ? nowPlaying.openMore() : win.showOptions()
+                } }
+                Component { id: blockNav; TerminalNav {
                     objectName: "promptBar"
                     frostBehind: stack
                     section: (win.sections.find(s => s.key === win.section) || { label: win.section }).label.toLowerCase()
@@ -450,10 +526,9 @@ ApplicationWindow {
                         if (nowPlaying.shown)
                             nowPlaying.openMore()  // the track's menu
                         else
-                            optionsSheet.show(stack.currentItem && stack.currentItem.lib ? stack.currentItem.lib : null,
-                                              stack.currentItem && stack.currentItem.title ? stack.currentItem.title : "")
+                            win.showOptions()
                     }
-                }
+                } }
             }
         }
     }
@@ -507,8 +582,10 @@ ApplicationWindow {
         width: win.width
         // Terminal look: Now Playing lives between the prompt bar and the
         // tab strip (both stay, the mini block hides), like the mock.
-        height: theme.terminal ? win.height - topArea.height - bottomArea.height - theme.floatFoot : win.height
-        y: shown ? dragOffset + (theme.terminal ? topArea.height : 0) : win.height
+        // (the phone: up to the top, over the header, as its other players)
+        readonly property real topGap: theme.terminal && !theme.phone ? topArea.height : 0
+        height: theme.terminal ? win.height - topGap - bottomArea.height - theme.floatFoot : win.height
+        y: shown ? dragOffset + topGap : win.height
         z: 10
         layer.enabled: win.frost && shown  // its sheets sample it (one quad)
         onOpenCast: castSheet.open()
@@ -526,10 +603,17 @@ ApplicationWindow {
 
     // The section picker ("Albums ⌄"): a menu dropping from the top bar
     // under the terminal look, the bottom sheet under the classic one.
-    readonly property var sectionSheet: theme.terminal ? navMenu : classicSectionSheet
+    readonly property var sectionSheet: theme.phone ? sidebar : theme.terminal ? navMenu : classicSectionSheet
+    PhoneSidebar {
+        id: sidebar
+        objectName: theme.phone ? "sectionSheet" : ""
+        sections: win.sections
+        current: stack.depth > 1 && win.onSearchPage ? "" : win.section
+        onPicked: key => { if (key !== win.section || stack.depth > 1 || nowPlaying.shown) win.showSection(key) }
+    }
     NavMenu {
         id: navMenu
-        objectName: theme.terminal ? "sectionSheet" : ""
+        objectName: theme.terminal && !theme.phone ? "sectionSheet" : ""
         sections: win.sections
         current: win.section
         onAboutToShow: barTop = termNav.mapToItem(null, 0, 0).y
@@ -597,9 +681,6 @@ ApplicationWindow {
     AppDialog {
         id: castFailed
         objectName: "castFailed"
-        anchors.centerIn: parent
-        width: Math.min(parent.width - 32, 420)
-        modal: true
         title: qsTr("Cast failed")
         standardButtons: Dialog.Ok
         property alias text: castFailedText.text
@@ -628,27 +709,34 @@ ApplicationWindow {
         }
         z: 20
         anchors.horizontalCenter: parent.horizontalCenter
-        y: parent.height - (theme.terminal ? bottomArea.height + theme.floatFoot + 8 : 76) - 64
-        width: toastLabel.implicitWidth + 32
+        y: theme.phone ? parent.height - bottomArea.height - theme.floatFoot - (theme.layered ? 6 : 0) - height
+            : parent.height - (theme.terminal ? bottomArea.height + theme.floatFoot + 8 : 76) - 64
+        // The phone: a card over the bar, as wide as it (its DESIGN.md, Toast).
+        width: theme.phone ? parent.width - 2 * theme.floatInset : toastLabel.implicitWidth + 32
         height: 40
         // Terminal look: a boxed pane like any other (panel fill, 1 px line);
         // the layered feel: a capsule, floating like the bar.
-        radius: theme.terminal && !theme.layered ? 0 : 20
-        color: theme.terminal ? theme.panel : theme.text
-        border.width: theme.terminal ? 1 : 0
+        radius: theme.phone ? (theme.layered ? theme.radiusLarge / 2 : 0) : theme.terminal && !theme.layered ? 0 : 20
+        color: theme.phone ? theme.raised : theme.terminal ? theme.panel : theme.text
+        border.width: theme.phone ? theme.outline : theme.terminal ? 1 : 0
         border.color: theme.line
         opacity: 0
         visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: 180 } }
         Label {
             id: toastLabel
-            anchors.centerIn: parent
+            anchors.centerIn: theme.phone ? undefined : parent
+            x: theme.phone ? 12 : 0
+            width: theme.phone ? parent.width - 24 : implicitWidth
+            height: theme.phone ? parent.height : implicitHeight
+            verticalAlignment: Text.AlignVCenter
+            elide: theme.phone ? Text.ElideRight : Text.ElideNone
             color: theme.terminal ? theme.text : theme.background
             font.capitalization: theme.terminal ? Font.AllLowercase : Font.MixedCase
             font.pixelSize: theme.px(14)
-            font.weight: Font.Medium
+            font.weight: theme.phone ? Font.Normal : Font.Medium
         }
-        Timer { id: toastTimer; interval: 1800; onTriggered: toast.opacity = 0 }
+        Timer { id: toastTimer; interval: theme.phone ? 4000 : 1800; onTriggered: toast.opacity = 0 }
     }
     Connections {
         target: actions

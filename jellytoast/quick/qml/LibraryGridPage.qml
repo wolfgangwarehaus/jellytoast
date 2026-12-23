@@ -36,11 +36,24 @@ Item {
     readonly property bool scrubbable: (kind === "album" || kind === "artist") && session.signedIn
     signal openItem(string kind, var item)
 
-    readonly property int gutter: 12
+    // The phone: how many in its header, an artist's actions in its bar.
+    readonly property bool titleAsWritten: parentId !== ""
+    readonly property string headValue: lib.complete && lib.count > 0 ? String(lib.count) : ""  // part of a list is no count
+    readonly property var barActions: kind !== "artistAlbums" || lib.count === 0 ? [] : [
+        { name: "artistShuffle", icon: "shuffle", text: qsTr("Shuffle"),
+          run: () => actions.run("artist", page.parentId, page.title, "shuffle") }
+    ]
+    readonly property var barPrimary: kind !== "artistAlbums" || lib.count === 0 ? null
+        : ({ name: "artistPlay", text: qsTr("play"),
+             run: () => actions.run("artist", page.parentId, page.title, "play") })
+    // Inside a block's frame (the terminal look), or scrolling under the bars.
+    readonly property bool boxed: theme.terminal && !theme.phone
+
+    readonly property int gutter: theme.phone ? Math.max(6, theme.listInset - 6) : 12
     // By width, and never so few that a tile is taller than ~¾ of the page:
     // in landscape three 250 px tiles left every title below the fold.
     readonly property int columns: Math.max(2, Math.floor(width / 200),
-                                            Math.ceil((width - 2 * gutter) / Math.max(120, height * 0.75)))
+                                            Math.ceil((width - 2 * gutter) / Math.max(120, (theme.phone ? height - insetTop - insetBottom : height) * 0.75)))
     readonly property string itemKind: kind === "artist" ? "artist" : kind === "playlist" ? "playlist" : "album"
 
     LibraryModel { id: own; kind: page.kind; parentId: page.parentId }
@@ -61,7 +74,7 @@ Item {
     Panel {
         objectName: "libraryPanel"
         // the layered feel: no frame, the tiles and rows lie on the ground
-        visible: theme.terminal && !theme.layered && session.signedIn
+        visible: page.boxed && !theme.layered && session.signedIn
         anchors.fill: parent
         // Joined to the chrome (shares the prompt bar's / mini's line).
         anchors.topMargin: page.edgeTop
@@ -71,9 +84,9 @@ Item {
     // Where the content goes under the look: inside that block's frame.
     readonly property real edgeTop: page.insetTop > 0 ? page.insetTop - 1 : 0
     readonly property real edgeBottom: page.insetBottom > 0 ? page.insetBottom - 1 : 0
-    readonly property real frameTop: theme.terminal ? page.edgeTop + 1 + 8 : 0
-    readonly property real frameBottom: theme.terminal ? page.edgeBottom + 1 : 0
-    readonly property real frameSide: theme.terminal ? 1 : 0
+    readonly property real frameTop: boxed ? page.edgeTop + 1 + 8 : 0
+    readonly property real frameBottom: boxed ? page.edgeBottom + 1 : 0
+    readonly property real frameSide: boxed ? 1 : 0
 
     GridView {
         id: grid
@@ -87,7 +100,7 @@ Item {
         // Not clipped: the artist header's backdrop reaches past the gutters
         // to the screen edges (the page area clips). Clipped inside the
         // terminal look's block.
-        clip: theme.terminal
+        clip: page.boxed
         model: visible ? page.lib : null
         cellWidth: width / page.columns
         cellHeight: cellWidth + (page.round ? 34 : 46)
@@ -97,8 +110,8 @@ Item {
         flickDeceleration: theme.scrollDeceleration
         pressDelay: 100  // a scroll that starts at once never "presses" the item under it
         reuseItems: true
-        topMargin: theme.terminal ? 4 : page.insetTop
-        bottomMargin: theme.terminal ? 4 : 8 + page.insetBottom
+        topMargin: page.boxed ? 4 : page.insetTop + (theme.phone ? 4 : 0)
+        bottomMargin: page.boxed ? 4 : 8 + page.insetBottom
 
         // An artist with nothing to play gets no Play / Shuffle (they did
         // nothing over "Nothing here yet"); kept while loading so the page
@@ -170,7 +183,7 @@ Item {
             height: page.lib.loading ? 56 : 0
             BusyIndicator {
                 anchors.centerIn: parent
-                running: page.lib.loading
+                running: page.lib.loading && !theme.phone  // the phone: its header says so
                 visible: running
             }
         }
@@ -180,9 +193,19 @@ Item {
         id: favHeader
         Item {
             width: grid.width
-            height: 64
+            height: theme.phone ? theme.pitch + 8 : 64
+            SheetRow {  // the phone: a row like its other lists'
+                objectName: theme.phone ? "likedSongs" : ""
+                visible: theme.phone
+                x: 6
+                width: parent.width - 12
+                iconName: "forward"
+                text: qsTr("Liked songs")
+                onClicked: page.openItem("likedSongs", {})
+            }
             PillButton {
-                objectName: "likedSongs"
+                visible: !theme.phone
+                objectName: theme.phone ? "" : "likedSongs"
                 anchors.centerIn: parent
                 iconName: "favorite_filled"
                 text: qsTr("Liked songs")
@@ -199,11 +222,11 @@ Item {
         // up under the frosted top bar), then Play / Shuffle.
         Item {
             width: grid.width
-            height: page.cover !== "" ? 196 : 64
+            height: theme.phone ? (page.cover !== "" ? 136 : 0) : page.cover !== "" ? 196 : 64
             ToneBackdrop {
                 objectName: "artistBackdrop"
                 anchors.fill: parent
-                anchors.topMargin: -page.insetTop
+                anchors.topMargin: -grid.topMargin
                 anchors.leftMargin: -page.gutter
                 anchors.rightMargin: -page.gutter
                 source: page.cover
@@ -236,13 +259,13 @@ Item {
                     onClicked: actions.run("artist", page.parentId, page.title, "shuffle")
                 }
                 SquareButton {
-                    visible: theme.terminal
+                    visible: page.boxed
                     width: 140
                     iconName: "play"; text: qsTr("play"); filled: true
                     onClicked: actions.run("artist", page.parentId, page.title, "play")
                 }
                 SquareButton {
-                    visible: theme.terminal
+                    visible: page.boxed
                     width: 140
                     iconName: "shuffle"; text: qsTr("shuffle")
                     onClicked: actions.run("artist", page.parentId, page.title, "shuffle")
@@ -261,8 +284,8 @@ Item {
         anchors.rightMargin: page.frameSide
         visible: session.signedIn && page.listMode
         clip: true
-        topMargin: theme.terminal ? 4 : page.insetTop
-        bottomMargin: theme.terminal ? 4 : page.insetBottom
+        topMargin: page.boxed ? 4 : page.insetTop + (theme.phone ? 8 : 0)
+        bottomMargin: page.boxed ? 4 : page.insetBottom + (theme.phone ? 8 : 0)
         model: visible ? page.lib : null
         boundsBehavior: Flickable.DragAndOvershootBounds
         maximumFlickVelocity: theme.scrollMaxVelocity
@@ -282,9 +305,9 @@ Item {
             height: 68
             focusPolicy: Qt.NoFocus
             hoverEnabled: false
-            leftPadding: 12
-            rightPadding: 16
-            background: Rectangle { color: theme.text; opacity: lrow.pressed ? 0.08 : 0 }
+            leftPadding: theme.phone ? theme.listInset : 12
+            rightPadding: theme.phone ? theme.listInset : 16
+            background: Rectangle { color: theme.phone ? theme.raised : theme.text; opacity: lrow.pressed ? (theme.phone ? 1 : 0.08) : 0 }
             RowRule {}
             function info() {
                 return { kind: page.itemKind, id: lrow.itemId, name: lrow.name, artist: lrow.subtitle,
@@ -313,7 +336,7 @@ Item {
                         color: theme.text
                         elide: page.titleElide
                         font.pixelSize: theme.px(15)
-                        font.weight: Font.Medium
+                        font.weight: theme.phone ? Font.Normal : Font.Medium
                     }
                     Label {
                         width: parent.width
@@ -328,7 +351,7 @@ Item {
         footer: Item {
             width: rows.width
             height: page.lib.loading ? 56 : 0
-            BusyIndicator { anchors.centerIn: parent; running: page.lib.loading; visible: running }
+            BusyIndicator { anchors.centerIn: parent; running: page.lib.loading && !theme.phone; visible: running }
         }
     }
 
@@ -336,8 +359,8 @@ Item {
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-        anchors.topMargin: 4 + (theme.terminal ? page.frameTop : page.insetTop)
-        anchors.bottomMargin: 4 + (theme.terminal ? page.frameBottom : page.insetBottom)
+        anchors.topMargin: 4 + (page.boxed ? page.frameTop : page.insetTop)
+        anchors.bottomMargin: 4 + (page.boxed ? page.frameBottom : page.insetBottom)
         // Centred in the gap right of the art: grid gutter + tile padding
         // (plus the block's frame under the terminal look).
         inset: (page.gutter + 6) / 2 + page.frameSide

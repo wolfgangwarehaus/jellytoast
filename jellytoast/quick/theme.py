@@ -3,12 +3,16 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
+
 from PySide6.QtCore import Property, QObject, Signal, Slot
 from PySide6.QtGui import QColor
 
 from jellytoast import look as _look
 from jellytoast import ui_helpers as _u
 from jellytoast.glyphs import GLYPHS as _GLYPHS
+from jellytoast.glyphs import NERD as _NERD
+from jellytoast.glyphs import NERD_FAMILIES as _NERD_FAMILIES
 from jellytoast.player_state import PlayerBus
 
 
@@ -130,6 +134,13 @@ def _memo(fn, role: str = "", phone: str = ""):
         return memo[key]
 
     return get
+
+
+@lru_cache(maxsize=1)
+def _back_swipe() -> bool:
+    from jellytoast import look_follow
+
+    return look_follow.back_swipe()
 
 
 class Theme(QObject):
@@ -343,17 +354,95 @@ class Theme(QObject):
         if self._layered():
             return int(min(self._feel_num("radius_large", 0), round(size / 3)))
         return self._radius()
+
+    # ── The phone's own controls (sizzlin-fajita's DESIGN.md, 2026-12-22) ──
+    # While the terminal look follows a phone theme that brings its tokens,
+    # jellytoast is one of the phone's apps: a read-only header, a bar of
+    # glyph buttons with the page's one action at its right end, the places in
+    # a sidebar, sheets with their glyphs at the right, `on` / `off`, dot
+    # meters. In both of the phone's feels. Everywhere else (no phone theme,
+    # an older fajita-look) the terminal look draws its characters as before.
+    def _kit(self) -> dict:
+        return self._phone()["look"].get("kit") or {}
+
+    def _is_phone(self) -> bool:
+        return _look.terminal() and bool(self._kit())
+
+    def _nerd_family(self) -> str:
+        """The installed font with the phone's glyphs; "" without one (the
+        app's own icons stand in)."""
+        if not self._is_phone():
+            return ""
+        memo = self._memo
+        if "_nerd" not in memo:
+            from PySide6.QtGui import QFontDatabase
+
+            memo["_nerd"] = next((f for f in _NERD_FAMILIES if QFontDatabase.hasFamily(f)), "")
+        return memo["_nerd"]
+
+    def _role(self, name: str, fallback: QColor) -> QColor:
+        c = self._phone()["roles"].get(name)
+        return QColor(c) if c and self._is_phone() else fallback
+
+    def _side_press(self) -> QColor:
+        return _over(_with_alpha(self.text, 0.08), self.side)
+
+    def _scrim(self) -> QColor:
+        if self._is_phone():
+            return _with_alpha(self._bg_now(), float(self._kit().get("scrim", 0.7)))
+        return QColor(0, 0, 0, 128)
+
+    def _bg_now(self) -> QColor:
+        """The ground as shown (``background``: the phone theme's while following it)."""
+        return QColor(self.background)
+
+    def _step(self, key: str, default: float) -> int:
+        """A type size in px: a step of the phone's body size (pt at 96 dpi)."""
+        kit = self._kit()
+        body = float(kit.get("font_size", 9)) * 96 / 72
+        return max(8, round(body * (float(kit.get(key, default)) if key else 1.0)))
+
+    phone = Property(bool, _is_phone, notify=changed)
+    # the edge swipe goes back here: no back button, no button for the sidebar
+    backSwipe = Property(bool, lambda self: self._is_phone() and _back_swipe(), notify=changed)
+    glyphFamily = Property(str, _nerd_family, notify=changed)
+    nerd = Property("QVariantMap", lambda self: _NERD if self._nerd_family() else {}, notify=changed)
+    side = Property(QColor, _memo(lambda self: self._role("side", self.panel)), notify=changed)
+    sidePress = Property(QColor, _memo(_side_press), notify=changed)
+    # a meter's value: brighter than its fill; its buffered part; the caret
+    accentBright = Property(
+        QColor, _memo(lambda self: self._role("accent_bright", _mix(self.accent, self.text, 0.35))), notify=changed
+    )
+    cursor = Property(QColor, _memo(lambda self: self._role("cursor", self.accent)), notify=changed)
+    selection = Property(QColor, _memo(lambda self: self._role("selection_bg", self.accent)), notify=changed)
+    selectionText = Property(QColor, _memo(lambda self: self._role("selection_fg", self.onAccent)), notify=changed)
+    # what darkens the page behind a sheet
+    scrim = Property(QColor, _memo(_scrim), notify=changed)
+    # one row; a press or what goes away; a sheet or the sidebar coming in
+    # where a page's words start: the floating bars' inset and their own 12 px
+    listInset = Property(int, lambda self: (22 if self.layered else 12) if self._is_phone() else 0, notify=changed)
+    pitch = Property(int, lambda self: round(self._kit().get("pitch", 40)), notify=changed)
+    quick = Property(int, lambda self: round(self._kit().get("quick", 120)), notify=changed)
+    slow = Property(int, lambda self: round(self._kit().get("slow", 220)), notify=changed)
+
     # Classic look: one type scale, phone values (desktop's design_tokens
     # scale, one step up): display 28 · title 22 · heading 18 · body 14 ·
     # caption 13 · label 12. The terminal look has TWO sizes only — text (14)
-    # and small (12); hierarchy comes from weight and colour, not size.
-    sizeDisplay = Property(int, lambda self: 14 if _look.terminal() else 28, constant=True)
-    sizeTitle = Property(int, lambda self: 14 if _look.terminal() else 22, constant=True)
-    sizeHeading = Property(int, lambda self: 14 if _look.terminal() else 18, constant=True)
-    sizeBody = Property(int, lambda self: 14, constant=True)
+    # and small (12); hierarchy comes from weight and colour, not size. As one
+    # of the phone's apps it takes the phone's body size and its steps.
+    def _size(self, step: str, factor: float, classic: int, terminal: int) -> int:
+        if self._is_phone():
+            return self._step(step, factor)
+        return terminal if _look.terminal() else classic
+
+    sizeDisplay = Property(int, lambda self: self._size("type_title", 1.6, 28, 14), notify=changed)
+    sizeTitle = Property(int, lambda self: self._size("type_title", 1.6, 22, 14), notify=changed)
+    sizeHeading = Property(int, lambda self: self._size("type_heading", 1.25, 18, 14), notify=changed)
+    sizeBody = Property(int, lambda self: self._size("", 1.0, 14, 14), notify=changed)
+    sizeCaption = Property(int, lambda self: self._size("type_label", 0.9, 13, 12), notify=changed)
+    sizeLabel = Property(int, lambda self: self._size("type_label", 0.9, 12, 12), notify=changed)
+    sizeGlyph = Property(int, lambda self: self._size("type_glyph", 1.4, 20, 14), notify=changed)
     glyphs = Property("QVariantMap", lambda self: _GLYPHS, constant=True)
-    sizeCaption = Property(int, lambda self: 12 if _look.terminal() else 13, constant=True)
-    sizeLabel = Property(int, lambda self: 12, constant=True)
 
     @Slot(int, result=int)
     def px(self, n: int) -> int:
@@ -361,7 +450,8 @@ class Theme(QObject):
         (>= 13 → text, below → small); unchanged in the classic look."""
         if not _look.terminal():
             return n
-        return 14 if n >= 13 else 12
+        return self.sizeBody if n >= 13 else self.sizeLabel
+
     def _surface(self) -> QColor:
         """Sheets / placeholders: the popup fill laid over the background —
         always opaque (some themes' fill is translucent glass, which let

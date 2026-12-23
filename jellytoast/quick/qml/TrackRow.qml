@@ -24,8 +24,8 @@ SwipeDelegate {
     focusPolicy: Qt.NoFocus
     hoverEnabled: false
     padding: 0
-    leftPadding: 12
-    rightPadding: 16
+    leftPadding: theme.phone ? theme.listInset : 12
+    rightPadding: theme.phone ? theme.listInset : 16
 
     background: Rectangle {
         // The page's ground (opaque: it covers the swipe-to-queue strip).
@@ -33,8 +33,8 @@ SwipeDelegate {
         color: theme.background
         Rectangle {
             anchors.fill: parent
-            color: theme.text
-            opacity: row.pressed ? 0.08 : 0
+            color: theme.phone ? theme.raised : theme.text
+            opacity: row.pressed ? (theme.phone ? 1 : 0.08) : 0
         }
     }
 
@@ -48,7 +48,7 @@ SwipeDelegate {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 8
             Icon { name: "queue"; tint: theme.onAccent; size: 20; anchors.verticalCenter: parent.verticalCenter }
-            Label { text: qsTr("Add to queue"); color: theme.onAccent; font.pixelSize: theme.px(14); font.weight: Font.DemiBold }
+            Label { text: qsTr("Add to queue"); color: theme.onAccent; font.pixelSize: theme.px(14); font.weight: theme.phone ? Font.Normal : Font.DemiBold; font.capitalization: theme.phone ? Font.AllLowercase : Font.MixedCase }
         }
     }
     swipe.onCompleted: {
@@ -74,7 +74,8 @@ SwipeDelegate {
                 source: row.cover
             }
             Label {
-                anchors.centerIn: parent
+                anchors.centerIn: theme.phone ? undefined : parent
+                anchors.verticalCenter: parent.verticalCenter  // the phone: from the words' edge
                 visible: !row.showCover && !row.current
                 // Zero-padded under the look: `01` lines up like a tracker.
                 text: row.number > 0 ? (theme.terminal ? ("0" + row.number).slice(-2) : row.number) : ""

@@ -18,7 +18,7 @@ Item {
         anchors.centerIn: parent
         visible: list.count === 0
         color: theme.textDim
-        text: qsTr("The queue is empty")
+        text: theme.phone ? qsTr("nothing in the queue") : qsTr("The queue is empty")
         font.capitalization: theme.terminal ? Font.AllLowercase : Font.MixedCase
     }
     // Drag-to-reorder state (one row at a time).
@@ -65,7 +65,8 @@ Item {
             swipe.enabled: root.dragFrom < 0
             focusPolicy: Qt.NoFocus
             hoverEnabled: false
-            opacity: index < queue.current ? 0.5 : 1
+            readonly property bool past: index < queue.current
+            opacity: past && !theme.phone ? 0.5 : 1  // the phone: a fainter colour instead
             // Clear, so the queue sits on the same backdrop as the cover and
             // lyrics; filled only to cover the red Remove while swiping or
             // the rows under a lifted one.
@@ -75,11 +76,11 @@ Item {
                     color: theme.background
                     visible: qrow.swipe.position !== 0 || qrow.lifted
                 }
-                Rectangle { anchors.fill: parent; color: theme.text; opacity: qrow.pressed ? 0.08 : 0 }
+                Rectangle { anchors.fill: parent; color: theme.phone ? theme.raised : theme.text; opacity: qrow.pressed ? (theme.phone ? 1 : 0.08) : 0 }
             }
             onClicked: queue.jump(index)
             onPressAndHold: root.pressAndHeld()
-            RowRule {}
+            RowRule { phoneInset: root.inset }
             swipe.right: Rectangle {
                 width: parent.width; height: parent.height
                 color: theme.danger
@@ -99,15 +100,15 @@ Item {
                     Label {
                         Layout.fillWidth: true
                         text: qrow.name
-                        color: qrow.current ? theme.accent : theme.text
+                        color: qrow.current ? theme.accent : qrow.past && theme.phone ? theme.textDim : theme.text
                         elide: Text.ElideRight
                         font.pixelSize: theme.px(15)
-                        font.weight: qrow.current ? Font.DemiBold : Font.Normal
+                        font.weight: qrow.current && !theme.phone ? Font.DemiBold : Font.Normal
                     }
                     Label {
                         Layout.fillWidth: true
                         text: qrow.artist
-                        color: theme.textDim
+                        color: qrow.past && theme.phone ? theme.textFaint : theme.textDim
                         elide: Text.ElideRight
                         font.pixelSize: theme.px(12)
                     }
@@ -127,6 +128,7 @@ Item {
                     Icon {
                         anchors.centerIn: parent
                         name: "menu"
+                        phoneName: "gripper"
                         tint: qrow.lifted ? theme.accent : theme.textDim
                         size: 20
                     }

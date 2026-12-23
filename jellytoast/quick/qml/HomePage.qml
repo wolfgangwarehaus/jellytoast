@@ -37,11 +37,11 @@ Item {
     Flickable {
         id: flick
         anchors.fill: parent
-        anchors.topMargin: theme.terminal ? frame.contentTop : 0
-        anchors.bottomMargin: theme.terminal ? frame.contentBottom : 0
+        anchors.topMargin: frame.contentTop
+        anchors.bottomMargin: frame.contentBottom
         anchors.leftMargin: frame.contentSide
         anchors.rightMargin: frame.contentSide
-        contentHeight: theme.terminal ? col.implicitHeight + 12
+        contentHeight: frame.boxed ? col.implicitHeight + 12
                                       : page.insetTop + col.implicitHeight + 24 + page.insetBottom
         boundsBehavior: Flickable.DragAndOvershootBounds
         maximumFlickVelocity: theme.scrollMaxVelocity
@@ -51,7 +51,7 @@ Item {
 
         Column {
             id: col
-            y: theme.terminal ? 0 : page.insetTop
+            y: frame.boxed ? 0 : page.insetTop
             width: flick.width
             spacing: theme.terminal ? 4 : 8
             topPadding: 4
@@ -209,7 +209,7 @@ Item {
                                     color: theme.text
                                     elide: Text.ElideRight
                                     font.pixelSize: theme.px(13)
-                                    font.weight: Font.Medium
+                                    font.weight: theme.phone ? Font.Normal : Font.Medium
                                 }
                                 Label {
                                     width: parent.width

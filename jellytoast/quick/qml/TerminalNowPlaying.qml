@@ -34,18 +34,26 @@ Item {
     // share one height: what's left under a full-width square cover, split
     // three ways, but never less than the info needs. Landscape: the right
     // column, split three ways. The cover gets the rest.
+    // The phone: the words and the keys take what they need, the box above
+    // them (visualizer, lyrics) the rest.
     readonly property real infoNeed: infoCol.implicitHeight + 2 * infoBox.padding
+    readonly property real keysH: theme.phone ? 56 : boxH
     // The layered feel: the same split inside the 10 px margins, the panes
     // 8 px apart (gw, gh, gap); joined, the boxes overlap by their 1 px line.
     readonly property real gap: theme.layered ? 8 : 0
     readonly property real gw: width - 2 * theme.floatInset
     readonly property real gh: height - theme.floatInset - gap
-    readonly property real boxH: theme.layered
+    readonly property real infoH: theme.phone ? infoNeed : boxH
+    readonly property real boxH: theme.phone
+        ? Math.max(0, landscape ? gh - infoNeed - keysH - 2 * gap : gh - Math.min(gw, gh * 0.6) - infoNeed - keysH - 3 * gap)
+        : theme.layered
         ? (landscape ? Math.max(infoNeed, (gh - 2 * gap) / 3)
                      : Math.max(infoNeed, (gh - gw - 3 * gap) / 3))
         : (landscape ? Math.max(infoNeed, (height + 2) / 3)
                      : Math.max(infoNeed, (height - width + 2) / 3))
-    readonly property real artSide: theme.layered
+    readonly property real artSide: theme.phone
+        ? (landscape ? Math.min(gh, gw * 0.55) : Math.max(0, gh - boxH - infoNeed - keysH - 3 * gap))
+        : theme.layered
         ? (landscape ? Math.min(gh, gw * 0.55) : Math.max(0, gh - 3 * boxH - 3 * gap))
         : (landscape ? Math.min(height, width * 0.55) : Math.max(0, height - 3 * boxH + 2))
 
@@ -90,6 +98,8 @@ Item {
             Panel {
                 id: stageBox
                 objectName: "termNpStage"
+                // a window too short for it (the keyboard is up): gone, not spilling
+                visible: !theme.phone || root.surface === "queue" || root.boxH >= 48
                 padding: 8
                 Layout.row: root.landscape ? 0 : 1
                 Layout.column: root.landscape ? 1 : 0
@@ -98,13 +108,13 @@ Item {
                 Layout.fillHeight: root.surface === "queue"
                 TerminalVisualizer {
                     anchors.fill: parent
-                    anchors.topMargin: 28
+                    anchors.topMargin: theme.phone ? 0 : 28
                     visible: root.surface === "cover"
                     running: visible && root.host.shown && player.hasTrack && !player.live
                 }
                 LyricsView {
                     anchors.fill: parent
-                    anchors.topMargin: 28
+                    anchors.topMargin: theme.phone ? 0 : 28
                     active: root.surface === "lyrics" && root.host.shown
                     visible: root.surface === "lyrics"
                 }
@@ -119,8 +129,8 @@ Item {
                 // lyr ↔ vis, in the box's top-right corner.
                 AbstractButton {
                     id: lyrToggle
-                    objectName: root.surface === "lyrics" ? "termNpVis" : "termNpLyr"
-                    visible: root.surface !== "queue"
+                    objectName: theme.phone ? "" : root.surface === "lyrics" ? "termNpVis" : "termNpLyr"
+                    visible: root.surface !== "queue" && !theme.phone  // the phone: in its bar
                     anchors.top: parent.top
                     anchors.right: parent.right
                     anchors.topMargin: -8
@@ -151,8 +161,8 @@ Item {
                 Layout.row: root.landscape ? 1 : 2
                 Layout.column: root.landscape ? 1 : 0
                 Layout.fillWidth: true
-                Layout.preferredHeight: root.boxH
-                padding: 8
+                Layout.preferredHeight: root.infoH
+                padding: theme.phone ? 12 : 8
               ColumnLayout {
                 id: infoCol
                 anchors.verticalCenter: parent.verticalCenter
@@ -167,7 +177,8 @@ Item {
                     spacing: 4
                     SquareButton {
                         id: favButton
-                        objectName: "termNpFavorite"
+                        objectName: theme.phone ? "" : "termNpFavorite"
+                        visible: !theme.phone
                         Layout.preferredWidth: infoRow.sideWidth
                         Layout.preferredHeight: 44
                         iconName: player.favorite ? "favorite_filled" : "favorite_outline"
@@ -188,8 +199,8 @@ Item {
                             text: player.title
                             color: theme.text
                             elide: Text.ElideRight
-                            font.pixelSize: theme.px(18)
-                            font.weight: Font.DemiBold
+                            font.pixelSize: theme.phone ? theme.sizeHeading : theme.px(18)
+                            font.weight: theme.phone ? Font.Medium : Font.DemiBold
                         }
                         Label {
                             Layout.fillWidth: true
@@ -212,7 +223,8 @@ Item {
                     }
                     SquareButton {
                         id: queueButton
-                        objectName: "termNpQueue"
+                        objectName: theme.phone ? "" : "termNpQueue"
+                        visible: !theme.phone
                         Layout.preferredWidth: infoRow.sideWidth
                         Layout.preferredHeight: 44
                         // In the queue it says where it takes you back to.
@@ -223,21 +235,46 @@ Item {
                     }
                 }
                 // Seek: elapsed · the block meter · remaining (live radio: LIVE).
+                // The phone: the dots across, and `1:23 / 4:56` under them.
+                ColumnLayout {
+                    visible: theme.phone
+                    Layout.fillWidth: true
+                    spacing: 10
+                    BlockMeter {
+                        objectName: theme.phone ? "termNpSeek" : ""
+                        visible: !player.live
+                        Layout.fillWidth: true
+                        value: root.frac
+                        interactive: !player.live && player.duration > 0
+                        tip: f => root.fmt(f * player.duration)
+                        onPicked: f => player.seek(Math.round(f * player.duration))
+                    }
+                    Label {
+                        objectName: theme.phone ? "termNpElapsed" : ""
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignHCenter
+                        text: player.live ? qsTr("live") : root.fmt(player.position) + " / " + root.fmt(player.duration)
+                        color: player.live ? theme.accent : theme.textDim
+                        font.pixelSize: theme.sizeLabel
+                        font.features: { "tnum": 1 }
+                    }
+                }
                 RowLayout {
+                    visible: !theme.phone
                     Layout.fillWidth: true
                     Layout.leftMargin: 4
                     Layout.rightMargin: 4
                     Layout.bottomMargin: 2
                     spacing: 8
                     Label {
-                        objectName: "termNpElapsed"
+                        objectName: theme.phone ? "" : "termNpElapsed"
                         text: player.live ? "· " + qsTr("live") : root.fmt(player.position)
                         color: player.live ? theme.accent : theme.textDim
                         font.pixelSize: theme.sizeCaption
                         font.features: { "tnum": 1 }
                     }
                     BlockMeter {
-                        objectName: "termNpSeek"
+                        objectName: theme.phone ? "" : "termNpSeek"
                         Layout.fillWidth: true
                         height: 12
                         segments: 40
@@ -263,7 +300,7 @@ Item {
                 Layout.row: root.landscape ? 2 : 3
                 Layout.column: root.landscape ? 1 : 0
                 Layout.fillWidth: true
-                Layout.preferredHeight: root.boxH
+                Layout.preferredHeight: root.keysH
                 // The keys are the box: they fill it and share its outline.
                 padding: 0
                 TransportRow {

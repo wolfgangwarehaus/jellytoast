@@ -20,9 +20,9 @@ Item {
         anchors.centerIn: parent
         visible: !lyrics.loading && list.count === 0
         color: theme.textDim
-        text: qsTr("No lyrics for this song")
+        text: theme.phone ? qsTr("no lyrics for this song") : qsTr("No lyrics for this song")
     }
-    BusyIndicator { anchors.centerIn: parent; running: lyrics.loading; visible: running }
+    BusyIndicator { anchors.centerIn: parent; running: lyrics.loading && !theme.phone; visible: running }
 
     ListView {
         flickDeceleration: theme.scrollDeceleration
@@ -57,7 +57,7 @@ Item {
             color: !lyrics.synced || now ? theme.text : theme.textFaint
             // Settings → Lyrics size.
             font.pixelSize: ({ small: 18, "default": 22, large: 26, largest: 30 })[prefs.lyricsSize] || 22
-            font.weight: now ? Font.Bold : Font.DemiBold
+            font.weight: theme.phone ? Font.Medium : now ? Font.Bold : Font.DemiBold
             Behavior on color { ColorAnimation { duration: 200 } }
             TapHandler {
                 enabled: lyrics.synced
