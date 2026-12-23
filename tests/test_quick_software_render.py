@@ -13,6 +13,8 @@ import sys
 import textwrap
 from pathlib import Path
 
+import pytest
+
 QML_DIR = Path(__file__).resolve().parents[1] / "jellytoast" / "quick" / "qml"
 
 SCRIPT = textwrap.dedent(
@@ -108,6 +110,8 @@ def _probe(tmp_path, backend_env: dict) -> dict:
         env=env, capture_output=True, text=True, timeout=60,
     )
     lines = [ln for ln in out.stdout.splitlines() if ln.startswith("{")]
+    if not lines and "QRhiGles2: Failed to create context" in out.stderr:
+        pytest.skip("no OpenGL on this machine (GitHub's runners have none)")
     assert lines, out.stderr[-2000:]
     return json.loads(lines[-1])
 

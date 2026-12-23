@@ -651,10 +651,13 @@ jobs:
     # the release. Everything past the symbol scan activates only when the MAS
     # secrets exist (they do). Setup: jellytoast-ops → packaging/macos/mas/MAS_SPIKE.md.
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
-    runs-on: macos-14
+    # macos-14 was retired by GitHub (2026-11-02). The runner sets the floor, as
+    # in build-macos: the store app needs macOS 15 too.
+    runs-on: macos-15
     timeout-minutes: 50  # productbuild can hang on a keychain prompt — fail fast, never burn the 6h default
     env:
       MAS_SIGN: ${{ secrets.MAS_PROVISION_PROFILE != '' }}
+      MACOSX_DEPLOYMENT_TARGET: "15.0"
     permissions:
       contents: read
     steps:
@@ -673,6 +676,15 @@ jobs:
             JT_PIP=pip JT_PYI=pyinstaller JT_PY=python3 \
             JT_DIST=dist JT_WORK=build \
             bash packaging/macos/mas/build_mas_app.sh
+      - name: Pin the macOS floor in the bundle's Info.plist
+        # Before signing. The spec's default (12.0) would let the store offer it
+        # to a macOS the bundled libraries don't load on.
+        run: |
+          /usr/libexec/PlistBuddy -c \
+            "Set :LSMinimumSystemVersion ${MACOSX_DEPLOYMENT_TARGET}" \
+            dist/jellytoast.app/Contents/Info.plist
+          /usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' \
+            dist/jellytoast.app/Contents/Info.plist
       - name: Non-public-API symbol scan (Qt / CPython / lzma)
         run: bash packaging/macos/mas/scan_symbols.sh dist/jellytoast.app
       # --- everything below activates only once the MAS secrets exist ---

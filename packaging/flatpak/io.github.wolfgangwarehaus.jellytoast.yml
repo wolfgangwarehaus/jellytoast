@@ -136,8 +136,10 @@ modules:
     cleanup: ['*']
     sources:
       - type: git
-        url: https://invent.kde.org/frameworks/extra-cmake-modules.git
+        # KDE's GitHub mirror: invent.kde.org answers GitHub's runners with a 403.
+        url: https://github.com/KDE/extra-cmake-modules.git
         tag: v6.28.0
+        commit: 01dc9a0c05dd4851b01b93e961c9aa33b1e96056
 
   - name: kwindowsystem
     # Supplies libKF6WindowSystem.so.6 for the ctypes blur backend —
@@ -146,8 +148,9 @@ modules:
     config-opts: [-DBUILD_TESTING=OFF]
     sources:
       - type: git
-        url: https://invent.kde.org/frameworks/kwindowsystem.git
+        url: https://github.com/KDE/kwindowsystem.git
         tag: v6.28.0
+        commit: 562f64c01c07d8f1eb6b3c884006aa5b57b1f157
 
   - name: jellytoast
     buildsystem: simple

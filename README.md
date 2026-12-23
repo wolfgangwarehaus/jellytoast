@@ -50,7 +50,7 @@ Latest builds are on [**Releases**][rel].
 - **Linux phones** (Plasma Mobile, Phosh) — Nura / postmarketOS and Arch Linux ARM:
   see [Linux phones](docs/linux-phones.md)
 - **macOS**
-  - [App Store][mas]
+  - [App Store][mas] *(Apple Silicon, macOS 15+)*
   - [.dmg][dl-dmg] *(Apple Silicon, macOS 15+)*
 - **Windows**
   - [Microsoft Store][store]

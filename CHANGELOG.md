@@ -57,6 +57,8 @@ developer-facing history lives in [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
 - **Clearer when your server can't be reached.** On Linux phones, pages say so
   and offer to try again instead of looking empty.
 - **The new screens are in Spanish too.**
+- **The Mac App Store version needs macOS 15 now.** The download from GitHub
+  already did.
 
 ## [0.2.5] — 2026-10-28
 

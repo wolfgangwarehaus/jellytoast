@@ -14,3 +14,6 @@ for src in *.frag *.vert; do
     "$QSB" --glsl "100 es,300 es,120,150" --hlsl 50 --msl 12 -o "$src.qsb" "$src"
     echo "built $src.qsb"
 done
+# What they were built from: tests/test_quick_shaders.py holds the sources to
+# it. (Not the .qsb's own bytes: each Qt version writes those differently.)
+sha256sum -- *.frag *.vert 2>/dev/null > sources.sha256 || true

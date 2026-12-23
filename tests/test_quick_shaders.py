@@ -4,6 +4,7 @@ install time — dev/build_shaders.sh rebuilds them)."""
 
 from __future__ import annotations
 
+import hashlib
 import shutil
 import subprocess
 import sys
@@ -30,7 +31,19 @@ def test_every_shader_is_compiled(src):
 
 
 @pytest.mark.parametrize("src", SOURCES, ids=lambda p: p.name)
-def test_compiled_shader_is_current(src, tmp_path):
+def test_compiled_shader_is_current(src):
+    # By what it was built from: its bytes differ between Qt versions.
+    built = dict(
+        reversed(line.split(maxsplit=1))
+        for line in (SHADERS / "sources.sha256").read_text().splitlines()
+    )
+    assert built.get(src.name) == hashlib.sha256(src.read_bytes()).hexdigest(), (
+        f"{src.name}.qsb is stale — run dev/build_shaders.sh"
+    )
+
+
+@pytest.mark.parametrize("src", SOURCES, ids=lambda p: p.name)
+def test_shader_still_compiles(src, tmp_path):
     qsb = _qsb()
     if qsb is None:
         pytest.skip("pyside6-qsb not available")
@@ -40,7 +53,4 @@ def test_compiled_shader_is_current(src, tmp_path):
         check=True,
         capture_output=True,
     )
-    shipped = src.parent / (src.name + ".qsb")
-    assert out.read_bytes() == shipped.read_bytes(), (
-        f"{shipped.name} is stale — run dev/build_shaders.sh"
-    )
+    assert out.stat().st_size > 0

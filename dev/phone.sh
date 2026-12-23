@@ -37,8 +37,10 @@ REMOTE_DIR=.local/share/jellytoast-dev
 UNIT=jellytoast-dev
 SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=8)
 
+# shellcheck disable=SC2029  # expanding here, before it is sent, is the point
 on_phone() { ssh "${SSH_OPTS[@]}" "$PHONE" "$@"; }
 
+# shellcheck disable=SC2016  # the phone's $HOME, not this PC's
 remote_home() { on_phone 'printf %s "$HOME"'; }
 
 # Every jellytoast process (AUR or dev build), never this ssh session's own
