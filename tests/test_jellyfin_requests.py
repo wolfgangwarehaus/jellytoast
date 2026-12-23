@@ -509,6 +509,102 @@ class TestMutations:
         api.mark_unplayed("it1")
 
 
+class TestFavoriteDuringPlayback:
+    """Jellyfin's playback reports undo a favorite changed since the song
+    started (jellyfin/jellyfin#14981), so it is sent again after each."""
+
+    class Server:
+        """Keeps the one thing that matters: a report saves the favorite as
+        it was at the start of the song."""
+
+        def __init__(self, api):
+            self.fav, self.at_start = {}, {}
+            self.sent = []
+            api._post = self.post
+            api._delete = lambda path, what, strict=False: self.set(path, False)
+
+        def set(self, path, on):
+            self.sent.append((path.rsplit("/", 1)[1], on))
+            self.fav[self.sent[-1][0]] = on
+
+        def post(self, path, body=None, strict=False):
+            if path.startswith("/UserFavoriteItems/"):
+                return self.set(path, True)
+            item = body["ItemId"]
+            if path == "/Sessions/Playing":
+                self.at_start[item] = self.fav.get(item, False)
+            self.fav[item] = self.at_start.setdefault(item, self.fav.get(item, False))
+            if path.endswith("/Stopped"):
+                self.at_start.pop(item)
+
+    @pytest.mark.parametrize("on", [True, False])
+    def test_it_survives_the_song(self, on):
+        api = _api()
+        server = self.Server(api)
+        server.fav["it1"] = not on
+        api.report_playback_start("it1")
+        api.toggle_favorite("it1", on)
+        api.report_playback_progress("it1", 10)
+        assert server.fav["it1"] is on
+        api.report_playback_stopped("it1", 20)
+        assert server.fav["it1"] is on
+
+    def test_the_last_change_wins(self):
+        api = _api()
+        server = self.Server(api)
+        api.report_playback_start("it1")
+        api.toggle_favorite("it1", True)
+        api.toggle_favorite("it1", False)
+        api.report_playback_stopped("it1", 20)
+        assert server.fav["it1"] is False
+
+    def test_the_next_song_may_start_before_the_last_one_stops(self):
+        # The reports go out on a pool, in either order.
+        api = _api()
+        server = self.Server(api)
+        api.report_playback_start("it1")
+        api.toggle_favorite("it1", True)
+        api.report_playback_start("it2")
+        api.report_playback_stopped("it1", 20)
+        assert server.fav["it1"] is True
+        api.toggle_favorite("it2", True)
+        api.report_playback_progress("it2", 10)
+        assert server.fav["it2"] is True
+
+    def test_it_is_forgotten_after_the_song(self):
+        # Changed elsewhere since: playing it again must not undo that.
+        api = _api()
+        server = self.Server(api)
+        api.report_playback_start("it1")
+        api.toggle_favorite("it1", True)
+        api.report_playback_stopped("it1", 20)
+        server.fav["it1"] = False
+        api.report_playback_start("it1")
+        api.report_playback_progress("it1", 10)
+        assert server.fav["it1"] is False
+
+    def test_other_items_are_sent_once(self):
+        api = _api()
+        server = self.Server(api)
+        api.report_playback_start("it1")
+        api.toggle_favorite("album1", True)
+        api.report_playback_progress("it1", 10)
+        api.report_playback_stopped("it1", 20)
+        assert server.sent == [("album1", True)]
+
+    def test_a_change_that_failed_is_not_sent_later(self):
+        # The heart flipped back, so the server must not get it after all.
+        api = _api()
+        server = self.Server(api)
+        api.report_playback_start("it1")
+        api._send_favorite = MagicMock(side_effect=OSError("down"))
+        with pytest.raises(OSError):
+            api.toggle_favorite("it1", True)
+        del api._send_favorite
+        api.report_playback_progress("it1", 10)
+        assert server.sent == []
+
+
 # ── _get / _post connectivity classification ───────────────────────
 
 

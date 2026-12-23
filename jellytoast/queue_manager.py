@@ -185,6 +185,7 @@ class QueueManager(QObject):
         self.bus.shuffle_changed.connect(self._on_shuffle_changed)
         self.bus.playback_ended.connect(self._on_playback_ended)
         self.bus.cast_started.connect(self._on_cast_started)
+        self.bus.favorite_toggled.connect(self._on_favorite_toggled)
 
     # ── Properties ──────────────────────────────────────────────────────────
     #
@@ -449,6 +450,27 @@ class QueueManager(QObject):
         if 0 <= play_index < self._q.length:
             self._q.current_index = play_index
             self._play_current()
+
+    @Slot(str, bool)
+    def _on_favorite_toggled(self, item_id: str, favorite: bool):
+        """Keep the queue's own copies in step: coming back to a song reads
+        its heart from here, and a stale one also turned the next tap into
+        the opposite of what it showed. A failed change arrives here again
+        with the old state (``toggle_favorite_async``)."""
+        from jellytoast.player_state import get_now_playing
+
+        if not item_id:
+            return
+        np = get_now_playing()
+        if np.item_id == item_id:
+            np.is_favorite = bool(favorite)
+        found = False
+        for item in self._q.original_items:
+            if item.get("Id") == item_id:
+                item["UserData"] = {**(item.get("UserData") or {}), "IsFavorite": bool(favorite)}
+                found = True
+        if found:
+            self._save()
 
     # ── Repeat / Shuffle ────────────────────────────────────────────────────
 

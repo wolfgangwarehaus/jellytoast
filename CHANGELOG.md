@@ -60,8 +60,13 @@ developer-facing history lives in [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
   and offer to try again instead of looking empty.
 - **Songs in the right order on Jellyfin.** Sorted by title they really are
   now. Before, every album's first track came first.
+- **Favorites stick on Jellyfin.** Marking a song while it played was
+  forgotten a few seconds later. Going back to a song shows its heart
+  right too.
 - **The equalizer's grid shows on dark themes.** Its lines and numbers were
   black on black.
+- **Albums with several discs show which is which.** On Linux phones each
+  disc now has its own heading.
 - **The new screens are in Spanish too.**
 - **The Mac App Store version needs macOS 15 now.** The download from GitHub
   already did.

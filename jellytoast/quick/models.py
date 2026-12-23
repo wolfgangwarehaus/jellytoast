@@ -609,7 +609,8 @@ class TracksModel(QAbstractListModel):
     ``play(row)`` / ``shuffle()`` hand the whole album to the queue.
 
     Roles: ``trackId``, ``name``, ``artist`` (only when it differs from the
-    album artist), ``number``, ``disc``, ``length`` (``m:ss``)."""
+    album artist), ``number``, ``disc`` ("2"; empty unless the album has
+    several, so a list section on it only shows then), ``length`` (``m:ss``)."""
 
     IdRole = Qt.ItemDataRole.UserRole + 1
     NameRole = IdRole + 1
@@ -631,6 +632,7 @@ class TracksModel(QAbstractListModel):
         self._loading = False
         self._error = False
         self._from_downloads = False
+        self._multi_disc = False
         self._gen = 0
         from jellytoast.player_state import PlayerBus
 
@@ -666,7 +668,7 @@ class TracksModel(QAbstractListModel):
         if role == self.NumberRole:
             return int(it.get("IndexNumber") or 0)
         if role == self.DiscRole:
-            return int(it.get("ParentIndexNumber") or 0)
+            return str(it.get("ParentIndexNumber") or 1) if self._multi_disc else ""
         if role == self.LengthRole:
             return _fmt_ms(int(it.get("RunTimeTicks") or 0) // 10_000)
         return None
@@ -768,6 +770,10 @@ class TracksModel(QAbstractListModel):
         self._error = err is not None and not self._from_downloads
         self.beginResetModel()
         self._items = list(items or [])
+        self._multi_disc = (
+            self._kind == "album"
+            and len({it.get("ParentIndexNumber") or 1 for it in self._items}) > 1
+        )
         self.endResetModel()
         self.infoChanged.emit()
         self.loadingChanged.emit()

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from PySide6.QtCore import QPointF
+
 from jellytoast.player_state import PlayerBus
 
 
@@ -40,6 +42,34 @@ def test_track_tap_queues_whole_album_from_that_track(quick):
         bus.queue_play_now.disconnect(slot)
     items, idx, ctx = got[-1]
     assert len(items) == 6 and idx == 3 and ctx.source_id == "al2"
+
+
+def test_an_album_of_two_discs_has_a_heading_over_each(quick, monkeypatch):
+    fetch = quick.provider.get_album_tracks
+
+    def two_discs(album_id):
+        tracks = fetch(album_id)
+        for i, t in enumerate(tracks):
+            t["ParentIndexNumber"], t["IndexNumber"] = 1 + i // 3, 1 + i % 3
+        return tracks
+
+    quick.tap("text:Album 001")
+    quick.wait_for("text:Track 1 of Album 001")
+    quick.wait_idle()
+    assert quick.find("discHeading", visible=False) is None  # one disc: none
+    quick.key("esc")
+    quick.wait_idle()
+
+    monkeypatch.setattr(quick.provider, "get_album_tracks", two_discs)
+    quick.tap("text:Album 002")
+    quick.wait_for("text:Disc 1")
+    quick.wait_idle()
+    quick.get("trackList").setProperty("contentY", 200)
+    quick.wait_for("text:Disc 2")
+    first, second = quick.get("text:Disc 1"), quick.get("text:Disc 2")
+    # Three tracks between them, and the heading is as wide as the list.
+    assert second.mapToScene(QPointF()).y() - first.mapToScene(QPointF()).y() > 3 * 50
+    assert second.property("text") == "Disc 2"
 
 
 def test_album_artist_opens_their_page_and_back_returns(quick):

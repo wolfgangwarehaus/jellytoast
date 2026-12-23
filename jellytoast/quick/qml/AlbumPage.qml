@@ -243,6 +243,24 @@ Item {
         }
         }
 
+        // An album of several discs: a heading over each (the numbers start
+        // again at 1). One disc has no `disc`, so no heading either.
+        section.property: "disc"
+        section.delegate: Label {
+            required property string section
+            objectName: "discHeading"
+            width: list.width
+            leftPadding: theme.phone ? theme.listInset : 12
+            topPadding: 14
+            bottomPadding: 4
+            text: qsTr("Disc %1").arg(section)
+            color: theme.phone ? theme.textFaint : theme.textDim
+            font.capitalization: theme.terminal ? Font.AllLowercase : Font.AllUppercase
+            font.pixelSize: theme.px(12)
+            font.weight: theme.phone ? Font.Normal : Font.DemiBold
+            font.letterSpacing: theme.phone ? 0 : 1
+        }
+
         // Couldn't reach the server: say so where the tracks would be
         // (under the header), with Try again.
         footer: Item {

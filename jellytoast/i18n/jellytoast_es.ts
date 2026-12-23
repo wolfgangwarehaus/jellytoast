@@ -140,13 +140,18 @@
         <translation>reproducir</translation>
     </message>
     <message>
-        <location filename="../quick/qml/AlbumPage.qml" line="265"/>
-        <location filename="../quick/qml/AlbumPage.qml" line="275"/>
+        <location filename="../quick/qml/AlbumPage.qml" line="256"/>
+        <source>Disc %1</source>
+        <translation>Disco %1</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/AlbumPage.qml" line="283"/>
+        <location filename="../quick/qml/AlbumPage.qml" line="293"/>
         <source>Added to queue</source>
         <translation>Añadido a la cola</translation>
     </message>
     <message>
-        <location filename="../quick/qml/AlbumPage.qml" line="275"/>
+        <location filename="../quick/qml/AlbumPage.qml" line="293"/>
         <source>Playing next</source>
         <translation>Se reproducirá a continuación</translation>
     </message>
@@ -3431,7 +3436,7 @@ Revisa el PIN — la causa más común es una errata o un código caducado (el r
 <context>
     <name>QueueManager</name>
     <message>
-        <location filename="../queue_manager.py" line="740"/>
+        <location filename="../queue_manager.py" line="762"/>
         <source>Unknown</source>
         <translation>Desconocido</translation>
     </message>
@@ -3457,22 +3462,22 @@ Revisa el PIN — la causa más común es una errata o un código caducado (el r
 <context>
     <name>RadioModel</name>
     <message>
-        <location filename="../quick/models.py" line="1571"/>
+        <location filename="../quick/models.py" line="1577"/>
         <source>This server doesn&apos;t support radio stations.</source>
         <translation>Este servidor no admite emisoras de radio.</translation>
     </message>
     <message>
-        <location filename="../quick/models.py" line="1576"/>
+        <location filename="../quick/models.py" line="1582"/>
         <source>Only a server admin can change radio stations.</source>
         <translation>Solo un administrador del servidor puede cambiar las emisoras.</translation>
     </message>
     <message>
-        <location filename="../quick/models.py" line="1580"/>
+        <location filename="../quick/models.py" line="1586"/>
         <source>Couldn&apos;t add the station: {0}</source>
         <translation>No se pudo añadir la emisora: {0}</translation>
     </message>
     <message>
-        <location filename="../quick/models.py" line="1581"/>
+        <location filename="../quick/models.py" line="1587"/>
         <source>Couldn&apos;t remove the station: {0}</source>
         <translation>No se pudo quitar la emisora: {0}</translation>
     </message>
