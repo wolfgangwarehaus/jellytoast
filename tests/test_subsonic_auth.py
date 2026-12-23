@@ -341,6 +341,20 @@ class TestAuthenticate:
         assert p._username == ""
         assert p._password == ""
 
+    def test_no_answer_is_not_signed_in(self, monkeypatch):
+        # A server too slow for the ping: the app showed the error, yet
+        # loaded the library as if signed in, with nothing saved.
+        import requests
+
+        p, session = _auth_provider(monkeypatch)
+        p.settings.access_token = ""
+        session.get.side_effect = requests.exceptions.ReadTimeout("slow")
+
+        with pytest.raises(requests.exceptions.RequestException):
+            p.authenticate("http://nav.test", "alice", "secretpw")
+        assert not p.is_authenticated
+        p.settings.flush.assert_not_called()
+
 
 # ── OpenSubsonic API keys (Navidrome 0.65+) ─────────────────────────
 

@@ -32,10 +32,11 @@ os.environ["JT_BRIDGE_SOCKET"] = "jt-look-shots"
 from dev.jt_drive import Bridge, BridgeError  # noqa: E402
 from dev.qa_harness import capture, detect_capture, raise_window, set_theme  # noqa: E402
 
+ALBUMS = "len(win.album_grid._model._items) > 0"
 # The demo is slow with the whole song list and the genres: up to 30 s.
 PAGES = [
-    ("albums", 'win._show_native_music_grid("album")'),
-    ("artists", 'win._show_native_music_grid("artist")'),
+    ("albums", 'win._show_native_music_grid("album")', ALBUMS),
+    ("artists", 'win._show_native_music_grid("artist")', "len(win.artist_grid._model._items) > 0"),
     ("songs", "win._show_songs_view()", "len(win.songs_view._model.items()) > 0"),
     ("genres", "win._show_genres_view()", "False"),
     ("search", "win._show_search_view()"),
@@ -119,6 +120,22 @@ class Shots:
             self.failed.append(name)
             print(f"  !! {name}: {e}", flush=True)
 
+    def sign_in(self) -> None:
+        """The demos are shared servers and sometimes too slow to answer:
+        try Navidrome's twice, then Jellyfin's."""
+        for index, kind in ((1, "navidrome"), (1, "navidrome"), (0, "jellyfin")):
+            self.b.x(f"win.login_view._kind_combo.setCurrentIndex({index})")
+            self.b.x(LATER.format("win.login_view._try_demo()"))
+            time.sleep(1)
+            self.wait("not win.login_view._submitting", 60)
+            # Only a finished sign-in leaves the sign-in page.
+            if self.wait("not win.login_view.isVisible()", 10):
+                print(f"signed in to the {kind} demo", flush=True)
+                return
+            print(f"{kind} demo:", self.b.try_e("win.login_view._error_label.text()")[1], flush=True)
+        self.shot("sign-in-failed")
+        raise SystemExit("could not sign in to a demo server")
+
     def walk(self) -> None:
         b = self.b
         print("facts:", b.try_e(
@@ -128,12 +145,7 @@ class Shots:
         ), flush=True)
         time.sleep(2)
         self.shot("sign-in")
-        # Navidrome's demo is the second kind in the picker.
-        b.x("win.login_view._kind_combo.setCurrentIndex(1)")
-        b.x(LATER.format("win.login_view._try_demo()"))
-        if not self.wait(f"bool({PROVIDER}.is_authenticated)", 60):
-            self.shot("sign-in-failed")
-            raise SystemExit("could not sign in to the demo server")
+        self.sign_in()
         time.sleep(8)
         self.shot("first-page")
         for page in PAGES[:-1]:

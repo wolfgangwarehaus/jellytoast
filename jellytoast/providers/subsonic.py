@@ -579,6 +579,12 @@ class SubsonicProvider(MediaProvider):
                 password = key
             else:
                 raise
+        except Exception:
+            # No answer (a slow or unreachable server): nothing was verified,
+            # so don't pass for signed in until the next restart.
+            self._username = ""
+            self._password = ""
+            raise
         return self._persist_sign_in(username, password)
 
     def _persist_sign_in(self, username: str, password: str) -> AuthResult:
