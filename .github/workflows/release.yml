@@ -38,6 +38,9 @@ on:
         description: "Photograph the built app's pages on Windows and macOS (artifacts look-windows, look-macos)"
         type: boolean
         default: false
+      look_mac_run:
+        description: "With look_shots: take the Mac app from this earlier run (its id) instead of building it; skips both Mac builds"
+        default: ""
 
 # Least-privilege default: only the draft-release job needs write (it
 # mints the release); the build jobs run read-only so a compromised build
@@ -431,6 +434,7 @@ jobs:
           # Intel (macos-15-intel, x86_64) dropped in 0.2.3: Homebrew stopped
           # shipping Intel bottles, so the leg would have to build the whole
           # mpv closure from source. Apple Silicon only from here on.
+    if: ${{ !inputs.look_mac_run }}  # empty on a tag push
     runs-on: ${{ matrix.runner }}
     # Signing, DMG and notarization happen in package-macos.
     permissions:
@@ -692,6 +696,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+      actions: read  # look_mac_run: another run's artifact
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -702,6 +707,8 @@ jobs:
         with:
           name: ${{ matrix.artifact }}
           path: built
+          run-id: ${{ matrix.name == 'macos' && inputs.look_mac_run || github.run_id }}
+          github-token: ${{ matrix.name == 'macos' && inputs.look_mac_run && github.token || '' }}
       - name: Unpack the built app
         shell: bash
         run: |
@@ -745,7 +752,7 @@ jobs:
     # release — draft-release doesn't `need` this job, so a MAS hiccup never blocks
     # the release. Everything past the symbol scan activates only when the MAS
     # secrets exist (they do). Setup: jellytoast-ops → packaging/macos/mas/MAS_SPIKE.md.
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
+    if: (github.event_name == 'workflow_dispatch' && !inputs.look_mac_run) || github.event_name == 'push'
     # macos-14 was retired by GitHub (2026-11-02). The runner sets the floor, as
     # in build-macos: the store app needs macOS 15 too.
     runs-on: macos-15
