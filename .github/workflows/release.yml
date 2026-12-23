@@ -672,7 +672,9 @@ jobs:
     # the runners have a desktop, so start it there, sign in to the public
     # Navidrome demo and photograph each page (dev/look_shots.py). Manual runs
     # only, on request. Pictures: the artifacts look-windows and look-macos.
-    if: github.event_name == 'workflow_dispatch' && inputs.look_shots
+    # always(): one system's pictures don't wait for the other's build (GitHub
+    # sometimes has no Mac free); the leg without a build fails on its own.
+    if: always() && github.event_name == 'workflow_dispatch' && inputs.look_shots
     needs: [build-windows, build-macos]
     strategy:
       fail-fast: false
