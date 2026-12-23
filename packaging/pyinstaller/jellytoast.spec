@@ -246,7 +246,7 @@ if sys.platform == "darwin" and _dylibs:
     sys.path.insert(0, SPECPATH)
     from mac_libs import keep_libmpv_libs
 
-    a.binaries, _own = keep_libmpv_libs(a.binaries, _dylibs, get_imports)
+    a.binaries, a.datas, _own = keep_libmpv_libs(a.binaries, a.datas, _dylibs, get_imports)
     print(f"jellytoast.spec: libmpv's own copy instead of Qt's: {_own or 'no name clash'}")
 
 # --- Prune Qt payload PyInstaller collects but jellytoast never uses -------

@@ -37,19 +37,22 @@ def closure(roots, get_imports) -> dict[str, str]:
     return found
 
 
-def keep_libmpv_libs(binaries, roots, get_imports):
-    """``(binaries, names)``: the build's list with libmpv's own copy of every
-    library whose name was linked to somebody else's, and those names. The
-    other copy goes: nothing in the app would load it any more. Qt's plugin
-    then uses Homebrew's FFmpeg, which is the same major version."""
+def keep_libmpv_libs(binaries, datas, roots, get_imports):
+    """``(binaries, datas, names)``: the build's two lists with libmpv's own
+    copy of every library whose name was linked to somebody else's, and those
+    names. PyInstaller files the links under ``datas``. The other copy goes:
+    nothing in the app would load it any more. Qt's plugin then uses
+    Homebrew's FFmpeg, which is the same major version."""
     own = closure(roots, get_imports)
     taken = {
-        dest: src.replace(os.sep, "/") for dest, src, kind in binaries
+        dest: src.replace(os.sep, "/") for dest, src, kind in datas
         if kind == "SYMLINK" and dest in own
     }
-    if not taken:
-        return binaries, []
-    gone = set(taken) | set(taken.values())
-    kept = [b for b in binaries if b[0].replace(os.sep, "/") not in gone]
     names = sorted(taken)
-    return kept + [(name, own[name], "BINARY") for name in names], names
+    others = set(taken.values())
+    return (
+        [b for b in binaries if b[0].replace(os.sep, "/") not in others]
+        + [(name, own[name], "BINARY") for name in names],
+        [d for d in datas if not (d[2] == "SYMLINK" and d[0] in taken)],
+        names,
+    )

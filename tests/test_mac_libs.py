@@ -27,28 +27,33 @@ def _imports(path):
 
 
 def test_libmpv_gets_its_own_ffmpeg_not_qts():
+    # As PyInstaller hands them over: the links are in datas.
     binaries = [
         ("libmpv.2.dylib", "/stage/libmpv.2.dylib", "BINARY"),
         ("libavfilter.12.dylib", _BREW + "libavfilter.12.dylib", "BINARY"),
         ("PySide6/Qt/lib/libavcodec.63.dylib", "/site/PySide6/Qt/lib/libavcodec.63.dylib", "BINARY"),
+    ]
+    datas = [
         ("libavcodec.63.dylib", "PySide6/Qt/lib/libavcodec.63.dylib", "SYMLINK"),
         ("QtCore", "PySide6/Qt/lib/QtCore.framework/Versions/A/QtCore", "SYMLINK"),
+        ("jellytoast/icon.svg", "/src/icon.svg", "DATA"),
     ]
-    out, names = mac_libs.keep_libmpv_libs(binaries, ["/stage/libmpv.2.dylib"], _imports)
+    out, rest, names = mac_libs.keep_libmpv_libs(
+        binaries, datas, ["/stage/libmpv.2.dylib"], _imports
+    )
     assert names == ["libavcodec.63.dylib"]
-    assert ("libavcodec.63.dylib", _BREW + "libavcodec.63.dylib", "BINARY") in out
-    assert not [b for b in out if "PySide6/Qt/lib/libavcodec" in b[0] + b[1]]
-    assert binaries[0] in out and binaries[1] in out and binaries[4] in out
+    assert out == binaries[:2] + [("libavcodec.63.dylib", _BREW + "libavcodec.63.dylib", "BINARY")]
+    assert rest == datas[1:]
 
 
 def test_different_names_are_left_alone():
     # The App Store build: its FFmpeg 7.1 next to Qt's 9.0.
-    binaries = [
-        ("libmpv.2.dylib", "/stage/libmpv.2.dylib", "BINARY"),
-        ("libavcodec.99.dylib", "PySide6/Qt/lib/libavcodec.99.dylib", "SYMLINK"),
-    ]
-    out, names = mac_libs.keep_libmpv_libs(binaries, ["/stage/libmpv.2.dylib"], _imports)
-    assert out == binaries and names == []
+    binaries = [("libmpv.2.dylib", "/stage/libmpv.2.dylib", "BINARY")]
+    datas = [("libavcodec.99.dylib", "PySide6/Qt/lib/libavcodec.99.dylib", "SYMLINK")]
+    out, rest, names = mac_libs.keep_libmpv_libs(
+        binaries, datas, ["/stage/libmpv.2.dylib"], _imports
+    )
+    assert (out, rest, names) == (binaries, datas, [])
 
 
 def test_a_start_test_without_libmpv_fails(tmp_path):
