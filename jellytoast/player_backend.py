@@ -212,6 +212,7 @@ try:
     import mpv
 
     MPV_AVAILABLE = True
+    _MPV_ERROR = ""
 except (ImportError, OSError) as e:
     MPV_AVAILABLE = False
     _MPV_ERROR = str(e)

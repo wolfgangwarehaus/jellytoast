@@ -94,7 +94,7 @@ from jellytoast.platform_compat import (  # noqa: E402
     is_linux_wayland,
     will_be_wayland,
 )
-from jellytoast.player_backend import MPV_AVAILABLE, MpvController
+from jellytoast.player_backend import _MPV_ERROR, MPV_AVAILABLE, MpvController
 from jellytoast.player_state import (
     PlayerBus,
     get_now_playing,
@@ -2098,6 +2098,11 @@ def main():
         sys.exit(0)
 
     if not MPV_AVAILABLE:
+        logger.error("jellytoast requires libmpv, which didn't load: %s", _MPV_ERROR)
+        if app.platformName() == "offscreen":
+            # The builds' start tests: nobody there to press OK, and a waiting
+            # message box looked like an app that had started fine.
+            sys.exit(1)
         QMessageBox.critical(
             None,
             QCoreApplication.translate("JellytoastWindow", "Missing dependency"),
