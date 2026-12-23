@@ -13,6 +13,8 @@ Item {
     objectName: "radioPage"
     property string title: qsTr("Radio")
     readonly property bool loading: stations.loading
+    // Sideways: across the whole width, nothing is opened from it (see Main).
+    readonly property bool alone: true
 
     readonly property string headValue: stations.count > 0 ? String(stations.count) : ""
     readonly property var barActions: [

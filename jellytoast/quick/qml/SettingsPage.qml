@@ -12,6 +12,7 @@ Item {
     objectName: "settingsPage"
     property string title: qsTr("Settings")
     readonly property bool loading: false
+    readonly property bool alone: true    // the whole width, sideways too (see Main)
     readonly property bool barless: true  // nothing for the phone's bar here
     // Where the words start, and what a row (12 px of its own) adds to it.
     readonly property int edge: theme.phone ? theme.listInset : 24

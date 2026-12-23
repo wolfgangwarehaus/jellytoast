@@ -14,6 +14,8 @@ Item {
     objectName: "downloadsPage"
     property string title: qsTr("Downloads")
     readonly property bool loading: false
+    // The row that's open beside the list (sideways, see Main).
+    readonly property string openKey: StackView.view ? StackView.view.openKey : ""
     signal openItem(string kind, var item)
     readonly property string headValue: dl.count > 0 ? (dl.storageUsed || String(dl.count)) : ""
     readonly property var barActions: dl.count === 0 ? [] : [
@@ -100,6 +102,7 @@ Item {
             required property string name
             required property string subtitle
             required property string kind
+            required property string itemId
             required property string state
             required property real progress
             required property string size
@@ -113,7 +116,7 @@ Item {
             hoverEnabled: false
             background: Rectangle {
                 color: theme.background  // the ground: blocks have no fill under the look
-                Rectangle { anchors.fill: parent; color: theme.phone ? theme.raised : theme.text; opacity: drow.pressed ? (theme.phone ? 1 : 0.08) : 0 }
+                Rectangle { anchors.fill: parent; color: theme.phone ? theme.raised : theme.text; opacity: drow.pressed || page.openKey === drow.kind + ":" + drow.itemId ? (theme.phone ? 1 : 0.08) : 0 }
             }
             onClicked: if (drow.kind !== "track") page.openItem(drow.kind, dl.get(drow.index))
             swipe.right: Rectangle {

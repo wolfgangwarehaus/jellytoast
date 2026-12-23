@@ -27,12 +27,63 @@ Item {
     readonly property var barPrimary: ({ name: "termPlayAll", text: qsTr("play"), enabled: list.count > 0,
                                          run: () => tracks.play(0) })
 
+    // A low pane (the phone sideways): the cover beside the words, or it and
+    // the bars left no song in sight.
+    readonly property bool low: theme.phone && height < 420
+    // Turned at its top it stays there: the other header isn't as tall.
+    property bool atTop: true
+    onLowChanged: if (atTop) Qt.callLater(() => { list.contentY = list.originY - list.topMargin })
+
+    // Artist (tap → their page; back comes back here) · year · size.
+    component Credits: RowLayout {
+        id: credits
+        property bool atLeft: false
+        spacing: 0
+        Item { Layout.fillWidth: true; visible: !credits.atLeft }
+        AbstractButton {
+            id: artistLink
+            objectName: credits.visible ? "albumArtist" : ""
+            readonly property bool shown: page.kind === "album" && !!page.album.artist
+            // The id comes with the loaded tracks (an album opened
+            // from search / Home only knows the name until then).
+            readonly property bool linked: shown && tracks.artistId !== ""
+            visible: shown
+            focusPolicy: Qt.NoFocus
+            hoverEnabled: false
+            // A finger-sized target: padding the text doesn't show
+            // (the negative margins take it back out of the layout).
+            topPadding: 6; bottomPadding: 6; leftPadding: 14; rightPadding: 14
+            Layout.leftMargin: -14; Layout.rightMargin: -14
+            Layout.maximumWidth: credits.width + 28
+            onClicked: if (linked) page.openItem("artist", { kind: "artist", id: tracks.artistId,
+                                                              name: page.album.artist })
+            contentItem: Label {
+                text: page.album.artist || ""
+                color: artistLink.linked ? theme.accent : theme.textDim
+                elide: Text.ElideRight
+                font.pixelSize: theme.px(13)
+                opacity: artistLink.pressed ? 0.6 : 1
+            }
+            background: null
+        }
+        Label {
+            text: (artistLink.shown ? " · " : "")
+                  + [page.album.year, (tracks ? tracks.summary : "")].filter(s => s).join(" · ")
+            color: theme.textDim
+            elide: Text.ElideRight
+            font.pixelSize: theme.px(13)
+            Layout.fillWidth: false
+        }
+        Item { Layout.fillWidth: true }
+    }
+
     TracksModel { id: tracks; kind: page.kind }
     Component.onCompleted: tracks.load(album.id, album.name)
 
     ListView {
         id: list
         objectName: "trackList"
+        onMovementEnded: page.atTop = atYBeginning
         anchors.fill: parent
         clip: true
         model: tracks
@@ -45,7 +96,7 @@ Item {
 
         header: Item {
             width: list.width
-            height: hcol.implicitHeight
+            height: page.low ? lowHead.height + 16 : hcol.implicitHeight
             // A colour from the album's art behind its header (as on Now
             // Playing), reaching up under the frosted top bar and fading
             // into the track list.
@@ -55,8 +106,41 @@ Item {
                 anchors.topMargin: -list.topMargin
                 source: page.album.cover || ""
             }
+        Row {
+            id: lowHead
+            visible: page.low
+            x: theme.listInset
+            y: 4
+            width: parent.width - 2 * x
+            height: 72
+            spacing: 14
+            Cover {
+                width: 72
+                height: 72
+                radius: 8
+                source: page.low ? page.album.cover || "" : ""
+            }
+            Column {
+                anchors.verticalCenter: parent.verticalCenter
+                width: parent.width - 86
+                spacing: 2
+                Label {
+                    visible: bigName.cut
+                    width: parent.width
+                    text: page.album.name || ""
+                    color: theme.text
+                    wrapMode: Text.WordWrap
+                    maximumLineCount: 2
+                    elide: Text.ElideRight
+                    font.pixelSize: theme.sizeHeading
+                    font.weight: Font.Normal
+                }
+                Credits { width: parent.width; atLeft: true }
+            }
+        }
         Column {
             id: hcol
+            visible: !page.low
             width: parent.width
             topPadding: 4
             bottomPadding: 12
@@ -75,7 +159,8 @@ Item {
             Label {
                 id: bigName
                 // The phone's header says it already; here only what it cut short.
-                visible: !theme.phone || nameWide.advanceWidth > list.width - 84
+                readonly property bool cut: nameWide.advanceWidth > list.width - 84
+                visible: !theme.phone || cut
                 width: parent.width - 32
                 anchors.horizontalCenter: parent.horizontalCenter
                 horizontalAlignment: Text.AlignHCenter
@@ -87,47 +172,9 @@ Item {
                 font.pixelSize: theme.px(20)
                 font.weight: Font.DemiBold
             }
-            // Artist (tap → their page; back comes back here) · year · size.
-            RowLayout {
+            Credits {
                 width: parent.width - 32
                 anchors.horizontalCenter: parent.horizontalCenter
-                spacing: 0
-                Item { Layout.fillWidth: true }
-                AbstractButton {
-                    id: artistLink
-                    objectName: "albumArtist"
-                    readonly property bool shown: page.kind === "album" && !!page.album.artist
-                    // The id comes with the loaded tracks (an album opened
-                    // from search / Home only knows the name until then).
-                    readonly property bool linked: shown && tracks.artistId !== ""
-                    visible: shown
-                    focusPolicy: Qt.NoFocus
-                    hoverEnabled: false
-                    // A finger-sized target: padding the text doesn't show
-                    // (the negative margins take it back out of the layout).
-                    topPadding: 6; bottomPadding: 6; leftPadding: 14; rightPadding: 14
-                    Layout.leftMargin: -14; Layout.rightMargin: -14
-                    Layout.maximumWidth: parent.width + 28
-                    onClicked: if (linked) page.openItem("artist", { kind: "artist", id: tracks.artistId,
-                                                                      name: page.album.artist })
-                    contentItem: Label {
-                        text: page.album.artist || ""
-                        color: artistLink.linked ? theme.accent : theme.textDim
-                        elide: Text.ElideRight
-                        font.pixelSize: theme.px(13)
-                        opacity: artistLink.pressed ? 0.6 : 1
-                    }
-                    background: null
-                }
-                Label {
-                    text: (artistLink.shown ? " · " : "")
-                          + [page.album.year, (tracks ? tracks.summary : "")].filter(s => s).join(" · ")
-                    color: theme.textDim
-                    elide: Text.ElideRight
-                    font.pixelSize: theme.px(13)
-                    Layout.fillWidth: false
-                }
-                Item { Layout.fillWidth: true }
             }
             // Terminal look: download · play (wide) · shuffle as square buttons.
             Row {

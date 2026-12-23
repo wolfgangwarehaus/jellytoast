@@ -13,6 +13,8 @@ Item {
     objectName: "homePage"
     property string title: qsTr("Home")
     readonly property bool loading: false
+    // The album that's open beside the list (sideways, see Main).
+    readonly property string openKey: StackView.view ? StackView.view.openKey : ""
     signal openItem(string kind, var item)
     // What the rails' edge fades blend into: the page's ground (blocks have
     // no fill of their own under the terminal look).
@@ -72,9 +74,12 @@ Item {
                     width: col.width
                     // (Not `rail.visible`: a child's visible reads false
                     // while its parent is hidden, so that never comes back.)
+                    // Nor the height by our own: hidden under an album the page
+                    // folded up, and Home came back scrolled to its top.
                     // `lib` is torn down first on quit: guard the read.
-                    visible: lib ? (lib.count > 0 || lib.loading) : false
-                    height: visible ? rail.implicitHeight : 0
+                    readonly property bool filled: lib ? (lib.count > 0 || lib.loading) : false
+                    visible: filled
+                    height: filled ? rail.implicitHeight : 0
                 Column {
                     id: rail
                     readonly property var modelData: railBox.modelData
@@ -192,6 +197,14 @@ Item {
                             function info() {
                                 return { kind: "album", id: tile.itemId, name: tile.name, artist: tile.subtitle,
                                          year: tile.year, cover: tile.cover }
+                            }
+                            Rectangle {  // the one that's open
+                                visible: page.openKey === "album:" + tile.itemId
+                                anchors.fill: parent
+                                anchors.margins: -5
+                                anchors.bottomMargin: 2
+                                radius: theme.radiusControl
+                                color: theme.raised
                             }
                             Column {
                                 anchors.fill: parent

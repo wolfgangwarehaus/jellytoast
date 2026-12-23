@@ -24,6 +24,7 @@ Item {
         return reversed ? l.reverse() : l
     }
     property string current: ""
+    signal jumped(int row)
     readonly property bool engaged: area.pressed
     readonly property bool awake: engaged || (view && view.moving)
     // Terminal look: one character cell per row of the rail.
@@ -41,8 +42,14 @@ Item {
     Connections {
         target: rail.model
         function onLetterFound(letter, row) {
-            if (letter === rail.current && rail.view)
-                rail.view.positionViewAtIndex(row, GridView.Beginning)
+            if (letter !== rail.current || !rail.view)
+                return
+            rail.view.positionViewAtIndex(row, GridView.Beginning)
+            if (theme.phone) {  // clear of the header that floats over it
+                rail.view.contentY -= rail.view.topMargin
+                rail.view.returnToBounds()
+            }
+            rail.jumped(row)
         }
     }
 

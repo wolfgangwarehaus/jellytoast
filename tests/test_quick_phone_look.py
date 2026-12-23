@@ -164,3 +164,212 @@ def test_a_dialogs_buttons_never_cover_what_it_asks(quick):
     quick.wait_until(lambda: quick.eval("win.openPopups.length === 1 && win.openPopups[0].opened"))
     assert quick.eval("win.openPopups[0].contentHeight") >= 16
     assert quick.eval("win.openPopups[0].availableHeight >= win.openPopups[0].contentHeight")
+
+
+# ── sideways: the list and what's open from it, side by side ──────────────
+
+
+def _turn(q, sideways: bool):
+    q.window.resize(*((753, 328) if sideways else (402, 874)))
+    q.wait_until(lambda: q.eval("win.sideways") is sideways)
+    q.wait_idle()
+
+
+def _open(q, name: str):
+    q.tap("text:" + name)
+    q.wait_until(
+        lambda: (
+            q.eval("win.front.currentItem.album ? win.front.currentItem.album.name : ''") == name
+        )
+    )
+    q.wait_idle()
+
+
+def _first(q, view: str) -> int:
+    """The first album in sight in the list ("libraryList") or the covers."""
+    return q.eval(
+        f"(v => v.indexAt(v.width / 4, v.contentY + v.topMargin + 12))"
+        f"(stack.currentItem.children.find(c => c.objectName === '{view}'))"
+    )
+
+
+def _grid(q):
+    return q.eval("stack.currentItem.children.find(c => c.objectName === 'albumGrid').contentY")
+
+
+def test_sideways_an_album_opens_beside_the_list(phone):
+    _turn(phone, True)
+    assert phone.eval("win.split") is True and phone.find("nothingOpen") is not None
+    _open(phone, "Album 001")
+    assert phone.find("nothingOpen") is None
+    left, right = _box(phone, "libraryList"), _box(phone, "trackList")
+    assert left[0] == 0 and 280 <= left[2] <= 400
+    assert right[0] == left[2] and right[2] == phone.eval("win.width")
+    assert phone.eval("[win.headTitle, stack.openKey.split(':')[0]].join()") == "albums,album"
+    assert phone.get("itemHeader").property("title") == "Album 001"
+    # Each pane has its own bar, inside it.
+    assert _box(phone, "promptBar")[2] <= left[2] <= _box(phone, "itemBar")[0]
+    # Another from the list takes its place; Back empties the pane, not the list.
+    _open(phone, "Album 002")
+    assert phone.eval("[stack.depth, aside.depth].join()") == "1,1"
+    phone.key("back")
+    phone.wait_until(lambda: phone.find("nothingOpen") is not None)
+    assert phone.eval("[stack.depth, aside.depth, stack.openKey].join()") == "1,0,"
+    phone.key("back")  # nothing open: the first page's back
+    phone.wait_until(lambda: phone.eval("win.sectionSheet.opened"))
+
+
+def test_turning_keeps_the_list_the_item_and_their_places(phone):
+    phone.eval("stack.currentItem.goTo(40)")
+    phone.wait_idle()
+    before = _grid(phone)
+    assert before > 0
+    _open(phone, "Album 041")
+    assert phone.eval("win.split") is False and phone.find("nothingOpen") is None
+    phone.eval("aside.currentItem.title = 'the same page'")
+    _turn(phone, True)
+    assert phone.eval("[aside.currentItem.title, win.split].join()") == "the same page,true"
+    assert _first(phone, "libraryList") == 40  # the list, still at the open one
+    _turn(phone, False)
+    assert phone.eval("[aside.currentItem.title, win.split].join()") == "the same page,false"
+    assert phone.eval("win.headTitle") == "Album 041"
+    phone.key("back")
+    phone.wait_until(lambda: phone.eval("aside.depth") == 0)
+    phone.wait_idle()
+    assert _first(phone, "albumGrid") == 40 and abs(_grid(phone) - before) < 1
+
+
+def test_every_tile_shows_its_own_album(phone):
+    # Tiles set aside for reuse came back at the top with what they showed before.
+    wrong = """(function() {
+        var page = stack.currentItem
+        var view = page.children.find(c => c.objectName === (page.listMode ? 'libraryList' : 'albumGrid'))
+        var tiles = view.contentItem.children.filter(c => c.itemId !== undefined && c.visible)
+        return [tiles.length > 3, tiles.filter(c => c.name !== page.lib.get(c.index).name)
+                                       .map(c => c.index + ' ' + c.name).join()].join(' ')
+    })()"""
+    phone.eval("win.showSection('album')")
+    phone.wait_idle()
+    for sideways in (True, False, True, False):
+        _turn(phone, sideways)
+        assert phone.eval(wrong) == "true ", f"sideways: {sideways}"
+    for mode in ("list", "grid"):
+        phone.eval(f"prefs.setViewMode('{mode}')")
+        phone.wait_idle()
+        assert phone.eval(wrong) == "true ", mode
+    for y in (3000, 0):
+        phone.eval(
+            f"(v => v.contentY = v.originY - v.topMargin + {y})"
+            f"(stack.currentItem.children.find(c => c.objectName === 'albumGrid'))"
+        )
+        phone.wait_idle()
+    _open(phone, "Album 001")
+    phone.eval("win.closePage()")
+    phone.wait_idle()
+    assert phone.eval(wrong) == "true ", "back from an album"
+
+
+def test_turning_leaves_a_list_at_its_top_there(phone):
+    for section, view in (
+        ("album", "albumGrid"),
+        ("artist", "libraryGrid"),
+        ("favorite", "libraryGrid"),
+    ):
+        phone.eval(f"win.showSection('{section}')")
+        phone.wait_idle()
+        for sideways in (True, False, True, False):
+            _turn(phone, sideways)
+        at = phone.eval(
+            f"(v => v.contentY - v.originY + v.topMargin)"
+            f"(stack.currentItem.children.find(c => c.objectName === '{view}'))"
+        )
+        assert abs(at) < 1, section
+
+
+def test_sideways_a_page_that_opens_nothing_has_the_whole_width(phone):
+    _turn(phone, True)
+    for section in ("song", "radio"):
+        phone.eval(f"win.showSection('{section}')")
+        phone.wait_idle()
+        assert phone.eval("win.split") is False
+        assert _box(phone, "stack")[2] == phone.eval("win.width")
+        phone.eval("win.openSettings()")  # nor does the page under it change shape
+        phone.wait_idle()
+        assert phone.eval("[win.paned, win.page.objectName].join()") == "false,settingsPage"
+        phone.key("back")
+        phone.wait_until(lambda: not phone.eval("win.deep"))
+    phone.eval("win.showSection('album')")
+    phone.wait_for("text:Album 001")
+    phone.eval("win.openSettings()")
+    phone.wait_idle()
+    assert phone.eval("[win.split, stack.width < 400].join()") == "false,true"
+    phone.key("back")
+    phone.wait_until(lambda: phone.eval("win.split"))
+    _open(phone, "Album 001")
+    phone.eval("stack.currentItem.goTo(30)")
+    phone.eval("win.openSettings()")
+    phone.wait_idle()
+    assert phone.eval("[win.split, win.page.objectName].join()") == "false,settingsPage"
+    phone.key("back")  # …and the album is back beside its list
+    phone.wait_until(lambda: phone.eval("win.split"))
+    assert _first(phone, "libraryList") == 30
+    assert phone.get("itemHeader").property("title") == "Album 001"
+
+
+def test_sideways_a_search_keeps_its_results_beside_what_they_open(phone):
+    _turn(phone, True)
+    phone.tap("termSearch")
+    phone.wait_until(lambda: _typing(phone))
+    phone.type("Album 00")
+    phone.wait_for("text:Album 001")
+    phone.wait_idle()
+    _open(phone, "Album 001")
+    assert phone.eval("[win.split, win.onSearchPage, aside.depth].join()") == "true,true,1"
+    _turn(phone, False)  # the album over the results; back on them the words are still there
+    assert phone.eval("win.headTitle") == "Album 001"
+    phone.key("back")
+    phone.wait_until(lambda: phone.eval("win.onSearchPage"))
+    assert phone.get("promptField").property("text") == "Album 00"
+
+
+def test_now_playing_opens_an_album_over_the_open_one(phone):
+    _turn(phone, True)
+    _open(phone, "Album 001")
+    phone.eval("nowPlaying.goToAlbum({ id: 'other', name: 'Elsewhere', artist: '' })")
+    phone.wait_idle()
+    assert phone.eval("[stack.depth, aside.depth].join()") == "1,2"
+    phone.key("back")
+    phone.wait_idle()
+    assert phone.get("itemHeader").property("title") == "Album 001"
+
+
+def test_sideways_the_player_stands_beside_the_items_bar(phone):
+    phone.fake_now_playing("A song", "Somebody", "Album 001", duration_ms=1000, playing=False)
+    _turn(phone, True)
+    assert phone.find("termMini") is None or phone.eval("bottomArea.pair") is False
+    empty = _box(phone, "itemStrip")
+    _open(phone, "Album 001")
+    strip, bar = _box(phone, "itemStrip"), _box(phone, "itemBar")
+    assert strip[0] == empty[0] and strip[2] <= bar[0] and strip[1] == bar[1]
+    assert phone.find("termMiniPlay") is not None
+    phone.eval("nowPlaying.open()")
+    phone.wait_until(lambda: phone.eval("nowPlaying.shown"))
+    phone.wait_idle()
+    assert phone.find("itemBar") is None  # its own bar, across
+    assert _box(phone, "promptBar")[2] > 700
+
+
+def test_a_list_is_where_you_left_it(quick):
+    """Hidden under an album the grid lost its model, and its place with it."""
+    quick.wait_for("text:Album 001")
+    quick.eval("stack.currentItem.goTo(40)")
+    quick.wait_idle()
+    before = _grid(quick)
+    assert before > 0
+    quick.eval("win.openItem('album', albums.get(40), stack)")
+    quick.wait_until(lambda: quick.eval("win.deep"))
+    quick.wait_idle()
+    quick.eval("win.back()")
+    quick.wait_until(lambda: not quick.eval("win.deep"))
+    quick.wait_idle()
+    assert abs(_grid(quick) - before) < 1

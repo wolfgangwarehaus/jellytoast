@@ -18,6 +18,7 @@ Item {
     property bool canSearch: true
     property bool canMore: true
     property bool searching: false
+    property bool joined: false    // something stands at its left: flat, they share a line
     property alias text: field.text
     property alias field: field
     property Item frostBehind: null
@@ -39,6 +40,9 @@ Item {
     readonly property bool lone: canSearch && !searching && actions.length === 0 && primary === null
     readonly property bool onlyBack: canBack && !searching && !canSearch && !canMore && actions.length === 0 && primary === null
     readonly property int inset: theme.layered ? 4 : 0
+    // As wide as its keys need (beside the mini player): 48 px each, the main one its word's.
+    implicitWidth: ((canBack ? 1 : 0) + (canMenu ? 1 : 0) + actions.length + (canSearch ? 1 : 0) + (canMore ? 1 : 0)) * 48
+                   + (primary !== null ? main.Layout.preferredWidth : 0)
     implicitHeight: bare ? 0 : theme.layered ? 48 : theme.pitch
     visible: !bare
 
@@ -54,6 +58,7 @@ Item {
         anchors.fill: parent
         color: theme.panel
         Rectangle { width: parent.width; height: 1; color: theme.line }
+        Rectangle { visible: bar.joined; width: 1; height: parent.height; color: theme.line }
     }
 
     // A cell's line to its left neighbour (flat).

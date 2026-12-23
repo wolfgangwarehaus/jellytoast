@@ -78,7 +78,7 @@ def ensure_playing():
     idle(1.5)
     q("tap", "termPlayAll")
     time.sleep(3)
-    js("stack.pop()")
+    js("win.closePage()")
     idle()
 
 
@@ -118,10 +118,10 @@ QTest.mouseRelease(rig.window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.No
 
 
 def settings_scroll(where: str):
-    js("stack.push(settingsPage)")
+    js("win.openSettings()")
     idle(0.8)
     if where != "top":
-        js("var f = stack.currentItem.children.find(c => c.objectName === 'settingsFlick');"
+        js("var f = win.page.children.find(c => c.objectName === 'settingsFlick');"
            f" f.contentY = (f.contentHeight - f.height) * {1 if where == 'bottom' else 0.5}")
         idle()
 

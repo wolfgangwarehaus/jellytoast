@@ -27,8 +27,37 @@ Item {
     readonly property var lib: source ? source : own
     readonly property bool loading: lib.loading
     // Albums can show as a list too (⋮ → Show as list; the desktop setting).
-    readonly property bool listMode: kind === "artist" ? prefs.artistViewMode === "list"
-                                                       : prefs.viewMode === "list" && lib.sortable
+    // Beside what's open from it, always: two covers a row left no room there.
+    readonly property bool listPane: StackView.view ? StackView.view.listPane : false
+    readonly property bool listMode: listPane || (kind === "artist" ? prefs.artistViewMode === "list"
+                                                                    : prefs.viewMode === "list" && lib.sortable)
+    readonly property string openKey: StackView.view ? StackView.view.openKey : ""
+    // Where you are in it, the first one in sight: noted as a scroll ends, so
+    // the phone turning, or another shape or number of columns, doesn't lose it.
+    property int place: 0
+    readonly property var view: listMode ? rows : grid
+    function notePlace(view) {
+        place = view.atYBeginning ? 0 : Math.max(0, view.indexAt(view.width / 4, view.contentY + view.topMargin + 12))
+    }
+    function goTo(index) {
+        page.place = index
+        view.forceLayout()
+        view.positionViewAtIndex(index, listMode ? ListView.Beginning : GridView.Beginning)
+        view.contentY -= view.topMargin
+        view.returnToBounds()
+    }
+    function keepPlace() {
+        if (page.place > 0)
+            return goTo(page.place)
+        view.forceLayout()
+        view.contentY = view.originY - view.topMargin  // its top, header and all
+    }
+    onListModeChanged: Qt.callLater(keepPlace)
+    onColumnsChanged: Qt.callLater(keepPlace)
+    Connections {  // another order, a filter: from its top again
+        target: page.lib
+        function onModelReset() { page.place = 0 }
+    }
     readonly property bool round: kind === "artist"
     // Playlists often share a prefix ("Weekly-Exploration-2026-…"): keep
     // both ends so they stay told apart.
@@ -57,7 +86,10 @@ Item {
     readonly property string itemKind: kind === "artist" ? "artist" : kind === "playlist" ? "playlist" : "album"
 
     LibraryModel { id: own; kind: page.kind; parentId: page.parentId }
-    Component.onCompleted: if (!source && session.signedIn) own.reload()
+    Component.onCompleted: {
+        if (!source && session.signedIn)
+            own.reload()
+    }
 
     Label {
         anchors.centerIn: parent
@@ -90,18 +122,22 @@ Item {
 
     GridView {
         id: grid
+        onMovementEnded: page.notePlace(grid)
         objectName: page.kind === "album" && !page.parentId ? "albumGrid" : "libraryGrid"
         anchors.fill: parent
         anchors.leftMargin: page.gutter + page.frameSide
         anchors.rightMargin: page.gutter + page.frameSide
         anchors.topMargin: page.frameTop
         anchors.bottomMargin: page.frameBottom
-        visible: session.signedIn && !page.listMode
+        // (The model by this, not by `visible`: that reads false while the page
+        // lies under another, and the grid came back empty, at its top.)
+        readonly property bool on: session.signedIn && !page.listMode
+        visible: on
         // Not clipped: the artist header's backdrop reaches past the gutters
         // to the screen edges (the page area clips). Clipped inside the
         // terminal look's block.
         clip: page.boxed
-        model: visible ? page.lib : null
+        model: on ? page.lib : null
         cellWidth: width / page.columns
         cellHeight: cellWidth + (page.round ? 34 : 46)
         cacheBuffer: cellHeight * 4
@@ -109,7 +145,9 @@ Item {
         maximumFlickVelocity: theme.scrollMaxVelocity
         flickDeceleration: theme.scrollDeceleration
         pressDelay: 100  // a scroll that starts at once never "presses" the item under it
-        reuseItems: true
+        // Off with the model: that empties the store of spare tiles. Kept over
+        // the switch, they came back at the top showing what they had before.
+        reuseItems: on
         topMargin: page.boxed ? 4 : page.insetTop + (theme.phone ? 4 : 0)
         bottomMargin: page.boxed ? 4 : 8 + page.insetBottom
 
@@ -192,13 +230,14 @@ Item {
     Component {
         id: favHeader
         Item {
-            width: grid.width
-            height: theme.phone ? theme.pitch + 8 : 64
+            width: page.listMode ? rows.width : grid.width
+            height: theme.phone ? theme.pitch + (page.listMode ? 0 : 8) : 64
             SheetRow {  // the phone: a row like its other lists'
                 objectName: theme.phone ? "likedSongs" : ""
                 visible: theme.phone
-                x: 6
-                width: parent.width - 12
+                x: page.listMode ? theme.listInset : 6
+                width: parent.width - 2 * x
+                highlighted: page.openKey === "likedSongs:"
                 iconName: "forward"
                 text: qsTr("Liked songs")
                 onClicked: page.openItem("likedSongs", {})
@@ -222,7 +261,7 @@ Item {
         // up under the frosted top bar), then Play / Shuffle.
         Item {
             width: grid.width
-            height: theme.phone ? (page.cover !== "" ? 136 : 0) : page.cover !== "" ? 196 : 64
+            height: theme.phone ? (portrait.visible ? 136 : 0) : page.cover !== "" ? 196 : 64
             ToneBackdrop {
                 objectName: "artistBackdrop"
                 anchors.fill: parent
@@ -232,8 +271,10 @@ Item {
                 source: page.cover
             }
             Cover {
+                id: portrait
                 objectName: "artistPortrait"
-                visible: page.cover !== ""
+                // (a low pane, the phone sideways: the row beside it shows it)
+                visible: page.cover !== "" && !(theme.phone && page.height < 420)
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.top: parent.top
                 anchors.topMargin: 12
@@ -276,23 +317,26 @@ Item {
 
     ListView {
         id: rows
+        onMovementEnded: page.notePlace(rows)
         objectName: "libraryList"
         anchors.fill: parent
         anchors.topMargin: page.frameTop
         anchors.bottomMargin: page.frameBottom
         anchors.leftMargin: page.frameSide
         anchors.rightMargin: page.frameSide
-        visible: session.signedIn && page.listMode
+        readonly property bool on: session.signedIn && page.listMode
+        visible: on
         clip: true
         topMargin: page.boxed ? 4 : page.insetTop + (theme.phone ? 8 : 0)
         bottomMargin: page.boxed ? 4 : page.insetBottom + (theme.phone ? 8 : 0)
-        model: visible ? page.lib : null
+        model: on ? page.lib : null
         boundsBehavior: Flickable.DragAndOvershootBounds
         maximumFlickVelocity: theme.scrollMaxVelocity
         flickDeceleration: theme.scrollDeceleration
         pressDelay: 100  // a scroll that starts at once never "presses" the item under it
-        reuseItems: true
+        reuseItems: on  // (as the covers above)
         cacheBuffer: 600
+        header: theme.phone && page.kind === "favAlbums" ? favHeader : null
         delegate: ItemDelegate {
             id: lrow
             required property int index
@@ -307,7 +351,7 @@ Item {
             hoverEnabled: false
             leftPadding: theme.phone ? theme.listInset : 12
             rightPadding: theme.phone ? theme.listInset : 16
-            background: Rectangle { color: theme.phone ? theme.raised : theme.text; opacity: lrow.pressed ? (theme.phone ? 1 : 0.08) : 0 }
+            background: Rectangle { color: theme.phone ? theme.raised : theme.text; opacity: lrow.pressed || page.openKey === page.itemKind + ":" + lrow.itemId ? (theme.phone ? 1 : 0.08) : 0 }
             RowRule {}
             function info() {
                 return { kind: page.itemKind, id: lrow.itemId, name: lrow.name, artist: lrow.subtitle,
@@ -367,7 +411,8 @@ Item {
         // Letters mean something in name / album-artist order (not dates).
         visible: page.scrubbable && page.lib.scrubbable
         model: page.lib
-        view: page.listMode ? rows : grid
+        view: page.view
+        onJumped: row => page.place = row
         reversed: page.lib.sortable && page.lib.sortDescending
     }
 

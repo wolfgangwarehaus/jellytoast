@@ -38,7 +38,7 @@ ItemDelegate {
             anchors.rightMargin: theme.phone ? -12 : 0
             radius: theme.terminal ? 0 : 10
             color: theme.phone ? theme.raised : theme.text
-            opacity: row.pressed ? (theme.phone ? 1 : 0.08) : 0
+            opacity: row.pressed || row.highlighted ? (theme.phone ? 1 : 0.08) : 0
         }
     }
     Item {

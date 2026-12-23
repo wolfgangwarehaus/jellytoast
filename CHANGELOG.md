@@ -66,6 +66,11 @@ developer-facing history lives in [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
   other menus, the queue sits on the album's colours, playlist names keep
   their endings, artists are round in search, Settings lines up, and a dark
   band above menus and the mini player is gone.
+- **Turn the phone on its side.** On Plasma Mobile with a Sizzlin Fajita
+  theme, the list stays on the left and what you open sits next to it.
+- **The right albums in the right spots.** After going back from an album or
+  switching between covers and a list, some spots could show the wrong album.
+  Fixed on phones.
 
 ## [0.2.5] — 2026-10-28
 

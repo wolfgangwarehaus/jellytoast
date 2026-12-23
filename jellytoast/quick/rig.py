@@ -376,12 +376,18 @@ class Rig:
             pump(300)
         raise RigError("scroll_to_end timed out")
 
+    def _stacks(self) -> List[QQuickItem]:
+        """The page stacks, the front one last: the sections' and (on the
+        phone) what was opened from one."""
+        found = [self.find(n, visible=False) for n in ("stack", "aside")]
+        return [s for s in found if s is not None]
+
     def _busy(self) -> bool:
         """The page on screen is still loading (pages expose ``loading``)."""
-        stack = self.find("stack", visible=False)
-        page = stack.property("currentItem") if stack is not None else None
-        if page is not None and page.property("loading"):
-            return True
+        for stack in self._stacks():
+            page = stack.property("currentItem")
+            if page is not None and page.property("loading"):
+                return True
         albums = self.engine.rootContext().contextProperty("albums")
         return bool(albums is not None and albums.property("loading"))
 
@@ -476,8 +482,7 @@ class Rig:
         """Until no model is loading and the page stack has stopped moving."""
 
         def idle():
-            stack = self.find("stack", visible=False)
-            busy = stack is not None and stack.property("busy")
+            busy = any(s.property("busy") for s in self._stacks())
             return not busy and not self._busy()
 
         self.wait_until(idle, timeout)
@@ -538,11 +543,11 @@ class Rig:
         ctx = self.engine.rootContext()
         player = ctx.contextProperty("player")
         albums = ctx.contextProperty("albums")
-        stack = self.find("stack", visible=False)
+        stacks = [s for s in self._stacks() if s.property("depth")]
         np = self.find("nowPlaying", visible=False)
-        cur = stack.property("currentItem") if stack is not None else None
+        cur = stacks[-1].property("currentItem") if stacks else None
         out: Dict[str, Any] = {
-            "depth": stack.property("depth") if stack is not None else None,
+            "depth": sum(s.property("depth") for s in stacks) if stacks else None,
             "page": cur.metaObject().className().split("_QML")[0] if cur is not None else None,
             "title": cur.property("title") if cur is not None else None,
             "nowPlaying": bool(np is not None and np.property("shown")),

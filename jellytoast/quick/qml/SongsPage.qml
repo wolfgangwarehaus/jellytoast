@@ -12,6 +12,8 @@ Item {
     property string kind: "song"  // | "favSongs"
     property string title: qsTr("Songs")
     readonly property bool loading: lib.loading
+    // Sideways: across the whole width, nothing is opened from it (see Main).
+    readonly property bool alone: kind !== "favSongs"
     readonly property string headValue: lib.complete && lib.count > 0 ? String(lib.count) : ""  // part of a list is no count
     LibraryModel { id: lib; kind: page.kind }
     Component.onCompleted: if (session.signedIn) lib.reload()

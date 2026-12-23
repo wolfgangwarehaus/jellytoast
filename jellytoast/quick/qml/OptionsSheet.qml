@@ -14,6 +14,8 @@ Sheet {
     readonly property bool artists: lib !== null && lib.kind === "artist"
     // Which grid / list setting the View toggle drives.
     readonly property bool listView: artists ? prefs.artistViewMode === "list" : prefs.viewMode === "list"
+    property bool viewFixed: false  // the page shows as a list whatever is picked here
+    readonly property bool viewRow: (albumGrid || artists) && !viewFixed
     function setView(mode) { artists ? prefs.setArtistViewMode(mode) : prefs.setViewMode(mode) }
     property string expanded: ""  // "" | "libraries" | "sort"
     signal openSettings()
@@ -253,8 +255,8 @@ Sheet {
     // ── View: grid / list ──
     Item {
         width: parent.width
-        height: sheet.albumGrid || sheet.artists ? (theme.phone ? theme.pitch : 52) : 0
-        visible: sheet.albumGrid || sheet.artists
+        height: sheet.viewRow ? (theme.phone ? theme.pitch : 52) : 0
+        visible: sheet.viewRow
         SheetLine { anchors.bottom: parent.bottom }
         Label {
             anchors.left: parent.left

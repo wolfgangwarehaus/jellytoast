@@ -11,6 +11,8 @@ Item {
     id: page
     property string title: qsTr("Genres")
     readonly property bool loading: lib.loading
+    // The row that's open beside the list (sideways, see Main).
+    readonly property string openKey: StackView.view ? StackView.view.openKey : ""
     signal openItem(string kind, var item)
     readonly property string headValue: lib.complete && lib.count > 0 ? String(lib.count) : ""  // part of a list is no count
     LibraryModel { id: lib; kind: "genre" }
@@ -61,7 +63,7 @@ Item {
             rightPadding: leftPadding
             focusPolicy: Qt.NoFocus
             hoverEnabled: false
-            background: Rectangle { color: theme.phone ? theme.raised : theme.text; opacity: gRow.pressed ? (theme.phone ? 1 : 0.08) : 0 }
+            background: Rectangle { color: theme.phone ? theme.raised : theme.text; opacity: gRow.pressed || page.openKey === "genre:" + gRow.itemId ? (theme.phone ? 1 : 0.08) : 0 }
             contentItem: Label {
                 leftPadding: theme.phone ? 0 : 8
                 text: theme.terminal && !theme.phone ? "▸ " + gRow.name : gRow.name

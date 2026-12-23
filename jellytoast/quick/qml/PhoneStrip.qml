@@ -13,6 +13,8 @@ Item {
     signal open()
 
     implicitHeight: 56
+    // Next to a page's bar there's room for the title or three keys, not both.
+    readonly property bool narrow: width < 280
     readonly property real frac: player.duration > 0 ? Math.min(1, player.position / player.duration) : 0
 
     RectangularShadow {
@@ -80,6 +82,7 @@ Item {
         }
         GlyphKey {
             objectName: "termMiniPrev"
+            visible: !mini.narrow
             Layout.fillHeight: true
             fillInset: 4
             iconName: "prev"
@@ -97,6 +100,7 @@ Item {
         }
         GlyphKey {
             objectName: "termMiniNext"
+            visible: !mini.narrow
             Layout.fillHeight: true
             fillInset: 4
             iconName: "next"

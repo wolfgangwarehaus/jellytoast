@@ -16,6 +16,7 @@ SwipeDelegate {
     // The placeholder glyph while the art is missing ("user" for an artist).
     property string coverGlyph: "music_note"
     property bool roundCover: false  // artists, as everywhere else
+    property bool opened: false  // its page lies beside the list (sideways)
     readonly property bool current: trackId !== "" && trackId === player.itemId
     signal queued()
     signal menuRequested(real x, real y)
@@ -34,7 +35,7 @@ SwipeDelegate {
         Rectangle {
             anchors.fill: parent
             color: theme.phone ? theme.raised : theme.text
-            opacity: row.pressed ? (theme.phone ? 1 : 0.08) : 0
+            opacity: row.pressed || row.opened ? (theme.phone ? 1 : 0.08) : 0
         }
     }
 

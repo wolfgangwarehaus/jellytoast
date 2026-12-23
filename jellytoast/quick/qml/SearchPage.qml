@@ -12,6 +12,10 @@ Item {
     id: page
     property string title: qsTr("Search")
     readonly property bool loading: results.loading
+    // Sideways: a list, its results open beside it. Over an open item (searched
+    // from it upright) it takes the whole width instead.
+    readonly property bool alone: StackView.view ? StackView.view.over === true : false
+    readonly property string openKey: StackView.view ? StackView.view.openKey : ""
     // The terminal look types in the prompt bar (Main) and hands the query
     // down; the page's own field is hidden there.
     property string query: ""
@@ -127,6 +131,7 @@ Item {
             coverGlyph: kind === "artist" ? "user" : "music_note"
             roundCover: kind === "artist"
             title: name
+            opened: kind !== "track" && page.openKey === kind + ":" + itemId
             showCover: true
             swipe.enabled: kind === "track"
             onClicked: {
