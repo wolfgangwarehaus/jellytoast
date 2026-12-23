@@ -58,6 +58,10 @@ developer-facing history lives in [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
   first.
 - **Clearer when your server can't be reached.** On Linux phones, pages say so
   and offer to try again instead of looking empty.
+- **Songs in the right order on Jellyfin.** Sorted by title they really are
+  now. Before, every album's first track came first.
+- **The equalizer's grid shows on dark themes.** Its lines and numbers were
+  black on black.
 - **The new screens are in Spanish too.**
 - **The Mac App Store version needs macOS 15 now.** The download from GitHub
   already did.

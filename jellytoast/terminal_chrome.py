@@ -136,7 +136,8 @@ class TerminalChrome(QObject):
             self.nav.body.addWidget(row)
             self.rows[label] = row
         self.nav.body.addStretch(1)
-        self.facts = kit.FetchBlock(self._fact_rows())
+        self._facts_shown = self._fact_rows()
+        self.facts = kit.FetchBlock(self._facts_shown)
         self.nav.body.addWidget(self.facts)
         middle.addWidget(self.nav)
 
@@ -211,6 +212,11 @@ class TerminalChrome(QObject):
 
     def _sync_section(self, _idx: int = 0) -> None:
         win = self.win
+        # Signing in, out or to another server always changes the page.
+        facts = self._fact_rows()
+        if facts != self._facts_shown:
+            self._facts_shown = facts
+            self.facts.setRows(facts)
         current = win.content_stack.currentWidget()
         on_np = getattr(win, "np_page", None) is not None and current is win.np_page
         if on_np and hasattr(win.np_page, "_np_blocks"):

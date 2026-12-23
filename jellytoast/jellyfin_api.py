@@ -13,12 +13,13 @@ from typing import Any, Dict, List, Optional, Tuple
 import requests
 
 from jellytoast.settings import get_settings
+from jellytoast.version import __version__
 
 logger = logging.getLogger(__name__)
 
 
 CLIENT_NAME = "jellytoast"
-CLIENT_VERSION = "1.0.0"
+CLIENT_VERSION = __version__  # shown in the server's dashboard, next to the device
 DEVICE_NAME = "jellytoast Desktop"
 
 _accept_language_cache: Optional[str] = None
@@ -571,6 +572,11 @@ class JellyfinAPI:
         years: str = "",
         timeout: int = 15,
     ) -> Dict:
+        if item_type == "Audio" and sort_by == "SortName":
+            # A song's SortName on Jellyfin is "0001 - 0004 - Title" (disc,
+            # track): the Songs page then lists every track 1 first. Album
+            # keeps songs of the same name in one order across pages.
+            sort_by = "Name,Album"
         params = {
             "Limit": limit,
             "StartIndex": start_index,

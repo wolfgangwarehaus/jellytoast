@@ -473,7 +473,7 @@ class SongsHeader(QWidget):
         cells = self._delegate.column_rects(row)
         p = QPainter(self)
         p.setFont(self._delegate._caption_font)
-        p.setPen(QColor(_u.TEXT_DIM))
+        p.setPen(kit._qc(_u.TEXT_DIM))  # an rgba() string: QColor() alone reads it as black
         for i, (label, cell) in enumerate(zip(self.LABELS, cells, strict=True)):
             align = Qt.AlignmentFlag.AlignRight if i == 3 else Qt.AlignmentFlag.AlignLeft
             p.drawText(cell, int(align | Qt.AlignmentFlag.AlignVCenter), self.tr(label))

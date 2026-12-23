@@ -21,6 +21,7 @@ import pytest
 
 from jellytoast.jellyfin_api import CLIENT_NAME, DEVICE_NAME, JellyfinAPI
 from jellytoast.providers.jellyfin import JellyfinProvider
+from jellytoast.version import __version__
 
 
 def _api() -> JellyfinAPI:
@@ -58,6 +59,7 @@ class TestAuthHeader:
         assert f'Device="{DEVICE_NAME}"' in h
         assert f'DeviceId="{api.device_id}"' in h
         assert 'Token="tok"' in h
+        assert f'Version="{__version__}"' in h
 
     def test_no_token_clause_when_unauthenticated(self):
         api = _api()
@@ -321,6 +323,21 @@ class TestRequestBuilders:
         assert params["Recursive"] is True
         # Genres in Fields is load-bearing for smart-playlist seeding.
         assert "Genres" in params["Fields"]
+
+    @pytest.mark.parametrize(
+        "item_type, sort_by, sent",
+        [
+            # A song's SortName starts with its disc and track number.
+            ("Audio", "SortName", "Name,Album"),
+            ("Audio", "DateCreated", "DateCreated"),
+            ("MusicAlbum", "SortName", "SortName"),
+        ],
+    )
+    def test_songs_sort_by_title_not_track_number(self, item_type, sort_by, sent):
+        api = _api()
+        api._get = MagicMock(return_value={"Items": []})
+        api.get_items(item_type=item_type, sort_by=sort_by, recursive=True)
+        assert api._get.call_args.args[1]["SortBy"] == sent
 
     def test_get_items_omits_optional_params_when_blank(self):
         api = _api()

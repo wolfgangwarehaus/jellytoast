@@ -190,6 +190,13 @@ def test_desktop_chrome_lays_the_window_out_as_blocks(qapp, monkeypatch, isolate
     assert chrome.content.title() == ""  # no labels on the blocks (august)
     assert chrome._prompt_path == "songs"  # the path itself sits in the top bar's picker
     assert chrome.rows["Songs"].active and not chrome.rows["Albums"].active
+    # The server facts follow a sign-in (they stayed "—" until a restart).
+    assert [v.text() for _k, v in chrome.facts._labels] == ["—", "jellyfin", "—"]
+    isolated_settings.server_url = "http://music.test:8096"
+    isolated_settings.username = "ana"
+    win.content_stack.setCurrentWidget(win.albums)
+    assert [v.text() for _k, v in chrome.facts._labels] == ["music.test", "jellyfin", "ana"]
+    win.content_stack.setCurrentWidget(win.songs)
     from jellytoast import ui_helpers as u
 
     assert f"background:transparent;color:{u.ACCENT}" in chrome.rows["Songs"].styleSheet()  # no box
@@ -551,6 +558,27 @@ def test_ascii_icons_read_rgba_theme_colours(qapp):
     c = icons._qss_qcolor("rgba(255,255,255,0.5)")
     assert (c.red(), c.green(), c.blue()) == (255, 255, 255) and 120 <= c.alpha() <= 135
     assert icons._qss_qcolor("#967de1").name() == "#967de1"
+
+
+def test_no_painter_hands_an_rgba_token_to_qcolor():
+    """QColor("rgba(…)") is invalid and paints black: the Songs headings and
+    the equalizer's grid were black on the dark themes."""
+    import re
+    from pathlib import Path
+
+    import jellytoast
+    from jellytoast import ui_helpers as u
+
+    names = {n for n, v in vars(u).items() if n.isupper() and str(v).startswith("rgba")}
+    names |= {n.lower() for n in names}
+    assert "TEXT_DIM" in names
+    pat = re.compile(r"QColor\(\s*(?:\w+\.)*_?(?:%s)\s*\)" % "|".join(sorted(names)))
+    hits = [
+        f"{p.name}: {m.group(0)}"
+        for p in Path(jellytoast.__file__).parent.rglob("*.py")
+        for m in pat.finditer(p.read_text(encoding="utf-8"))
+    ]
+    assert hits == []
 
 
 def test_system_is_a_third_look(monkeypatch, isolated_settings):
