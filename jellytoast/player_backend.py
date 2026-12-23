@@ -216,7 +216,7 @@ except (ImportError, OSError) as e:
     MPV_AVAILABLE = False
     _MPV_ERROR = str(e)
 
-from jellytoast.async_io import run_async
+from jellytoast.async_io import run_in_order
 from jellytoast.cast_manager import CastType
 from jellytoast.cast_receiver_queue import CastReceiverQueue
 from jellytoast.playback.crossfade import Crossfader, CrossfadeState
@@ -871,11 +871,10 @@ class MpvController(_CastTransportMixin, QObject):
         iid, sid = self._session_item_id, self._session_id
         pm = self._session_play_method
         if not self._offline_suppresses_reporting():
-            run_async(
+            self._send_report(
                 lambda: self.api.report_playback_stopped(
                     iid, position_ticks, play_session_id=sid, play_method=pm
-                ),
-                on_error=lambda _e: None,
+                )
             )
         self._session_item_id = ""
         self._session_id = ""
@@ -894,10 +893,27 @@ class MpvController(_CastTransportMixin, QObject):
             return
         iid, pos = np.item_id, np.position_ticks
         sid, pm = self._session_id, self._session_play_method
-        run_async(
-            lambda: self.api.report_playback_start(iid, pos, play_session_id=sid, play_method=pm),
-            on_error=lambda _e: None,
+        self._send_report(
+            lambda: self.api.report_playback_start(iid, pos, play_session_id=sid, play_method=pm)
         )
+
+    # Counts the reports, so a waiting progress report knows it is outdated.
+    _report_seq = 0
+
+    def _send_report(self, send, *, progress: bool = False) -> None:
+        """Hand a playback report to the background, in order. "Started" and
+        the first "progress" go out in the same moment; side by side, the
+        server could save the progress over the play it had just counted
+        (Jellyfin lost about half of them).
+
+        A progress report still waiting when a newer report comes is
+        dropped, so a slow server never gets a backlog."""
+        self._report_seq += 1
+        seq = self._report_seq
+        if progress:
+            run_in_order(lambda: send() if seq == self._report_seq else None)
+        else:
+            run_in_order(send)
 
     # ── Playback control ────────────────────────────────────────────────────
 
@@ -2728,11 +2744,11 @@ class MpvController(_CastTransportMixin, QObject):
         # every tick. See _report_session_start.
         iid, pos, paused = np.item_id, np.position_ticks, np.is_paused
         sid, pm = self._session_id, self._session_play_method
-        run_async(
+        self._send_report(
             lambda: self.api.report_playback_progress(
                 iid, pos, paused, play_session_id=sid, play_method=pm
             ),
-            on_error=lambda _e: None,
+            progress=True,
         )
 
     # ── Cleanup ─────────────────────────────────────────────────────────────

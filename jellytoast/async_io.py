@@ -251,6 +251,39 @@ def run_async(
     get_thread_pool().start(_AsyncTask(fn, args, kwargs, sig))
 
 
+# ── run_in_order: one after another, off the GUI thread ─────────────────────
+
+_ordered_pool: Optional[QThreadPool] = None
+
+
+class _OrderedTask(QRunnable):
+    def __init__(self, fn):
+        super().__init__()
+        self._fn = fn
+        self.setAutoDelete(True)
+
+    def run(self):  # noqa: D401  (Qt override)
+        try:
+            self._fn()
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("ordered background call failed: %s", exc)
+
+
+def run_in_order(fn: Callable[[], Any]) -> None:
+    """Run ``fn()`` in the background once every earlier ``run_in_order``
+    call is done. For calls whose order matters to the other end, such as
+    playback reports: ``run_async`` starts up to 8 at once, and whichever
+    the server handles last wins. Fire and forget."""
+    global _ordered_pool
+    if _ordered_pool is None:
+        with _pool_lock:
+            if _ordered_pool is None:
+                pool = QThreadPool()
+                pool.setMaxThreadCount(1)
+                _ordered_pool = pool
+    _ordered_pool.start(_OrderedTask(fn))
+
+
 # ── call_on_gui: run a callback on the GUI thread from any thread ────────────
 
 

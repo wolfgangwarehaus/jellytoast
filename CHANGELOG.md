@@ -63,6 +63,7 @@ developer-facing history lives in [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
 - **Favorites stick on Jellyfin.** Marking a song while it played was
   forgotten a few seconds later. Going back to a song shows its heart
   right too.
+- **Jellyfin counts every play.** Before, it could miss about half of them.
 - **The equalizer's grid shows on dark themes.** Its lines and numbers were
   black on black.
 - **Albums with several discs show which is which.** On Linux phones each
