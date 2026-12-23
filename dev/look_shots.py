@@ -43,6 +43,8 @@ PAGES = [
     ("radio", "win._show_radio_view()"),
     ("now-playing", "win._show_now_playing()"),
 ]
+# A Mac checks every library of a freshly unpacked app on its first start.
+START_SECONDS = 240
 LATER = "__import__('PySide6.QtCore', fromlist=['x']).QTimer.singleShot(0, lambda: {})"
 PROVIDER = "__import__('jellytoast.providers', fromlist=['x']).get_provider()"
 
@@ -59,7 +61,11 @@ class Shots:
         self.proc: subprocess.Popen | None = None
 
     def start(self) -> None:
-        env = {**os.environ, "JT_TEST_BRIDGE": "1", "JT_AUDIO_NULL": "1"}
+        # Boot timing + INFO: app.log then says how far a slow start got.
+        env = {
+            **os.environ, "JT_TEST_BRIDGE": "1", "JT_AUDIO_NULL": "1",
+            "JT_BOOT_TIMING": "1", "JT_LOG_LEVEL": "INFO",
+        }
         if self.args.home:
             home = os.path.abspath(self.args.home)
             for var, sub in (("XDG_CONFIG_HOME", "cfg"), ("XDG_CACHE_HOME", "cache"), ("XDG_DATA_HOME", "data")):
@@ -70,16 +76,27 @@ class Shots:
         cmd = [self.args.app] if self.args.app else [sys.executable, "-m", "jellytoast"]
         with open(os.path.join(self.out, "app.log"), "wb") as log:
             self.proc = subprocess.Popen(cmd, cwd=_ROOT, env=env, stdout=log, stderr=log)
-        for _ in range(60):
+        began = time.time()
+        while time.time() - began < START_SECONDS:
             if self.proc.poll() is not None:
                 raise SystemExit(f"the app exited early (rc={self.proc.returncode})")
             try:
                 if self.b.try_e("win.isVisible()") == (True, True):
+                    print(f"window up after {time.time() - began:.0f} s", flush=True)
                     return
             except BridgeError:
                 pass
             time.sleep(1)
-        raise SystemExit("the app never showed its window")
+        self.explain_no_window()
+        raise SystemExit(f"the app never showed its window ({START_SECONDS} s)")
+
+    def explain_no_window(self) -> None:
+        """What was on the screen, and on a Mac where the app was stuck."""
+        if self.screen is not None:
+            capture(self.screen, os.path.join(self.out, "no-window-screen.png"))
+        if sys.platform == "darwin" and self.proc is not None:
+            out = os.path.join(self.out, "no-window-stack.txt")
+            subprocess.run(["sample", str(self.proc.pid), "3", "-file", out], timeout=60, check=False)
 
     def stop(self) -> None:
         if self.proc is not None and self.proc.poll() is None:
