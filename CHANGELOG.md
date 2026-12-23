@@ -45,6 +45,8 @@ developer-facing history lives in [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
   open.
 - **No more KDE Wallet prompts on phones.** On Plasma Mobile and Phosh,
   jellytoast keeps your sign-in in its own encrypted settings.
+- **No more crash at startup on Windows.** Now and then jellytoast closed again
+  right after opening. The culprit was its own crash logger.
 - **Tapping the icon brings jellytoast back.** On a Linux phone, opening it
   again shows the app that's already running, straight away.
 - **Easier to stop casting on Linux phones.** The mini player shows where

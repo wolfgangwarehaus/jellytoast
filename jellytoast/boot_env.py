@@ -435,12 +435,20 @@ def _enable_faulthandler() -> None:
     user's Windows 'crash' left ZERO trace and was undiagnosable. Now we
     instead point faulthandler at a crash-log FILE and attach a file log so
     a windowed-build user can hand back ``crash.log`` / ``jellytoast.log``
-    (the connectivity + offline-mode transitions log at INFO)."""
+    (the connectivity + offline-mode transitions log at INFO).
+
+    On Windows it dumps only the thread that faulted. There the hook sees
+    every first-chance exception, including ones a library throws and catches
+    itself: LuaJIT does (0xE24C4A02), in the scripts libmpv runs at start.
+    Dumping all threads then read the stacks of Python threads that were still
+    running, and now and then that read crashed python312.dll: 7 of 120 starts
+    of the frozen app (2026-12-23). On POSIX only a fatal signal gets here."""
     import faulthandler
 
+    all_threads = sys.platform != "win32"
     if sys.stderr is not None:
         try:
-            faulthandler.enable()
+            faulthandler.enable(all_threads=all_threads)
         except Exception:
             # e.g. a stderr replaced by a fileno-less stream (test capture,
             # embedded hosts) — losing the crash hook must never be fatal.
@@ -456,7 +464,7 @@ def _enable_faulthandler() -> None:
     global _CRASH_LOG_FH
     try:
         _CRASH_LOG_FH = open(_os.path.join(d, "crash.log"), "a", buffering=1)
-        faulthandler.enable(file=_CRASH_LOG_FH, all_threads=True)
+        faulthandler.enable(file=_CRASH_LOG_FH, all_threads=all_threads)
     except Exception:
         pass
     try:
