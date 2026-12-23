@@ -51,8 +51,6 @@ cp -a "$BUNDLE/." "$APPDIR/usr/bin/"   # jellytoast binary + _internal/
 # AppImage can't, so vendor them into usr/lib. EXCLUDE the AppImage excludelist —
 # glibc, the C++ runtime, GL/glvnd, base X/xcb, wayland — those MUST come from the
 # user's host so the GL stack matches their driver and forward-compat holds.
-# libwayland-cursor / -egl are NOT excluded: libmpv links them, nothing pulls them
-# in on a system without GTK or Qt, and then libmpv can't load at all.
 # NB: no early `awk exit` — that closes the pipe while ldconfig is still writing
 # and SIGPIPEs (141) under `set -o pipefail` on systems with a large ldconfig
 # cache (any real desktop; a minimal CI container is small enough to dodge it).
@@ -64,8 +62,7 @@ is_excluded() {
     libc.so.*|libm.so.*|libdl.so.*|libpthread.so.*|librt.so.*|libresolv.so.*|\
     ld-linux*.so.*|libstdc++.so.*|libgcc_s.so.*|\
     libGL.so.*|libEGL.so.*|libGLdispatch.so.*|libGLX.so.*|libOpenGL.so.*|libdrm.so.*|\
-    libX11.so.*|libX11-xcb.so.*|libxcb.so.*|\
-    libwayland-client.so.*|libwayland-server.so.*) return 0 ;;
+    libX11.so.*|libX11-xcb.so.*|libxcb.so.*|libwayland-*.so.*) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -118,12 +115,33 @@ fi
 # 3. The frozen launcher itself, to catch anything else it pulls from the host.
 vendor_closure "$APPDIR/usr/bin/jellytoast"
 
+# 4. libwayland, for a system that has none (no GTK, Qt or Wayland desktop):
+#    libmpv and its libgbm link it, so without it libmpv can't load at all. The
+#    system's own must win where there is one (its GL driver links it too, and
+#    may want a newer one), so each sits in its own folder and AppRun adds only
+#    the missing ones.
+echo "Vendoring libwayland as a fallback:"
+for so in libwayland-client.so.0 libwayland-cursor.so.0 libwayland-egl.so.1 libwayland-server.so.0; do
+  path="$(resolve_so "$so")"
+  [ -n "$path" ] || { echo "error: no $so on the build host." >&2; exit 1; }
+  mkdir -p "$APPDIR/usr/lib-fallback/$so"
+  cp -L "$path" "$APPDIR/usr/lib-fallback/$so/$so" && echo "  + $so"
+done
+
 # ── AppRun: bundled libs on the loader path, then exec the frozen app ─────────
 cat > "$APPDIR/AppRun" <<'EOF'
 #!/bin/bash
 HERE="$(dirname "$(readlink -f "${0}")")"
 # usr/lib = vendored libmpv + ffmpeg; usr/bin/_internal = PyInstaller's Qt/runtime.
 export LD_LIBRARY_PATH="$HERE/usr/lib:$HERE/usr/bin/_internal${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+# usr/lib-fallback = one folder per library, used only if the system has none.
+system_libs="$(PATH="$PATH:/sbin:/usr/sbin" ldconfig -p 2>/dev/null)"
+for dir in "$HERE"/usr/lib-fallback/*; do
+  case "$system_libs" in
+    *"${dir##*/} (libc6,x86-64"*) ;;
+    *) LD_LIBRARY_PATH="$LD_LIBRARY_PATH:$dir" ;;
+  esac
+done
 exec "$HERE/usr/bin/jellytoast" "$@"
 EOF
 chmod +x "$APPDIR/AppRun"

@@ -47,7 +47,7 @@ if grep -qi "requires libmpv" /tmp/jt-appimage-boot.log; then
   # would run bash itself on our libraries: ask the loader).
   (cd /tmp && /tmp/jt.AppImage --appimage-extract >/dev/null)
   root=/tmp/squashfs-root
-  LD_TRACE_LOADED_OBJECTS=1 /lib64/ld-linux-x86-64.so.2 --library-path "$root/usr/lib:$root/usr/bin/_internal" \
+  LD_TRACE_LOADED_OBJECTS=1 /lib64/ld-linux-x86-64.so.2 --library-path "$root/usr/lib:$root/usr/bin/_internal:$(echo "$root"/usr/lib-fallback/* | tr ' ' :)" \
     "$(ls "$root"/usr/lib/libmpv.so.* | tail -1)" 2>&1 | grep -E "not found|error while" || echo "(no library is missing)"
   tail -30 /tmp/jt-appimage-boot.log
   exit 1
