@@ -215,7 +215,9 @@ try:
     _MPV_ERROR = ""
 except (ImportError, OSError) as e:
     MPV_AVAILABLE = False
-    _MPV_ERROR = str(e)
+    # In a built app PyInstaller raises its own "not found"; the loader's reason
+    # (which library, which symbol) is the cause.
+    _MPV_ERROR = str(e.__cause__ or e)
 
 from jellytoast.async_io import run_in_order
 from jellytoast.cast_manager import CastType

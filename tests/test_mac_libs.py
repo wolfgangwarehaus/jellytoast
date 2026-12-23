@@ -58,7 +58,10 @@ def test_different_names_are_left_alone():
 
 def test_a_start_test_without_libmpv_fails(tmp_path):
     """Offscreen the app must exit and say why, not wait behind a message."""
-    (tmp_path / "mpv.py").write_text("raise OSError('Symbol not found: _av_x')\n")
+    # As in a built app: PyInstaller's own message, the loader's as the cause.
+    (tmp_path / "mpv.py").write_text(
+        "raise OSError('Failed to load dynlib/dll') from OSError('Symbol not found: _av_x')\n"
+    )
     env = {
         **os.environ,
         "PYTHONPATH": f"{tmp_path}{os.pathsep}{_ROOT}",
