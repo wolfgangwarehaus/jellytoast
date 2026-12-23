@@ -441,7 +441,8 @@ The branch stays local until this is done; then push and ship **0.3.0**.
       surfaces haven't had a pass since the rebuild.
 - [ ] Desktop: the smart playlist editor and the alternate-URLs window are
       still in the old style.
-- [ ] Classic look on the phone after today's changes (the bottom bar and
+- [x] (2026-12-22, every page, upright and sideways, beside 0.2.5)
+      Classic look on the phone after today's changes (the bottom bar and
       the new Now Playing are terminal-only — check Classic still holds).
 - [ ] Paper light twin fine-tune (from §7 Open).
 
@@ -455,7 +456,7 @@ The branch stays local until this is done; then push and ship **0.3.0**.
 **Ship steps (Phase 4)**
 - [ ] Parity check: every page, both UIs, light + dark, frost on / off,
       software renderer (`dev/quick_rig.sh start --software`).
-- [ ] New strings → Spanish (`dev/update_translations.sh`): today added
+- [x] (2026-12-22: 1,119 of 1,119) New strings → Spanish (`dev/update_translations.sh`): today added
       e.g. "Quit jellytoast", the frost-needs-a-GPU line, the visualizer's
       needs-numpy line, [lyr] / [vis].
 - [ ] Packaging carries the shader: `qml/shaders/*.qsb` is in package data
@@ -466,7 +467,7 @@ The branch stays local until this is done; then push and ship **0.3.0**.
 - [ ] numpy: the AUR package lists `python-numpy` as optional — the phone
       visualizer needs it (consider a hard dependency for the phone).
 - [ ] Store screenshots (MS Store, MAS, metainfo); website restyle (the
-      website repo); CHANGELOG 0.3.0 in the release-note voice; version bump.
+      website repo); version bump. (CHANGELOG: rewritten 2026-12-22.)
 
 **Performance, if it still feels slow** (ranked in PERFORMANCE.md)
 - [ ] How tiles ask for covers (`Covers.request`, ~14% of the UI thread

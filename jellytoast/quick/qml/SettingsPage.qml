@@ -369,6 +369,7 @@ Item {
                 Layout.fillWidth: true
                 leftPadding: page.edge; rightPadding: page.edge
                 text: qsTr("Takes effect next time jellytoast starts.")
+                wrapMode: Text.WordWrap
                 color: theme.textDim
                 font.pixelSize: theme.px(12)
             }
