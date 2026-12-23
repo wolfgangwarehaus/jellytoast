@@ -45,6 +45,12 @@ PAGES = [
 ]
 # A Mac checks every library of a freshly unpacked app on its first start.
 START_SECONDS = 240
+MAC_WINDOW = (
+    "(lambda w: {'see-through bar': bool(w.titlebarAppearsTransparent()), "
+    "'full-size content': bool(w.styleMask() & (1 << 15)), 'opaque': bool(w.isOpaque()), "
+    "'ground': str(w.backgroundColor()), 'page starts at': win.centralWidget().y()})"
+    "(__import__('jellytoast.macos_window', fromlist=['x']).ns_window(win))"
+)
 LATER = "__import__('PySide6.QtCore', fromlist=['x']).QTimer.singleShot(0, lambda: {})"
 PROVIDER = "__import__('jellytoast.providers', fromlist=['x']).get_provider()"
 
@@ -153,6 +159,11 @@ class Shots:
         self.shot("sign-in-failed")
         raise SystemExit("could not sign in to a demo server")
 
+    def mac_window(self, when: str) -> None:
+        """Whether the Mac title bar is still ours (macos_window.py)."""
+        if sys.platform == "darwin":
+            print(f"window {when}:", self.b.try_e(MAC_WINDOW), flush=True)
+
     def walk(self) -> None:
         b = self.b
         print("facts:", b.try_e(
@@ -160,6 +171,7 @@ class Shots:
             "'font': QApplication.instance().font().family(), 'platform': QApplication.instance().platformName(), "
             "'ratio': win.devicePixelRatioF(), 'screen': [win.screen().size().width(), win.screen().size().height()]}"
         ), flush=True)
+        self.mac_window("at the start")
         time.sleep(2)
         self.shot("sign-in")
         self.sign_in()
@@ -184,6 +196,8 @@ class Shots:
             self.page(name, PAGES[0][1], settle=2)
         self.page("full-screen", "win.showFullScreen()")
         b.x("win.showNormal()")
+        time.sleep(2)
+        self.mac_window("after full screen")
         set_theme(b, "light:opaque")
         self.page("light-albums", PAGES[0][1])
         self.page("light-now-playing", PAGES[-1][1])

@@ -21,10 +21,12 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QPushButton,
+    QScrollArea,
     QVBoxLayout,
     QWidget,
 )
 
+from jellytoast import ui_helpers as _u
 from jellytoast.async_io import run_async
 from jellytoast.demo_servers import demo_for_kind
 from jellytoast.design_tokens import (
@@ -43,14 +45,9 @@ from jellytoast.providers import get_provider, reset_provider
 from jellytoast.selector import Selector, selector_qss
 from jellytoast.settings import get_settings
 from jellytoast.ui_helpers import (
-    ACCENT,
-    BORDER,
-    ERROR_FG,
-    TEXT,
-    TEXT_DIM,
-    TEXT_FAINT,
     flat_buttons,
     ink_alpha,
+    install_autofade_scrollbars,
 )
 
 CARD_WIDTH = 420
@@ -265,7 +262,7 @@ class _AlternateUrlsDialog(QDialog):
             )
         )
         self._intro.setWordWrap(True)
-        self._intro.setStyleSheet(f"color: {TEXT_DIM}; {type_qss(TYPE_CAPTION)}")
+        self._intro.setStyleSheet(f"color: {_u.TEXT_DIM}; {type_qss(TYPE_CAPTION)}")
         outer.addWidget(self._intro)
         outer.addSpacing(SPACE_XS)
 
@@ -388,8 +385,25 @@ class LoginView(QWidget):
 
         self.setObjectName("loginView")
         self._refresh_loginview_qss()
+        self._styled: list = []  # (widget, its stylesheet's builder)
 
-        outer = QVBoxLayout(self)
+        # A window too short for the card scrolls it. Left to the layout, the
+        # text fields gave up their height and cut their text in half.
+        page = QWidget()
+        self._scroll = QScrollArea(self)
+        self._scroll.setWidget(page)
+        self._scroll.setWidgetResizable(True)
+        self._scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self._scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._scroll.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        # Only the height may give: never narrower than the card and its gutters.
+        self._scroll.setMinimumWidth(CARD_MIN_WIDTH + 32)
+        install_autofade_scrollbars(self._scroll)
+        around = QVBoxLayout(self)
+        around.setContentsMargins(0, 0, 0, 0)
+        around.addWidget(self._scroll)
+
+        outer = QVBoxLayout(page)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.addStretch(1)
 
@@ -431,11 +445,11 @@ class LoginView(QWidget):
             card_layout.setContentsMargins(m.left(), m.top() + 18, m.right(), m.bottom())
 
         title = QLabel("jellytoast")
-        title.setStyleSheet(f"color: {TEXT}; {type_qss(TYPE_DISPLAY)} font-weight: 600;")
+        self._style(title, lambda: f"color: {_u.TEXT}; {type_qss(TYPE_DISPLAY)} font-weight: 600;")
         card_layout.addWidget(title)
 
         self._subtitle = QLabel(self.tr("Sign in to your music server"))
-        self._subtitle.setStyleSheet(f"color: {TEXT_DIM}; {type_qss(TYPE_BODY)}")
+        self._style(self._subtitle, lambda: f"color: {_u.TEXT_DIM}; {type_qss(TYPE_BODY)}")
         card_layout.addWidget(self._subtitle)
         card_layout.addSpacing(SPACE_MD)
 
@@ -448,10 +462,10 @@ class LoginView(QWidget):
         from jellytoast.kit import chrome_case
 
         kind_cap = QLabel(chrome_case(self.tr("SERVER TYPE")))
-        kind_cap.setStyleSheet(
-            f"color: {TEXT_FAINT}; {type_qss(TYPE_CAPTION)}"
+        self._style(kind_cap, lambda: (
+            f"color: {_u.TEXT_FAINT}; {type_qss(TYPE_CAPTION)}"
             + ("" if look.terminal() else " letter-spacing: 0.6px;")
-        )
+        ))
         card_layout.addWidget(kind_cap)
         # Selector (jellytoast/selector.py) is the same dropdown surface
         # the settings dialog uses — self-styling QPushButton + QMenu
@@ -494,9 +508,7 @@ class LoginView(QWidget):
             from jellytoast.kit import chrome_case
 
             cap = QLabel(chrome_case(label.upper()))
-            cap.setStyleSheet(
-                f"color: {TEXT_FAINT}; {type_qss(TYPE_CAPTION)} letter-spacing: 0.6px;"
-            )
+            self._style(cap, self._caption_qss)
             card_layout.addWidget(cap)
             card_layout.addWidget(field)
             card_layout.addSpacing(SPACE_XS)
@@ -511,11 +523,7 @@ class LoginView(QWidget):
         self._alt_urls_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         # :focus mirrors :hover — these flat links are in the tab chain,
         # and without a visible focus state Tab appears to swallow a stop.
-        self._alt_urls_btn.setStyleSheet(
-            f"QPushButton {{ background: transparent; border: none; "
-            f"color: {TEXT_DIM}; {type_qss(TYPE_CAPTION)} text-align: left; }} "
-            f"QPushButton:hover, QPushButton:focus {{ color: {ACCENT}; }}"
-        )
+        self._style(self._alt_urls_btn, lambda: self._link_qss(" text-align: left;"))
         self._alt_urls_btn.clicked.connect(self._open_alt_urls)
         card_layout.addWidget(self._alt_urls_btn, 0, Qt.AlignmentFlag.AlignLeft)
         card_layout.addSpacing(SPACE_XS)
@@ -530,7 +538,7 @@ class LoginView(QWidget):
 
         # Error message — hidden until a sign-in attempt fails.
         self._error_label = QLabel("")
-        self._error_label.setStyleSheet(f"color: {ERROR_FG}; {type_qss(TYPE_CAPTION)}")
+        self._style(self._error_label, lambda: f"color: {_u.ERROR_FG}; {type_qss(TYPE_CAPTION)}")
         self._error_label.setWordWrap(True)
         self._error_label.setVisible(False)
         card_layout.addWidget(self._error_label)
@@ -541,14 +549,12 @@ class LoginView(QWidget):
         qc_layout.setContentsMargins(0, SPACE_XS, 0, SPACE_XS)
         qc_layout.setSpacing(SPACE_XS)
         qc_cap = QLabel(self.tr("QUICK CONNECT CODE"))
-        qc_cap.setStyleSheet(
-            f"color: {TEXT_FAINT}; {type_qss(TYPE_CAPTION)} letter-spacing: 0.6px;"
-        )
+        self._style(qc_cap, self._caption_qss)
         qc_layout.addWidget(qc_cap)
         self._qc_code = QLabel("")
-        self._qc_code.setStyleSheet(
-            f"color: {TEXT}; {type_qss(TYPE_DISPLAY)} font-weight: 600; letter-spacing: 6px;"
-        )
+        self._style(self._qc_code, lambda: (
+            f"color: {_u.TEXT}; {type_qss(TYPE_DISPLAY)} font-weight: 600; letter-spacing: 6px;"
+        ))
         self._qc_code.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         qc_layout.addWidget(self._qc_code, 0, Qt.AlignmentFlag.AlignHCenter)
         qc_hint = QLabel(
@@ -558,11 +564,11 @@ class LoginView(QWidget):
             )
         )
         qc_hint.setWordWrap(True)
-        qc_hint.setStyleSheet(f"color: {TEXT_DIM}; {type_qss(TYPE_CAPTION)}")
+        self._style(qc_hint, lambda: f"color: {_u.TEXT_DIM}; {type_qss(TYPE_CAPTION)}")
         qc_layout.addWidget(qc_hint)
         self._qc_cancel_btn = QPushButton(self.tr("Cancel"))
         self._qc_cancel_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._qc_cancel_btn.setStyleSheet(self._link_qss())
+        self._style(self._qc_cancel_btn, self._link_qss)
         self._qc_cancel_btn.clicked.connect(self._cancel_quick_connect)
         qc_layout.addWidget(self._qc_cancel_btn, 0, Qt.AlignmentFlag.AlignHCenter)
         self._qc_panel.setVisible(False)
@@ -572,7 +578,7 @@ class LoginView(QWidget):
         self._submit_btn = QPushButton(self.tr("Sign in"))
         self._submit_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._submit_btn.setFixedHeight(40)
-        self._submit_btn.setStyleSheet(self._submit_btn_qss())
+        self._style(self._submit_btn, self._submit_btn_qss)
         self._submit_btn.clicked.connect(self._submit)
         card_layout.addWidget(self._submit_btn)
 
@@ -580,7 +586,7 @@ class LoginView(QWidget):
         # approving a code elsewhere instead of typing the password here.
         self._qc_btn = QPushButton(self.tr("Sign in with Quick Connect"))
         self._qc_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._qc_btn.setStyleSheet(self._link_qss())
+        self._style(self._qc_btn, self._link_qss)
         self._qc_btn.clicked.connect(self._start_quick_connect)
         card_layout.addWidget(self._qc_btn, 0, Qt.AlignmentFlag.AlignHCenter)
 
@@ -591,7 +597,7 @@ class LoginView(QWidget):
         card_layout.addSpacing(SPACE_XS)
         self._demo_btn = QPushButton(self.tr("No server? Try a demo →"))
         self._demo_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._demo_btn.setStyleSheet(self._link_qss())
+        self._style(self._demo_btn, self._link_qss)
         self._demo_btn.clicked.connect(self._try_demo)
         card_layout.addWidget(self._demo_btn, 0, Qt.AlignmentFlag.AlignHCenter)
 
@@ -649,12 +655,23 @@ class LoginView(QWidget):
             else:
                 self._password_field.setFocus()
 
+    def _style(self, widget: QWidget, qss) -> None:
+        """Style ``widget`` with ``qss()``, again on every theme change: the
+        page outlives the theme it was built in (sign out after a switch from
+        dark to light and white text sat on a light page)."""
+        self._styled.append((widget, qss))
+        widget.setStyleSheet(qss())
+
     @staticmethod
-    def _link_qss() -> str:
+    def _caption_qss() -> str:
+        return f"color: {_u.TEXT_FAINT}; {type_qss(TYPE_CAPTION)} letter-spacing: 0.6px;"
+
+    @staticmethod
+    def _link_qss(extra: str = "") -> str:
         return (
             f"QPushButton {{ background: transparent; border: none; "
-            f"color: {TEXT_DIM}; {type_qss(TYPE_CAPTION)} }} "
-            f"QPushButton:hover, QPushButton:focus {{ color: {ACCENT}; }}"
+            f"color: {_u.TEXT_DIM}; {type_qss(TYPE_CAPTION)}{extra} }} "
+            f"QPushButton:hover, QPushButton:focus {{ color: {_u.ACCENT}; }}"
         )
 
     def _submit_btn_qss(self) -> str:
@@ -670,8 +687,8 @@ class LoginView(QWidget):
             return (
                 f"QPushButton {{ background: transparent; border: none; color: {_ACCENT}; "
                 f"{type_qss(TYPE_BODY)} font-weight: 600; }} "
-                f"QPushButton:hover, QPushButton:focus {{ color: {TEXT}; }} "
-                f"QPushButton:disabled {{ color: {TEXT_FAINT}; }}"
+                f"QPushButton:hover, QPushButton:focus {{ color: {_u.TEXT}; }} "
+                f"QPushButton:disabled {{ color: {_u.TEXT_FAINT}; }}"
             )
         return flat_buttons(f"""
             QPushButton {{
@@ -718,16 +735,16 @@ class LoginView(QWidget):
 
     def _reapply_accent(self):
         """Re-stamp every surface in this view whose stylesheet baked
-        the accent at construction. Wired to PlayerBus.theme_changed.
+        its colours at construction. Wired to PlayerBus.theme_changed.
 
         The login card repaints itself via paintEvent reading the live
         ``popup_paint_qcolor`` token. The Selector rule lives in
         LoginView's parent stylesheet (see ``_refresh_loginview_qss``)
-        so theme changes re-stamp it from here. The Sign in button
-        bakes the accent into its own widget-level QSS."""
+        so theme changes re-stamp it from here. Text, fields and buttons
+        have their own (see ``_style``)."""
         self._refresh_loginview_qss()
-        if hasattr(self, "_submit_btn"):
-            self._submit_btn.setStyleSheet(self._submit_btn_qss())
+        for widget, qss in self._styled:
+            widget.setStyleSheet(qss())
 
     def _build_field(
         self, label: str, placeholder: str, initial: str = "", password: bool = False
@@ -740,14 +757,14 @@ class LoginView(QWidget):
         from jellytoast import look
 
         if look.terminal():
-            edit.setStyleSheet(_terminal_field_qss(TYPE_BODY, "8px 12px"))
+            self._style(edit, lambda: _terminal_field_qss(TYPE_BODY, "8px 12px"))
             edit.returnPressed.connect(self._submit)
             return edit
-        edit.setStyleSheet(f"""
+        self._style(edit, lambda: f"""
             QLineEdit {{
                 background: {ink_alpha(0.06)};
-                color: {TEXT};
-                border: 1px solid {BORDER};
+                color: {_u.TEXT};
+                border: 1px solid {_u.BORDER};
                 border-radius: {rad(8)}px;
                 padding: 10px 14px;
                 {type_qss(TYPE_BODY)}

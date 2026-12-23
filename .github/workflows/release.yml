@@ -778,6 +778,23 @@ jobs:
             JT_PIP=pip JT_PYI=pyinstaller JT_PY=python3 \
             JT_DIST=dist JT_WORK=build \
             bash packaging/macos/mas/build_mas_app.sh
+      # Before the store signature: signed for the store, it only runs from the
+      # store. Without libmpv the app exits by itself here (app.py).
+      - name: Smoke-test the .app (boots headless, import mpv OK)
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          dist/jellytoast.app/Contents/MacOS/jellytoast &
+          PID=$!
+          sleep 12
+          if kill -0 "$PID" 2>/dev/null; then
+            echo "still alive after 12s — initialized OK"
+            kill "$PID" 2>/dev/null || true
+          else
+            wait "$PID"; rc=$?
+            echo "app exited early (rc=$rc) — likely an import/loader failure"
+            exit 1
+          fi
       - name: Pin the macOS floor in the bundle's Info.plist
         # Before signing. The spec's default (12.0) would let the store offer it
         # to a macOS the bundled libraries don't load on.

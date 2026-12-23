@@ -514,6 +514,14 @@ class JellytoastWindow(_NavMixin, _SessionMixin, _CastDispatcherMixin, _ShuffleP
         )
         if self._win_frameless or self._linux_frameless:
             self.setWindowFlag(Qt.WindowType.FramelessWindowHint, True)
+        from jellytoast.platform_compat import IS_MACOS as _IS_MACOS
+
+        if _IS_MACOS:
+            # The see-through title bar over our own content (macos_window.py).
+            # Qt has to know: it re-applies the window's style from its flags,
+            # leaving full screen for one, and would bring the grey bar back.
+            self.setWindowFlag(Qt.WindowType.ExpandedClientAreaHint, True)
+            self.setWindowFlag(Qt.WindowType.NoTitleBarBackgroundHint, True)
 
         # One-line record of the resolved chrome mode — invaluable for
         # diagnosing "why did it boot with the native titlebar?" on a given
@@ -1203,6 +1211,21 @@ class JellytoastWindow(_NavMixin, _SessionMixin, _CastDispatcherMixin, _ShuffleP
 
         blur.apply(self, get_active_theme().blur, 0)
 
+    def _paint_titlebar_strip(self, p):
+        """Terminal look on a Mac: the page starts below the native title bar
+        (its safe area), so nothing paints behind the window buttons and the
+        system's white shows. Carry the top block on up."""
+        central = self.centralWidget()
+        top = central.y() if central is not None else 0
+        if top <= 0:
+            return
+        from jellytoast import kit
+
+        w = self.width()
+        p.fillRect(0, 0, w, top, kit.panel_fill())
+        for x in (0, w - 1):
+            p.fillRect(x, 0, 1, top, kit.bezel_color())
+
     def paintEvent(self, e):
         # Fill the body with `_body_qcolor` (computed in __init__ — full
         # alpha in JT_OPAQUE=1 mode so there's no compositor blend for
@@ -1236,6 +1259,7 @@ class JellytoastWindow(_NavMixin, _SessionMixin, _CastDispatcherMixin, _ShuffleP
                 # Terminal look: clear, don't blend (no ghosting).
                 p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
                 p.fillRect(self.rect(), Qt.GlobalColor.transparent)
+                self._paint_titlebar_strip(p)
                 return
             # No-real-blur fallback: paint a self-contained dark frosted
             # texture (built from the body colour) instead of a flat panel, so

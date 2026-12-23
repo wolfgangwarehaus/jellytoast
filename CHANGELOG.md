@@ -68,6 +68,8 @@ developer-facing history lives in [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
   black on black.
 - **Albums with several discs show which is which.** On Linux phones each
   disc now has its own heading.
+- **The sign-in page stays readable.** Its text follows a switch between dark
+  and light, and in a short window it scrolls instead of squashing the fields.
 - **The Mac app opens again.** Since 0.2.3 the download from GitHub could stop
   at "jellytoast requires libmpv" and close.
 - **The AppImage starts on bare-bones Linux setups.** It no longer needs a
