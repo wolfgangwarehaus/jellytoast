@@ -13,6 +13,7 @@ index over renaming/moving.
 | `cut_release.sh` | **The release ritual.** `dev/cut_release.sh X.Y.Z --push` stamps every manifest, snips the CHANGELOG, tags, pushes → draft release + MAS auto-submit. Idempotent metainfo stamping (safe on pre-stamped trees). |
 | `run.sh` / `install.sh` / `install_doctor.py` / `create_desktop_entry.sh` | Local dev setup: run from checkout, system install, install verifier, desktop shortcut. |
 | `smoke_test.py` | Headless end-to-end smoke against a live server (auth, search, stream, covers). Run by `qa_harness.py` and CI-adjacent checks. |
+| `look_shots.py` | Photographs the built app's pages on GitHub's Windows and macOS machines (release.yml, a manual run with `look_shots`). Signs in to the public Navidrome demo; needs a throwaway profile. |
 | `qa_harness.py` | Screenshot-gallery QA driver: sweeps every surface (dark+light, window states, mini player, dialogs) via the test bridge using REAL compositor capture (`spectacle`/PowerShell — never `win.grab()`, it's blur-blind). |
 | `headless/sitecustomize.py` | Put `dev/headless` on `PYTHONPATH` for an offscreen app run — fakes a system tray so boot doesn't block on the modal "No system tray" warning. Full isolated-run recipe in `PLASMA_MOBILE_PLAN.md`. |
 | `jt_ctl.py` / `jt_drive.py` | Test-bridge clients (app launched with `JT_TEST_BRIDGE=1`): one-shot CLI / reusable scenario library. `TMPDIR=/tmp` on both ends is load-bearing on Linux. |

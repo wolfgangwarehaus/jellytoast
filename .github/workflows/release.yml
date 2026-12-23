@@ -34,6 +34,10 @@ on:
       smoke_launches:
         description: "Windows smoke test: how many times to start the app (more to catch a rare startup crash)"
         default: "1"
+      look_shots:
+        description: "Photograph the built app's pages on Windows and macOS (artifacts look-windows, look-macos)"
+        type: boolean
+        default: false
 
 # Least-privilege default: only the draft-release job needs write (it
 # mints the release); the build jobs run read-only so a compromised build
@@ -662,6 +666,68 @@ jobs:
         uses: actions/attest-build-provenance@v4
         with:
           subject-path: dist/*-macos-arm64.dmg
+
+  look-shots:
+    # How the built app really looks on the two systems we have no screen for:
+    # the runners have a desktop, so start it there, sign in to the public
+    # Navidrome demo and photograph each page (dev/look_shots.py). Manual runs
+    # only, on request. Pictures: the artifacts look-windows and look-macos.
+    if: github.event_name == 'workflow_dispatch' && inputs.look_shots
+    needs: [build-windows, build-macos]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            name: windows
+            artifact: tmp-windows-dist-x64
+            app: app/jellytoast/jellytoast.exe
+          - runner: macos-15
+            name: macos
+            artifact: tmp-macos-app-arm64
+            app: app/jellytoast.app/Contents/MacOS/jellytoast
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ matrix.artifact }}
+          path: built
+      - name: Unpack the built app
+        shell: bash
+        run: |
+          mkdir app
+          if [ "${{ matrix.name }}" = windows ]; then
+            7z x -y -oapp built/*.zip > /dev/null
+          else
+            tar -C app -xzf built/*.tar.gz
+          fi
+          ls app
+      - name: A normal desktop size (the runner starts at 1024x768)
+        if: matrix.name == 'windows'
+        shell: pwsh
+        continue-on-error: true
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      - name: Photograph the pages
+        shell: bash
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          pip install "PySide6-Essentials"
+          python dev/look_shots.py --app "$PWD/${{ matrix.app }}" --out shots
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: look-${{ matrix.name }}
+          path: shots
+          retention-days: 14
 
   build-mas:
     # Mac App Store (sandboxed .pkg) build. Mirrors build-macos but with the

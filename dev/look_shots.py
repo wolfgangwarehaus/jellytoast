@@ -1,0 +1,193 @@
+#!/usr/bin/env python3
+"""Photograph the built app's main pages: how a release looks on a system
+nobody here has a screen for.
+
+The "look-shots" job of release.yml runs it on GitHub's Windows and Mac
+machines against the frozen app (a manual run with `look_shots` ticked):
+
+    python dev/look_shots.py --out shots --app dist/jellytoast/jellytoast.exe
+
+It starts the app silently with the test bridge, signs in to the public
+Navidrome demo (the sign-in page's own "Try a demo"), walks the pages and
+saves two pictures of each: `*-screen.png`, the real screen, and
+`*-window.png`, the window as Qt drew it.
+
+It signs in and changes settings, so it wants a throwaway profile: it runs in
+CI, or on Linux with `--home DIR` (an empty directory for everything the app
+writes). For your own running app use dev/qa_harness.py.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import subprocess
+import sys
+import time
+
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, _ROOT)
+os.environ["JT_BRIDGE_SOCKET"] = "jt-look-shots"
+
+from dev.jt_drive import Bridge, BridgeError  # noqa: E402
+from dev.qa_harness import capture, detect_capture, raise_window, set_theme  # noqa: E402
+
+# The demo is slow with the whole song list and the genres: up to 30 s.
+PAGES = [
+    ("albums", 'win._show_native_music_grid("album")'),
+    ("artists", 'win._show_native_music_grid("artist")'),
+    ("songs", "win._show_songs_view()", "len(win.songs_view._model.items()) > 0"),
+    ("genres", "win._show_genres_view()", "False"),
+    ("search", "win._show_search_view()"),
+    ("radio", "win._show_radio_view()"),
+    ("now-playing", "win._show_now_playing()"),
+]
+LATER = "__import__('PySide6.QtCore', fromlist=['x']).QTimer.singleShot(0, lambda: {})"
+PROVIDER = "__import__('jellytoast.providers', fromlist=['x']).get_provider()"
+
+
+class Shots:
+    def __init__(self, args):
+        self.args = args
+        self.out = os.path.abspath(args.out)
+        os.makedirs(self.out, exist_ok=True)
+        self.screen = None if args.no_screen else detect_capture(None)[1]
+        self.n = 0
+        self.failed: list[str] = []
+        self.b = Bridge()
+        self.proc: subprocess.Popen | None = None
+
+    def start(self) -> None:
+        env = {**os.environ, "JT_TEST_BRIDGE": "1", "JT_AUDIO_NULL": "1"}
+        if self.args.home:
+            home = os.path.abspath(self.args.home)
+            for var, sub in (("XDG_CONFIG_HOME", "cfg"), ("XDG_CACHE_HOME", "cache"), ("XDG_DATA_HOME", "data")):
+                env[var] = os.path.join(home, sub)
+            env["PYTHON_KEYRING_BACKEND"] = "keyring.backends.null.Keyring"
+            env["DBUS_SESSION_BUS_ADDRESS"] = "unix:path=/nonexistent"
+            env["JT_INSTANCE_KEY"] = "jt-look-shots"
+        cmd = [self.args.app] if self.args.app else [sys.executable, "-m", "jellytoast"]
+        with open(os.path.join(self.out, "app.log"), "wb") as log:
+            self.proc = subprocess.Popen(cmd, cwd=_ROOT, env=env, stdout=log, stderr=log)
+        for _ in range(60):
+            if self.proc.poll() is not None:
+                raise SystemExit(f"the app exited early (rc={self.proc.returncode})")
+            try:
+                if self.b.try_e("win.isVisible()") == (True, True):
+                    return
+            except BridgeError:
+                pass
+            time.sleep(1)
+        raise SystemExit("the app never showed its window")
+
+    def stop(self) -> None:
+        if self.proc is not None and self.proc.poll() is None:
+            self.proc.kill()
+            self.proc.wait(20)
+
+    def wait(self, expr: str, seconds: float) -> bool:
+        end = time.time() + seconds
+        while time.time() < end:
+            if self.b.try_e(expr) == (True, True):
+                return True
+            time.sleep(0.5)
+        return False
+
+    def shot(self, name: str, *, target: str = "win") -> None:
+        self.n += 1
+        base = os.path.join(self.out, f"{self.n:02d}-{name}")
+        got = []
+        if self.screen is not None and capture(self.screen, base + "-screen.png"):
+            got.append("screen")
+        ok, saved = self.b.try_e(f"{target}.grab().save({(base + '-window.png')!r})")
+        if ok and saved:
+            got.append("window")
+        if not got:
+            self.failed.append(name)
+        print(f"  {self.n:02d} {name}: {', '.join(got) or 'NOTHING'}", flush=True)
+
+    def page(self, name: str, code: str, ready: str = "", settle: float = 3.0) -> None:
+        try:
+            self.b.x(code)
+            if ready:
+                self.wait(ready, 30)
+            time.sleep(settle)
+            raise_window(self.b)
+            time.sleep(0.4)
+            self.shot(name)
+        except BridgeError as e:
+            self.failed.append(name)
+            print(f"  !! {name}: {e}", flush=True)
+
+    def walk(self) -> None:
+        b = self.b
+        print("facts:", b.try_e(
+            "{'look': __import__('jellytoast.look', fromlist=['x']).name(), "
+            "'font': QApplication.instance().font().family(), 'platform': QApplication.instance().platformName(), "
+            "'ratio': win.devicePixelRatioF(), 'screen': [win.screen().size().width(), win.screen().size().height()]}"
+        ), flush=True)
+        time.sleep(2)
+        self.shot("sign-in")
+        # Navidrome's demo is the second kind in the picker.
+        b.x("win.login_view._kind_combo.setCurrentIndex(1)")
+        b.x(LATER.format("win.login_view._try_demo()"))
+        if not self.wait(f"bool({PROVIDER}.is_authenticated)", 60):
+            self.shot("sign-in-failed")
+            raise SystemExit("could not sign in to the demo server")
+        time.sleep(8)
+        self.shot("first-page")
+        for page in PAGES[:-1]:
+            self.page(*page)
+        try:
+            b.x(
+                "_a = win.album_grid._model._items[0]; _t = " + PROVIDER + ".get_album_tracks(_a['Id']); "
+                "_c = __import__('jellytoast.player_state', fromlist=['x']); "
+                "bus.queue_play_now.emit(_t, 0, _c.QueueContext(kind=_c.QueueKind.ALBUM, "
+                "source_id=_a['Id'], source_label=_a.get('Name', '')))"
+            )
+            time.sleep(6)
+        except BridgeError as e:
+            self.failed.append("play")
+            print("  !! play:", e, flush=True)
+        self.page(*PAGES[-1])
+        for w, h, name in ((900, 620, "small-albums"), (1280, 800, "albums-again")):
+            b.x(f"win.showNormal(); win.resize({w}, {h})")
+            self.page(name, PAGES[0][1], settle=2)
+        self.page("full-screen", "win.showFullScreen()")
+        b.x("win.showNormal()")
+        set_theme(b, "light:opaque")
+        self.page("light-albums", PAGES[0][1])
+        self.page("light-now-playing", PAGES[-1][1])
+        set_theme(b, "dark:opaque")
+        time.sleep(1)
+        b.x("mini.show(); mini.raise_()")
+        time.sleep(1.5)
+        self.shot("mini-player", target="mini")
+        b.x("mini.hide()")
+        # A modal loop: open it later, so the bridge answers first.
+        b.x(LATER.format("win._open_settings()"))
+        time.sleep(3)
+        self.shot("settings", target="win._settings_dlg")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--app", help="the built app (default: this checkout)")
+    ap.add_argument("--home", help="Linux: an empty directory for the app's own files")
+    ap.add_argument("--no-screen", action="store_true", help="only the window pictures")
+    args = ap.parse_args()
+    if not os.environ.get("CI") and not (args.home and sys.platform.startswith("linux")):
+        ap.error("this signs in and changes settings: run it in CI, or on Linux with --home DIR")
+    s = Shots(args)
+    try:
+        s.start()
+        s.walk()
+    finally:
+        s.stop()
+    print("failed:", ", ".join(s.failed) or "nothing")
+    return 1 if s.failed else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
