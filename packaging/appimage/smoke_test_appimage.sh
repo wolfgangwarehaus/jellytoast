@@ -3,8 +3,8 @@
 # NOR the Qt xcb libs installed — the only way to prove the AppImage truly
 # self-contains them (the exact trap that shipped a broken .deb twice; see
 # packaging/deb/XCB_DEPS_WORKLIST.md). If libmpv weren't bundled, `import mpv`
-# fails -> MPV_AVAILABLE False -> the app shows "Missing dependency" and exits
-# rc=1; a missing xcb lib aborts the xcb plugin. A clean boot to the timeout
+# fails -> MPV_AVAILABLE False -> the app logs "requires libmpv" and waits behind
+# its "Missing dependency" box; a missing xcb lib aborts the xcb plugin. A clean boot to the timeout
 # (rc=124) proves the closure is self-contained.
 #
 # Run in CI across distros NEWER than the build base:
@@ -42,6 +42,7 @@ set -e
 
 if grep -qi "requires libmpv" /tmp/jt-appimage-boot.log; then
   echo "FAIL: libmpv is NOT self-contained (app hit the Missing-dependency path)."
+  grep -i "requires libmpv" /tmp/jt-appimage-boot.log
   tail -30 /tmp/jt-appimage-boot.log
   exit 1
 fi

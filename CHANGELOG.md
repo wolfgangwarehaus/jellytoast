@@ -68,6 +68,8 @@ developer-facing history lives in [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
   black on black.
 - **Albums with several discs show which is which.** On Linux phones each
   disc now has its own heading.
+- **The AppImage starts on bare-bones Linux setups.** It no longer needs two
+  small Wayland files from your system.
 - **The new screens are in Spanish too.**
 - **The Mac App Store version needs macOS 15 now.** The download from GitHub
   already did.

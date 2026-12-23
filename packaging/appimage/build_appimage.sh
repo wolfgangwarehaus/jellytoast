@@ -51,6 +51,8 @@ cp -a "$BUNDLE/." "$APPDIR/usr/bin/"   # jellytoast binary + _internal/
 # AppImage can't, so vendor them into usr/lib. EXCLUDE the AppImage excludelist —
 # glibc, the C++ runtime, GL/glvnd, base X/xcb, wayland — those MUST come from the
 # user's host so the GL stack matches their driver and forward-compat holds.
+# libwayland-cursor / -egl are NOT excluded: libmpv links them, nothing pulls them
+# in on a system without GTK or Qt, and then libmpv can't load at all.
 # NB: no early `awk exit` — that closes the pipe while ldconfig is still writing
 # and SIGPIPEs (141) under `set -o pipefail` on systems with a large ldconfig
 # cache (any real desktop; a minimal CI container is small enough to dodge it).
@@ -62,7 +64,8 @@ is_excluded() {
     libc.so.*|libm.so.*|libdl.so.*|libpthread.so.*|librt.so.*|libresolv.so.*|\
     ld-linux*.so.*|libstdc++.so.*|libgcc_s.so.*|\
     libGL.so.*|libEGL.so.*|libGLdispatch.so.*|libGLX.so.*|libOpenGL.so.*|libdrm.so.*|\
-    libX11.so.*|libX11-xcb.so.*|libxcb.so.*|libwayland-*.so.*) return 0 ;;
+    libX11.so.*|libX11-xcb.so.*|libxcb.so.*|\
+    libwayland-client.so.*|libwayland-server.so.*) return 0 ;;
     *) return 1 ;;
   esac
 }
