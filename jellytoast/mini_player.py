@@ -1057,10 +1057,11 @@ class FloatingMiniPlayer(QWidget):
         order it front. Qt's geometry/order management is unreliable for a
         frameless always-on-top window on macOS, so go native."""
         try:
-            import objc
             from AppKit import NSMakeRect, NSScreen
 
-            nswin = objc.objc_object(c_void_p=int(self.winId())).window()
+            from jellytoast.macos_window import ns_window
+
+            nswin = ns_window(self)
             if nswin is None:
                 return
             vf = NSScreen.mainScreen().visibleFrame()  # work area, bottom-left origin
@@ -1077,9 +1078,9 @@ class FloatingMiniPlayer(QWidget):
         """Force the frameless always-on-top NSWindow visible/front — Qt's
         show()/raise_() don't reliably do it on macOS."""
         try:
-            import objc
+            from jellytoast.macos_window import ns_window
 
-            nswin = objc.objc_object(c_void_p=int(self.winId())).window()
+            nswin = ns_window(self)
             if nswin is not None:
                 nswin.orderFrontRegardless()
         except Exception:
@@ -1282,10 +1283,13 @@ class FloatingMiniPlayer(QWidget):
         reliably resize the frameless NSWindow, so it keeps its previous size
         and ghosts the old mode's content."""
         try:
-            import objc
             from AppKit import NSMakeRect
 
-            view = objc.objc_object(c_void_p=int(self.winId()))
+            from jellytoast.macos_window import ns_view
+
+            view = ns_view(self)
+            if view is None:
+                return
             nswin = view.window()
             if nswin is None:
                 return

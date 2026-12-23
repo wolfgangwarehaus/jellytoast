@@ -35,17 +35,34 @@ _NSWindowTitleHidden = 1
 _NSTitlebarSeparatorStyleNone = 3
 
 
+def ns_view(widget):
+    """``widget``'s real NSView, or None where it has none.
+
+    Only Qt's cocoa platform backs winId() with an NSView. Under any other (the
+    offscreen start tests) it's a plain number, and messaging that is a hard
+    crash no try/except can catch."""
+    from PySide6.QtGui import QGuiApplication
+
+    if QGuiApplication.platformName() != "cocoa":
+        return None
+    import objc
+
+    wid = int(widget.winId())
+    return objc.objc_object(c_void_p=wid) if wid else None
+
+
+def ns_window(widget):
+    """The NSWindow ``widget`` sits in, or None."""
+    view = ns_view(widget)
+    return view.window() if view is not None else None
+
+
 def apply(window) -> bool:
     """Transparent titlebar + full-size content view on ``window``'s NSWindow,
     so the frosted chrome flows under it to the native top corners. Best-effort;
     never raises."""
     try:
-        import objc
-
-        wid = int(window.winId())
-        if not wid:
-            return False
-        nswin = objc.objc_object(c_void_p=wid).window()
+        nswin = ns_window(window)
         if nswin is None:
             return False
         nswin.setStyleMask_(
