@@ -31,6 +31,9 @@ on:
           - validate
           - upload
         default: validate
+      smoke_launches:
+        description: "Windows smoke test: how many times to start the app (more to catch a rare startup crash)"
+        default: "1"
 
 # Least-privilege default: only the draft-release job needs write (it
 # mints the release); the build jobs run read-only so a compromised build
@@ -255,16 +258,40 @@ jobs:
         shell: pwsh
         env:
           QT_QPA_PLATFORM: offscreen
+          LAUNCHES: ${{ inputs.smoke_launches || '1' }}
         run: |
           $exe = "dist\jellytoast\jellytoast.exe"
           if (-not (Test-Path $exe)) { throw "$exe missing" }
-          $p = Start-Process -FilePath $exe -PassThru
-          Start-Sleep -Seconds 12
-          if ($p.HasExited) {
-            throw "app exited early (rc=$($p.ExitCode)) — likely an import/loader failure"
+          $launches = [Math]::Max(1, [int]$env:LAUNCHES)
+          $crashes = 0
+          $state = "$env:LOCALAPPDATA\jellytoast", "$env:APPDATA\jellytoast"
+          for ($i = 1; $i -le $launches; $i++) {
+            # Each launch is a first launch, until one crashes: then its logs stay.
+            if (-not $crashes) {
+              Remove-Item ($state + "HKCU:\Software\jellytoast") -Recurse -Force -ErrorAction SilentlyContinue
+            }
+            $p = Start-Process -FilePath $exe -PassThru
+            if ($p.WaitForExit(12000)) {
+              $crashes++
+              Write-Host "launch ${i}: exited early (rc=$($p.ExitCode))"
+            } else {
+              Write-Host "launch ${i}: still alive after 12s — Qt + bundle initialized OK"
+              Stop-Process -Id $p.Id -Force
+              $p.WaitForExit()
+            }
           }
-          Write-Host "still alive after 12s — Qt + bundle initialized OK"
-          Stop-Process -Id $p.Id -Force
+          if ($crashes) {
+            # The windowed app has no stderr: a native crash leaves its Python
+            # stacks in crash.log (boot_env._enable_faulthandler).
+            Get-ChildItem $state -Recurse -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object {
+              Write-Host "--- $($_.FullName)"
+              Get-Content $_.FullName -Tail 400 | Write-Host
+            }
+            # Windows' own report names the module that faulted.
+            Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error' } `
+                -MaxEvents 10 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.Message }
+            throw "app exited early in $crashes of $launches launches (logs above)"
+          }
       # Sign the frozen tree (exe + bundled DLLs incl. libmpv-2.dll) BEFORE it
       # ships to the installer job, so every carried binary is signed.
       - name: Code-sign frozen bundle (Azure Artifact Signing)
