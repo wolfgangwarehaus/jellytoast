@@ -78,6 +78,13 @@ def line_color() -> QColor:
     return _over(_qc(u.BORDER), _qc(u.BG))
 
 
+def track_color() -> QColor:
+    """The part of a meter still to come: the line colour, a step further
+    from the ground (``lighter`` alone turned it white on a light theme)."""
+    line = line_color()
+    return line.darker(140) if _qc(u.BG).lightness() > 127 else line.lighter(140)
+
+
 def bezel_color() -> QColor:
     """A block's frame line: on glass, a light edge brighter than the block
     it encloses (white on dark themes, black on light), so the bezel stands
@@ -498,7 +505,7 @@ def paint_char_meter(p: QPainter, rect: QRect, value: float, fill_css: str) -> b
     flags = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
     p.setPen(_qc(fill_css))
     p.drawText(rect, flags, text_done)
-    p.setPen(line_color().lighter(140))
+    p.setPen(track_color())
     p.drawText(QRect(rect.x() + lit * adv, rect.y(), rect.width() - lit * adv, rect.height()), flags, text_rest)
     return True
 
@@ -586,7 +593,7 @@ class VCharSlider(u.ScrubbableSlider):
         lit = round(frac * rows)
         live = self.isEnabled()
         on = _qc(u.ACCENT if live else u.TEXT_FAINT)
-        off = line_color().lighter(140)
+        off = track_color()
         rh = self.height() / rows
         flags = Qt.AlignmentFlag.AlignCenter
         for i in range(rows):  # i = 0 is the bottom row

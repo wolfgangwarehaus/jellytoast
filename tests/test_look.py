@@ -581,6 +581,37 @@ def test_no_painter_hands_an_rgba_token_to_qcolor():
     assert hits == []
 
 
+def test_visualizer_captions_are_readable(qapp, monkeypatch):
+    # The same mistake through a variable, which the check above can't see.
+    from PySide6.QtGui import QImage, QPainter
+
+    from jellytoast import ui_helpers as u
+    from jellytoast.visualizer_widget import VisualizerWidget
+
+    w = VisualizerWidget()
+    w._cast_device = "Kitchen"
+    for paint in (w._paint_pre_signal_caption, w._paint_cast_placeholder):
+        img = QImage(400, 120, QImage.Format.Format_ARGB32_Premultiplied)
+        img.fill(0xFF000000)
+        p = QPainter(img)
+        paint(p, 400, 120, "rgba(255, 255, 255, 0.6)")
+        p.end()
+        lit = max(img.pixelColor(x, y).lightness() for y in range(60, 90) for x in range(400))
+        assert lit > 80, paint.__name__
+    assert u.TEXT_DIM.startswith("rgba")
+
+
+def test_a_meters_track_shows_on_light_and_dark(monkeypatch):
+    from jellytoast import kit
+    from jellytoast import ui_helpers as u
+
+    for bg, border in (("#e9e9eb", "rgba(0, 0, 0, 0.09)"), ("#1b1b1b", "rgba(255, 255, 255, 0.09)")):
+        monkeypatch.setattr(u, "BG", bg)
+        monkeypatch.setattr(u, "BORDER", border)
+        ground, line, track = kit._qc(bg), kit.line_color(), kit.track_color()
+        assert abs(track.lightness() - ground.lightness()) > abs(line.lightness() - ground.lightness())
+
+
 def test_system_is_a_third_look(monkeypatch, isolated_settings):
     """``system``: the platform's own look — a setting like the others, and
     ``JT_LOOK=system``; it is neither the terminal look nor a font of ours."""

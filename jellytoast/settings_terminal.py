@@ -428,7 +428,7 @@ class CharSliderFace(QObject):
         rows = max(3, s.height() // max(1, fm.height()))
         rh = s.height() / rows
         on = kit._qc(fill)
-        off = kit.line_color().lighter(140)
+        off = kit.track_color()
         flags = Qt.AlignmentFlag.AlignCenter
         bipolar = s.minimum() < 0 < s.maximum()
         if bipolar:

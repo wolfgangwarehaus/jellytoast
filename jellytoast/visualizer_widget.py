@@ -456,13 +456,14 @@ class VisualizerWidget(QWidget):
         """Shared centred-dim-caption painter (pre-signal + ALSA-direct
         states use the same idiom)."""
         from jellytoast.design_tokens import TYPE_CAPTION
+        from jellytoast.icons import _qss_qcolor
 
         font = QFont(painter.font())
         font.setPixelSize(TYPE_CAPTION.size_px)
         painter.setFont(font)
         fm = QFontMetrics(font)
         text_w = fm.horizontalAdvance(caption)
-        painter.setPen(QColor(color))
+        painter.setPen(_qss_qcolor(color))
         text_x = max(0, (w - text_w) // 2)
         text_y = (h // 2) + (fm.ascent() // 2)
         painter.drawText(text_x, text_y, caption)
@@ -473,7 +474,7 @@ class VisualizerWidget(QWidget):
         """Centred cast icon + 'Casting to <device>' caption.
         Static — no spinner, no marquee. This state is paused, not
         busy (spec §8)."""
-        from jellytoast.icons import _svg_pix
+        from jellytoast.icons import _qss_qcolor, _svg_pix
 
         # Icon — fetched at the configured logical size. _svg_pix
         # honours screen DPR internally so the rendered pixmap is
@@ -511,7 +512,7 @@ class VisualizerWidget(QWidget):
         else:
             text_top = top_y
 
-        painter.setPen(QColor(color))
+        painter.setPen(_qss_qcolor(color))
         text_x = (w - text_w) // 2
         # Qt's drawText with (x, baseline_y, str). Baseline = top + ascent.
         painter.drawText(text_x, text_top + fm.ascent(), caption)
