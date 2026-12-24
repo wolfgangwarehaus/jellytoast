@@ -12,6 +12,8 @@ developer-facing history lives in [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
      should stand alone: the Store "What's new" shows just the title (+ first
      sentence in --detail mode). -->
 
+## [0.3.0] — 2026-12-24
+
 - **A new look: Terminal.** Monospace type, square boxes that fit together,
   and buttons and meters drawn in characters. You get it when you update.
   Prefer the old one? Settings → Display → Look → Classic, then restart.
