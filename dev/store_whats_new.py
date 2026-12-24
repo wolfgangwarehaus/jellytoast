@@ -39,7 +39,7 @@ STORE_LIMIT = 1500
 _PROFILES = {
     "windows": {
         "drop": re.compile(
-            r"\b(macos|mac app store|\.dmg\b|appimage|aur\b|\.deb\b|flatpak|"
+            r"\b(macos|mac|\.dmg\b|appimage|aur\b|\.deb\b|flatpak|"
             r"linux|kde|plasma|wayland|pipx|homebrew)\b",
             re.IGNORECASE,
         ),
