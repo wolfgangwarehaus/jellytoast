@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Qt Quick front end dev rig — run the phone UI under remote control.
 #
-#   dev/quick_rig.sh start [--window] [--isolated] [--fresh] [--audible] [--size WxH]
+#   dev/quick_rig.sh start [--window] [--software] [--isolated] [--fresh] [--audible] [--size WxH]
 #   dev/quick_rig.sh stop | status | log [N]
 #
 # start     JT_UI=quick with the test bridge on its own socket, in the
@@ -9,6 +9,8 @@
 #           shot, …).
 #   --window    a real window on your desktop (default: offscreen, GPU path,
 #               so screenshots show real covers + rounded corners).
+#   --software  Qt Quick's software renderer (no GPU): checks the fallbacks
+#               (visualizer bars, solid panes instead of frost).
 #   --isolated  empty profile: not signed in. Default: a COPY of your
 #               signed-in profile (~/.config/jellytoast) — the rig never
 #               writes your real settings / queue. --fresh re-copies it.
@@ -17,6 +19,9 @@
 #   --report    tell the server about plays (now playing, play counts).
 #               Default: off, so rig runs never scrobble.
 #   --size      window size, default 402x874 (a phone at 1×).
+#
+# QML live reload is on: save a file under jellytoast/quick/qml and the
+# window rebuilds within ~0.3 s (Python changes still need stop / start).
 #
 # State lives in $JT_RIG_DIR (default ${XDG_RUNTIME_DIR:-/tmp}/jt-quick-rig).
 set -euo pipefail
@@ -32,10 +37,11 @@ running() { [ -f "$RIG/pid" ] && kill -0 "$(cat "$RIG/pid")" 2>/dev/null; }
 cmd="${1:-}"; shift || true
 case "$cmd" in
 start)
-    window=0 isolated=0 fresh=0 audible=0 report=0 size=402x874
+    window=0 software=0 isolated=0 fresh=0 audible=0 report=0 size=402x874
     while [ $# -gt 0 ]; do
         case "$1" in
             --window) window=1 ;;
+            --software) software=1 ;;
             --isolated) isolated=1 ;;
             --fresh) fresh=1 ;;
             --audible) audible=1 ;;
@@ -58,6 +64,8 @@ start)
     env=(
         JT_UI=quick JT_TEST_BRIDGE=1 JT_BRIDGE_SOCKET="$SOCK" JT_INSTANCE_KEY=jt-quick-rig
         JT_QUICK_SIZE="$size" TMPDIR="$RIG/tmp" JT_RIG=1
+        # Saving a .qml file rebuilds the window in place (no restart).
+        JT_QML_RELOAD=1
         # Never the real keyring: it holds ONE token shared by every profile.
         # The copied profile still signs in from its encrypted settings copy.
         PYTHON_KEYRING_BACKEND=keyring.backends.null.Keyring
@@ -65,7 +73,12 @@ start)
     )
     [ "$audible" = 1 ] || env+=(JT_AUDIO_NULL=1)
     [ "$report" = 1 ] || env+=(JT_NO_PLAY_REPORTS=1)
-    [ "$window" = 1 ] || env+=(QT_QPA_PLATFORM=offscreen QSG_RHI_BACKEND=opengl QT_QUICK_BACKEND=rhi)
+    [ "$window" = 1 ] || env+=(QT_QPA_PLATFORM=offscreen)
+    if [ "$software" = 1 ]; then
+        env+=(QT_QUICK_BACKEND=software)
+    elif [ "$window" = 0 ]; then
+        env+=(QSG_RHI_BACKEND=opengl QT_QUICK_BACKEND=rhi)
+    fi
     cd "$ROOT"
     nohup env "${env[@]}" "$PY" -m jellytoast >"$RIG/log" 2>&1 &
     echo $! >"$RIG/pid"

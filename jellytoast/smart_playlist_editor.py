@@ -988,6 +988,9 @@ class SmartPlaylistEditorDialog(QDialog):
         from jellytoast.ui_helpers import (
             WASH_HOVER as _WASH_HOVER_TB,
         )
+        from jellytoast.ui_helpers import (
+            hover_css as _hover_css,
+        )
 
         title = QLabel(
             self.tr("Edit smart playlist")
@@ -1006,7 +1009,7 @@ class SmartPlaylistEditorDialog(QDialog):
                 background: transparent; color: {_TEXT_DIM_TB};
                 border: none; border-radius: {rad(6)}px; {type_qss(TYPE_CAPTION)}
             }}
-            QPushButton:hover {{ background: {_WASH_HOVER_TB}; color: {_TEXT_TB}; }}
+            QPushButton:hover {{ {_hover_css(_WASH_HOVER_TB, _TEXT_TB)} }}
         """)
         close_btn.clicked.connect(self.reject)
         h.addWidget(close_btn)

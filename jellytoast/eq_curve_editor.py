@@ -231,6 +231,7 @@ class EqCurveEditor(QWidget):
     # ── Painting ──────────────────────────────────────────────────────
 
     def paintEvent(self, _event: QPaintEvent) -> None:
+        from jellytoast.kit import _qc  # the text tokens are rgba() strings
         from jellytoast.ui_helpers import ACCENT as _ACCENT
         from jellytoast.ui_helpers import TEXT_DIM, TEXT_FAINT
 
@@ -254,9 +255,9 @@ class EqCurveEditor(QWidget):
         plot_b = h - self.PAD_B
 
         # Grid
-        grid_pen = QPen(QColor(TEXT_FAINT))
+        grid_pen = QPen(_qc(TEXT_FAINT))
         grid_pen.setWidthF(0.5)
-        zero_pen = QPen(QColor(TEXT_DIM))
+        zero_pen = QPen(_qc(TEXT_DIM))
         zero_pen.setWidthF(1.0)
         for freq in _GRID_FREQS:
             x = freq_to_x(freq, w, self.PAD_L, self.PAD_R)
@@ -268,7 +269,7 @@ class EqCurveEditor(QWidget):
             p.drawLine(QPointF(plot_l, y), QPointF(plot_r, y))
 
         # Axis labels
-        p.setPen(QColor(TEXT_DIM))
+        p.setPen(_qc(TEXT_DIM))
         small = QFont(self.font())
         small.setPixelSize(9)
         p.setFont(small)

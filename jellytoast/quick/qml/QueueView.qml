@@ -6,15 +6,20 @@ import QtQuick.Layouts
 
 Item {
     id: root
+    signal pressAndHeld()  // a long press on a row (the terminal look's block menu)
     objectName: "queueView"
     property bool active: false
+    // Room kept clear at the rows' left edge (a host that runs the list out
+    // to its own outline, so the rows' rules reach it).
+    property int inset: 0
     onActiveChanged: if (active) list.positionViewAtIndex(Math.max(0, queue.current), ListView.Beginning)
 
     Label {
         anchors.centerIn: parent
         visible: list.count === 0
         color: theme.textDim
-        text: qsTr("The queue is empty")
+        text: theme.phone ? qsTr("nothing in the queue") : qsTr("The queue is empty")
+        font.capitalization: theme.terminal ? Font.AllLowercase : Font.MixedCase
     }
     // Drag-to-reorder state (one row at a time).
     property int dragFrom: -1
@@ -38,8 +43,8 @@ Item {
             z: 20
             x: 12
             width: list.width - 24
-            height: 3
-            radius: 1.5
+            height: theme.terminal ? 1 : 3
+            radius: theme.terminal ? 0 : 1.5
             color: theme.accent
             y: (root.dragTo > root.dragFrom ? root.dragTo + 1 : root.dragTo) * 60 - 1
         }
@@ -53,13 +58,15 @@ Item {
             width: list.width
             height: 60
             padding: 0
+            leftPadding: root.inset
             readonly property bool lifted: root.dragFrom === index
             z: lifted ? 10 : 0
             transform: Translate { y: qrow.lifted ? handleArea.dy : 0 }
             swipe.enabled: root.dragFrom < 0
             focusPolicy: Qt.NoFocus
             hoverEnabled: false
-            opacity: index < queue.current ? 0.5 : 1
+            readonly property bool past: index < queue.current
+            opacity: past && !theme.phone ? 0.5 : 1  // the phone: a fainter colour instead
             // Clear, so the queue sits on the same backdrop as the cover and
             // lyrics; filled only to cover the red Remove while swiping or
             // the rows under a lifted one.
@@ -69,16 +76,18 @@ Item {
                     color: theme.background
                     visible: qrow.swipe.position !== 0 || qrow.lifted
                 }
-                Rectangle { anchors.fill: parent; color: theme.text; opacity: qrow.pressed ? 0.08 : 0 }
+                Rectangle { anchors.fill: parent; color: theme.phone ? theme.raised : theme.text; opacity: qrow.pressed ? (theme.phone ? 1 : 0.08) : 0 }
             }
             onClicked: queue.jump(index)
+            onPressAndHold: root.pressAndHeld()
+            RowRule { phoneInset: root.inset }
             swipe.right: Rectangle {
                 width: parent.width; height: parent.height
-                color: "#c0392b"
+                color: theme.danger
                 Label {
                     anchors.right: parent.right; anchors.rightMargin: 20
                     anchors.verticalCenter: parent.verticalCenter
-                    text: qsTr("Remove"); color: "white"; font.pixelSize: 14; font.weight: Font.DemiBold
+                    text: qsTr("Remove"); color: theme.onDanger; font.pixelSize: theme.px(14); font.weight: Font.DemiBold
                 }
             }
             swipe.onCompleted: queue.remove(index)
@@ -91,22 +100,23 @@ Item {
                     Label {
                         Layout.fillWidth: true
                         text: qrow.name
-                        color: qrow.current ? theme.accent : theme.text
+                        color: qrow.current ? theme.accent : qrow.past && theme.phone ? theme.textDim : theme.text
                         elide: Text.ElideRight
-                        font.pixelSize: 15
-                        font.weight: qrow.current ? Font.DemiBold : Font.Normal
+                        font.pixelSize: theme.px(15)
+                        font.weight: qrow.current && !theme.phone ? Font.DemiBold : Font.Normal
                     }
                     Label {
                         Layout.fillWidth: true
                         text: qrow.artist
-                        color: theme.textDim
+                        color: qrow.past && theme.phone ? theme.textFaint : theme.textDim
                         elide: Text.ElideRight
-                        font.pixelSize: 12
+                        font.pixelSize: theme.px(12)
                     }
                 }
                 Icon {
                     visible: qrow.current
                     name: player.playing ? "volume" : "pause"
+                    chars: player.playing ? ">" : ""  // terminal: "vol" read as volume
                     tint: theme.accent
                     size: 18
                 }
@@ -118,6 +128,7 @@ Item {
                     Icon {
                         anchors.centerIn: parent
                         name: "menu"
+                        phoneName: "gripper"
                         tint: qrow.lifted ? theme.accent : theme.textDim
                         size: 20
                     }
@@ -157,8 +168,8 @@ Item {
                 visible: qrow.lifted
                 color: "transparent"
                 border.color: theme.accent
-                border.width: 1
-                radius: 6
+                border.width: theme.border
+                radius: theme.terminal ? 0 : 6
             }
         }
     }

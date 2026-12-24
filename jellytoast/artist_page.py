@@ -187,6 +187,15 @@ def _resolve_offline_artist(artist_id: str):
     return meta, albums
 
 
+
+def _header_radius() -> int:
+    """The header photo's corner radius: a circle (90 on the 180 px photo)
+    in Classic; square in the terminal look, like every artist tile."""
+    from jellytoast import look
+
+    return 0 if look.terminal() else 90
+
+
 class ArtistPage(QWidget):
     """Artist detail surface — header + chronological album grid."""
 
@@ -411,7 +420,7 @@ class ArtistPage(QWidget):
     def _cover_qss() -> str:
         from jellytoast import ui_helpers as _u
 
-        return f"background: {_u.HOVER_LIST_ROW}; border-radius: 90px;"
+        return f"background: {_u.HOVER_LIST_ROW}; border-radius: {_header_radius()}px;"
 
     @staticmethod
     def _kicker_qss() -> str:
@@ -697,7 +706,7 @@ class ArtistPage(QWidget):
         # label paints; _on_cover_loaded just tags + sets.
         dpr = screen_dpr(self)
         target_phys = max(self.HEADER_COVER, int(round(self.HEADER_COVER * dpr)))
-        radius_phys = int(round(90 * dpr))
+        radius_phys = int(round(_header_radius() * dpr))
         # Fixed worst-case-DPR source size — L2 raw caches one entry per
         # artist that derives every DPR locally. See
         # docs/research/dpr_cache_keys.md.
@@ -749,6 +758,37 @@ class ArtistPage(QWidget):
         if artist_id != self._artist_id:
             return
         self._top_songs.set_items(songs or [])
+        self._fit_top_songs()
+
+    # One row of album tiles (cover + title + year) stays visible under the
+    # top songs, however short the window.
+    _GRID_KEEP = 240
+
+    def _fit_top_songs(self) -> None:
+        """Top songs take only the rows that fit above a row of albums and
+        scroll the rest, so a short window never stacks the list on top of
+        the grid (the page itself doesn't scroll)."""
+        from jellytoast.songs_view import _SongRowDelegate as _SRD
+
+        sec = self._top_songs
+        n = sec._model.rowCount()
+        if not n:
+            return
+        lay = self.layout()
+        head = lay.itemAt(0).sizeHint().height() if lay is not None and lay.count() else 0
+        chrome = sec._header.sizeHint().height() + 2 * lay.spacing() + 32 if lay else 48
+        if getattr(sec, "_col_header", None) is not None:
+            chrome += sec._col_header.height()
+        room = self.height() - head - chrome - self._GRID_KEEP
+        rows = max(2, min(n, room // _SRD.ROW_HEIGHT))
+        sec._view.setFixedHeight(_SRD.ROW_HEIGHT * rows + 4)
+        sec._view.setVerticalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAsNeeded if rows < n else Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        )
+
+    def resizeEvent(self, event):  # noqa: N802
+        super().resizeEvent(event)
+        self._fit_top_songs()
 
     @Slot(int, list)
     def _on_top_song_play(self, start_idx: int, items: list):
@@ -776,7 +816,9 @@ class ArtistPage(QWidget):
         pix.fill(Qt.GlobalColor.transparent)
         p = QPainter(pix)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        _paint_cover_placeholder(p, QRect(0, 0, size, size), size / 2, "artist")
+        _paint_cover_placeholder(
+            p, QRect(0, 0, size, size), size * _header_radius() / 180, "artist"
+        )
         p.end()
         pix.setDevicePixelRatio(dpr)
         self._cover_orig = None

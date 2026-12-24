@@ -74,8 +74,7 @@ class _CastingPageMixin:
         dt_caption = QLabel(
             QCoreApplication.translate(
                 "SettingsDialog",
-                "Casting is off until you turn it on — nothing scans your "
-                "network until you enable a protocol below.",
+                "Nothing scans your network for a protocol until you tick it.",
             )
         )
         dt_caption.setWordWrap(True)
@@ -198,15 +197,17 @@ class _CastingPageMixin:
         routing_group = QButtonGroup(self)
         current_routing = self.s.cast_stream_routing or "auto"
         # Grid: radios flush in column 0 (in line under each other + the device /
-        # discovery columns), faint hint suffixes in column 1 so "(normal mode)"
-        # / "(offline, special case)" align in their own column. The grid also
+        # discovery columns), faint hint suffixes in column 1 so they align
+        # in their own column. The grid also
         # gives even row spacing — the old per-row HBoxes ran the hinted rows
         # taller, so Route locally sat further from Network than Network from Auto.
         routing_grid = QGridLayout()
         routing_grid.setContentsMargins(0, 0, 0, 0)
         routing_grid.setHorizontalSpacing(16)
         routing_grid.setVerticalSpacing(0)
-        routing_grid.setColumnStretch(2, 1)
+        # The hint column takes the spare width, so a hint wraps only when
+        # the page is too narrow for it (a phone).
+        routing_grid.setColumnStretch(1, 1)
         for r, (label, hint, key) in enumerate(CAST_ROUTING_MODES):
             rb = QRadioButton(label)
             rb.setChecked(key == current_routing)
@@ -220,8 +221,8 @@ class _CastingPageMixin:
                 hint_lbl.setStyleSheet(f"color: {TEXT_FAINT}; {type_qss(TYPE_CAPTION)}")
                 # Narrow Settings only: wrap, don't overflow. On the desktop
                 # page the grid gives this column its minimum, so wrapping
-                # there broke "(offline, special case)" onto two lines.
-                hint_lbl.setWordWrap(bool(getattr(self, "_compact", False)))
+                # there broke a hint onto two lines.
+                hint_lbl.setWordWrap(True)
                 routing_grid.addWidget(hint_lbl, r, 1, Qt.AlignmentFlag.AlignVCenter)
             self._cast_routing_radios[key] = rb
         v.addLayout(routing_grid)

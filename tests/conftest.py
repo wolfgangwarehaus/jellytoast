@@ -26,27 +26,32 @@ if str(REPO_ROOT) not in sys.path:
 # the core-count-dependent failures in `pytest -n auto` (the CI command):
 # more cores -> more workers -> more contention on the shared file. Give
 # each worker its own HOME, set BEFORE any QStandardPaths lookup, so its
-# test-mode config/data tree is private. A non-xdist run leaves HOME
-# untouched and behaves exactly as before.
+# test-mode config/data tree is private.
+#
+# A plain run gets a private HOME too (2026-12-08): two plain runs at once
+# (two sessions, or a run beside another) shared ~/.qttest the same way, and
+# one run's Frosted glass off/on flipped the other's mid-test (Now Playing's
+# backdrop "not visible"). The cache dir moving matters on its own as well:
+# app._diag_log_dir() resolves $XDG_CACHE_HOME/jellytoast for crash.log +
+# jellytoast.log, and tests that exercise it were appending to the
+# developer's REAL log (hundreds of test lines mixed into the file a bug
+# report asks the user to send).
+import tempfile  # noqa: E402
+
 _xdist_worker = os.environ.get("PYTEST_XDIST_WORKER")
 if _xdist_worker:
-    import tempfile
-
     _worker_home = os.path.join(tempfile.gettempdir(), f"jellytoast-test-{_xdist_worker}")
     os.makedirs(_worker_home, exist_ok=True)
-    os.environ["HOME"] = _worker_home
-    os.environ["XDG_CONFIG_HOME"] = os.path.join(_worker_home, ".config")
-    os.environ["XDG_DATA_HOME"] = os.path.join(_worker_home, ".local", "share")
-    os.environ["XDG_CACHE_HOME"] = os.path.join(_worker_home, ".cache")
 else:
-    # A plain (non-xdist) run keeps HOME, but the cache dir must still move:
-    # app._diag_log_dir() resolves $XDG_CACHE_HOME/jellytoast for crash.log +
-    # jellytoast.log, and tests that exercise it were appending to the
-    # developer's REAL log (hundreds of test lines mixed into the file a bug
-    # report asks the user to send).
-    import tempfile
+    import atexit
+    import shutil
 
-    os.environ["XDG_CACHE_HOME"] = tempfile.mkdtemp(prefix="jellytoast-test-cache-")
+    _worker_home = tempfile.mkdtemp(prefix="jellytoast-test-home-")
+    atexit.register(shutil.rmtree, _worker_home, ignore_errors=True)
+os.environ["HOME"] = _worker_home
+os.environ["XDG_CONFIG_HOME"] = os.path.join(_worker_home, ".config")
+os.environ["XDG_DATA_HOME"] = os.path.join(_worker_home, ".local", "share")
+os.environ["XDG_CACHE_HOME"] = os.path.join(_worker_home, ".cache")
 
 # Tests must not depend on the developer's session: run from a Plasma Mobile
 # login, these make platform_compat.is_mobile_shell() True for the whole
@@ -55,6 +60,13 @@ for _mobile_var in ("PLASMA_PLATFORM", "QT_QUICK_CONTROLS_MOBILE"):
     os.environ.pop(_mobile_var, None)
 if "PHOSH" in os.environ.get("XDG_CURRENT_DESKTOP", "").upper():
     os.environ["XDG_CURRENT_DESKTOP"] = "GNOME"
+
+# The terminal look is the app's default (2026-11-08), but most of this suite
+# was written for — and still guards — the Classic look, which stays an
+# option. Pin Classic unless the run says otherwise; terminal tests set
+# JT_LOOK=terminal themselves (test_look, test_quick_terminal, …), and
+# test_look checks the real default with the variable removed.
+os.environ.setdefault("JT_LOOK", "classic")
 
 # Tests must not depend on the developer's DISPLAY either: on a live Wayland
 # session the Qt Quick tests open real windows and need the compositor to

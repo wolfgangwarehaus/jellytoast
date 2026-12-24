@@ -12,12 +12,26 @@ composes the line from shared state, so order no longer matters.
 
 from __future__ import annotations
 
+import pytest
+import shiboken6
+
 import jellytoast.artist_page as ap
 
 
-def test_album_count_survives_meta_resolving_last(qapp, monkeypatch):
+@pytest.fixture
+def page(qapp):
+    """An ArtistPage that is gone when the test is: a page left alive with
+    an artist id stays on PlayerBus.offline_mode_changed and re-loaded its
+    artist through the REAL provider at every later flip — failing fetches
+    that re-tripped auto-offline after each test for the rest of the run
+    (2026-12-08: 309 leak warnings, a 48-minute run, two cast tests failed)."""
+    p = ap.ArtistPage()
+    yield p
+    shiboken6.delete(p)
+
+
+def test_album_count_survives_meta_resolving_last(page, monkeypatch):
     monkeypatch.setattr(ap, "load_image_async", lambda *a, **k: None)
-    page = ap.ArtistPage()
     page._artist_id = "art1"
     monkeypatch.setattr(page.api, "get_image_url", lambda *a, **k: "")
 
@@ -30,9 +44,8 @@ def test_album_count_survives_meta_resolving_last(qapp, monkeypatch):
     assert "1 album" in page._info.text()  # pre-fix: was ""
 
 
-def test_album_count_survives_meta_resolving_first(qapp, monkeypatch):
+def test_album_count_survives_meta_resolving_first(page, monkeypatch):
     monkeypatch.setattr(ap, "load_image_async", lambda *a, **k: None)
-    page = ap.ArtistPage()
     page._artist_id = "art2"
     monkeypatch.setattr(page.api, "get_image_url", lambda *a, **k: "")
 
@@ -42,27 +55,22 @@ def test_album_count_survives_meta_resolving_first(qapp, monkeypatch):
     assert "Pop" in info and "2 albums" in info
 
 
-def test_no_count_until_albums_resolve(qapp, monkeypatch):
+def test_no_count_until_albums_resolve(page, monkeypatch):
     # Meta-only (albums not yet resolved) shows the genre but no spurious
     # "0 albums" — the count appears only once the albums fetch completes.
     monkeypatch.setattr(ap, "load_image_async", lambda *a, **k: None)
-    page = ap.ArtistPage()
     page._artist_id = "art3"
     monkeypatch.setattr(page.api, "get_image_url", lambda *a, **k: "")
     page._on_meta_loaded("art3", {"Name": "A", "Genres": ["Rock"]})
     assert page._info.text() == "Rock"
 
 
-def test_narrow_width_fits_two_album_columns(qapp):
+def test_narrow_width_fits_two_album_columns(page):
     """A phone-width artist page shows two (smaller) album columns, not one
     natural-size tile beside an empty half."""
-    page = ap.ArtistPage()
-    try:
-        cell = page._delegate.CELL_W
-        page._fit_columns(2 * cell + 40)
-        assert page._view.gridSize().isEmpty()  # natural cells fit two
-        page._fit_columns(360)
-        g = page._view.gridSize()
-        assert 2 * g.width() <= 360 and g.width() < cell
-    finally:
-        page.deleteLater()
+    cell = page._delegate.CELL_W
+    page._fit_columns(2 * cell + 40)
+    assert page._view.gridSize().isEmpty()  # natural cells fit two
+    page._fit_columns(360)
+    g = page._view.gridSize()
+    assert 2 * g.width() <= 360 and g.width() < cell

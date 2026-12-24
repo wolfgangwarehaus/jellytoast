@@ -101,6 +101,72 @@ class _StayOpenMenu(QMenu):
         super().keyPressEvent(event)
 
 
+class _PromptButton(QPushButton):
+    """The terminal look's section picker: ``albums v`` — the section and the
+    view dropdown in one item, painted in characters: the section in the text
+    colour, the ``v`` dim."""
+
+    _PAD = 8
+    path_override = ""  # shown instead of the text off the library pages
+
+    def __init__(self, text: str = "", parent=None):
+        super().__init__(text, parent)
+        from jellytoast import design_tokens as dt
+
+        self.setFont(dt.font(dt.TYPE_BODY))
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setStyleSheet("")
+
+    # Icons and the classic stylesheet mean nothing here.
+    def setIcon(self, _icon) -> None:  # noqa: N802
+        return
+
+    def setStyleSheet(self, _qss: str) -> None:  # noqa: N802
+        super().setStyleSheet("QPushButton{background:transparent;border:none;}")
+
+    def setVisible(self, _visible: bool) -> None:  # noqa: N802
+        # Always there: it is the prompt, on every page.
+        super().setVisible(True)
+
+    def set_path(self, path: str) -> None:
+        if path != self.path_override:
+            self.path_override = path
+            self.updateGeometry()
+            self.update()
+
+    def _shown(self) -> str:
+        return (self.path_override or self.text()).lower()
+
+    def sizeHint(self):  # noqa: N802
+        fm = self.fontMetrics()
+        w = fm.horizontalAdvance(self._shown() + " v") + 2 * self._PAD
+        return QSize(w, self.height() or 34)
+
+    def minimumSizeHint(self):  # noqa: N802
+        return self.sizeHint()
+
+    def paintEvent(self, _event):  # noqa: N802
+        from PySide6.QtGui import QPainter
+
+        from jellytoast import kit as _kit
+        from jellytoast import ui_helpers as _u
+
+        p = QPainter(self)
+        p.setFont(self.font())
+        fm = self.fontMetrics()
+        x = self._PAD
+        base = (self.height() + fm.ascent() - fm.descent()) // 2
+        hover = self.underMouse()
+        for chunk, color in ((self._shown(), _u.ACCENT if hover else _u.TEXT), (" v", _u.ACCENT if hover else _u.TEXT_DIM)):
+            p.setPen(_kit._qc(color))
+            p.drawText(x, base, chunk)
+            x += fm.horizontalAdvance(chunk)
+        if self.hasFocus() and self.property("kbdFocus"):
+            p.setPen(_kit._qc(_u.ACCENT))
+            p.drawRect(self.rect().adjusted(0, 0, -1, -1))
+        p.end()
+
+
 class JtTopBar(QWidget):
     nav_requested = Signal(str)  # "back" | "forward" | "home" | "search" | "preferences"
     settings_requested = Signal()
@@ -184,8 +250,11 @@ class JtTopBar(QWidget):
         self._separator.setFixedSize(1, 18)
         self._separator.setStyleSheet(self._separator_qss())
         left_layout.addSpacing(10)
+        _sep_gap_a = left_layout.itemAt(left_layout.count() - 1)
         left_layout.addWidget(self._separator)
         left_layout.addSpacing(14)
+        # Kept so compact mode can take the gaps out with the separator.
+        self._sep_gaps = ((_sep_gap_a, 10), (left_layout.itemAt(left_layout.count() - 1), 14))
 
         # Section title. A plain QLabel until the active server exposes
         # 2+ music libraries — then ``set_available_libraries`` swaps it
@@ -254,7 +323,10 @@ class JtTopBar(QWidget):
         # tracks the currently active tab (e.g. "Albums"); clicking
         # opens a menu of all tabs for the current collection.
         # Visible only on library pages.
-        self.view_btn = QPushButton(self.tr("Albums"))
+        from jellytoast import look as _look
+
+        self._terminal = _look.terminal()
+        self.view_btn = (_PromptButton if self._terminal else QPushButton)(self.tr("Albums"))
         self.view_btn.setIcon(icon("chevron_down"))
         self.view_btn.setIconSize(QSize(14, 14))
         self.view_btn.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
@@ -380,6 +452,7 @@ class JtTopBar(QWidget):
         self.search_btn.setFixedSize(34, 34)
         self.search_btn.setToolTip(self.tr("Search"))
         self.search_btn.setStyleSheet(self._search_btn_qss())
+        self.search_btn.setProperty("_jt_icon", "search")
         self.search_btn.clicked.connect(lambda: self.nav_requested.emit("search"))
         right_layout.addWidget(self.search_btn)
 
@@ -413,6 +486,24 @@ class JtTopBar(QWidget):
         # is positioned absolutely in resizeEvent — see _position_center_cluster.
         self._left_col = left_col
         self._right_col = right_col
+        if self._terminal:
+            # The terminal look's bar: back · fwd · home · section v on
+            # the left; the library controls, search, settings and the window
+            # buttons on the right — two clusters, nothing floating between.
+            # The library picker lives in Settings, and the section title is
+            # the prompt's.
+            for w in (self.title_label, self.library_btn):
+                w.hide()
+                w.setVisible = lambda _v=False: None  # stays hidden
+            left_layout.removeWidget(self.settings_btn)
+            left_layout.insertWidget(left_layout.indexOf(self.title_label), self.view_btn)
+            self.view_btn.setVisible(True)
+            right_layout.insertWidget(right_layout.indexOf(self.more_btn), self.settings_btn)
+            # No divider: the spacing is enough.
+            self._separator.hide()
+            self._separator.setVisible = lambda _v=False: None  # stays hidden
+            self._sep_gaps[1][0].changeSize(0, 0)
+            self._sep_gaps = (self._sep_gaps[0], (self._sep_gaps[1][0], 0))  # compact restores these
         # The side clusters change width without the bar resizing (window
         # controls hide on maximize, buttons step into the ⋮ menu), which
         # left the dropdown at a stale, off-centre x. Re-centre on those too.
@@ -444,6 +535,12 @@ class JtTopBar(QWidget):
             self.sort_btn,
             self.search_btn,
         ]
+        if self._terminal:  # visual order: prompt, controls, search, settings
+            _tb_buttons = [
+                self.back_btn, self.fwd_btn, self.home_btn, self.view_btn,
+                self.shuffle_all_btn, self.view_mode_btn, self.sort_btn,
+                self.search_btn, self.settings_btn,
+            ]
         if titlebar_mode:
             _tb_buttons += [self.min_btn, self.max_btn, self.close_btn]
         self._tb_arrow_nav = install_arrow_nav(_tb_buttons)
@@ -479,6 +576,8 @@ class JtTopBar(QWidget):
         ch = cluster.sizeHint().height()
         bar_w = self.width()
         vb_w = self.view_btn.sizeHint().width() if self.view_btn.isVisible() else 0
+        if self._terminal:
+            vb_w = cw  # the prompt left the cluster: centre the controls themselves
         # Dropdown centre → bar centre (controls hang off to the right).
         x = bar_w // 2 - vb_w // 2
         # Clamp into the gap between the side clusters. Use the ACTUAL rendered
@@ -662,6 +761,9 @@ class JtTopBar(QWidget):
             self.fwd_btn.setVisible(not compact)
             self.home_btn.setVisible(not compact)
             self._separator.setVisible(not compact)
+            for gap, px in self._sep_gaps:
+                gap.changeSize(0 if compact else px, 0)
+            self._left_col.layout().invalidate()
             self.view_mode_btn.setVisible(not compact)
             self.title_label.setVisible(not compact and not self._multi_library)
         finally:
@@ -712,7 +814,7 @@ class JtTopBar(QWidget):
         later = lambda fn: lambda: QTimer.singleShot(0, fn)  # noqa: E731
         if self._tight:
             menu.addAction(self.tr("Search"), lambda: self.nav_requested.emit("search"))
-        if self._multi_library:
+        if self._multi_library and not self._terminal:
             menu.addAction(
                 self.tr("Libraries…"), later(lambda: self._show_library_menu(self.more_btn))
             )
@@ -899,7 +1001,9 @@ class JtTopBar(QWidget):
         self._view_mode = "list" if self._view_mode == "grid" else "grid"
         # The visible icon reflects the *current* mode (Apple Music
         # convention), not what clicking will switch to.
-        self.view_mode_btn.setIcon(icon(self._view_mode))
+        from jellytoast import kit as _kit
+
+        _kit.stamp(self.view_mode_btn, self._view_mode)
         self.view_mode_changed.emit(self._view_mode)
 
     @staticmethod
@@ -923,9 +1027,12 @@ class JtTopBar(QWidget):
         light's (0.80, near-white) painted opaque. Read live off the module
         (NOT an import-time binding) so dark↔light + accent + blur-status changes
         apply on the next open without rebuilding the bar."""
+        from jellytoast import look
         from jellytoast import ui_helpers as _u
         from jellytoast.theme import _hex_to_rgb, get_active_theme
 
+        if look.terminal():
+            return _u.terminal_menu_qss(checkable=checkable)
         _ar, _ag, _ab = _hex_to_rgb(get_active_theme().accent)
         left = 22 if checkable else 14
         # Checkable menus (sort / library): replace Qt's tiny native check
@@ -958,7 +1065,7 @@ class JtTopBar(QWidget):
                 padding: {_u.menu_item_vpad(7)}px 26px {_u.menu_item_vpad(7)}px {left}px;
                 border-radius: {rad(4)}px;
             }}
-            QMenu::item:selected {{ background: rgba({_ar},{_ag},{_ab},0.2); }}
+            QMenu::item:selected {{ {_u.item_hover_css(f"rgba({_ar},{_ag},{_ab},0.2)")} }}
             QMenu::separator {{
                 height: 1px;
                 background: {ink_alpha(0.08)};
@@ -1109,6 +1216,15 @@ class JtTopBar(QWidget):
         # can re-issue the icon in the new tint on theme_changed.
         b.setProperty("_jt_icon", name)
         self._icon_buttons.append(b)
+        from jellytoast import look as _look
+
+        if _look.terminal():
+            # The terminal look: the glyph in characters, as wide as it needs.
+            from jellytoast import kit as _kit
+
+            b.setMinimumSize(34, 34)
+            b.setMaximumSize(16777215, 34)
+            _kit.stamp(b, name)
         return b
 
     @staticmethod
@@ -1124,7 +1240,7 @@ class JtTopBar(QWidget):
                 border-radius: {rad(8)}px;
             }}
             QPushButton:hover {{
-                background: {_u.WASH_HOVER};
+                {_u.hover_css(_u.WASH_HOVER)}
             }}
             QPushButton:pressed {{
                 background: {_u.WASH_PRESSED};
@@ -1153,7 +1269,7 @@ class JtTopBar(QWidget):
                 {type_qss(TYPE_SUBHEAD)}
                 text-align: left;
             }}
-            QPushButton:hover {{ background: {_u.WASH_HOVER}; }}
+            QPushButton:hover {{ {_u.hover_css(_u.WASH_HOVER)} }}
             QPushButton:pressed {{ background: {_u.WASH_PRESSED}; }}
             QPushButton:focus {{ outline: none; }}
             QPushButton[kbdFocus="true"]:focus {{
@@ -1176,7 +1292,7 @@ class JtTopBar(QWidget):
                 border: 1px solid transparent;
                 border-radius: {rad(8)}px;
             }}
-            QPushButton:hover {{ background: {_u.WASH_HOVER}; }}
+            QPushButton:hover {{ {_u.hover_css(_u.WASH_HOVER)} }}
             QPushButton:pressed {{ background: {_u.WASH_PRESSED}; }}
             QPushButton:focus {{ outline: none; }}
             QPushButton[kbdFocus="true"]:focus {{
@@ -1205,15 +1321,17 @@ class JtTopBar(QWidget):
         # Icon buttons — back / fwd / home / settings / shuffle / view
         # mode / sort. Re-stamp the pill QSS and re-issue the glyph in
         # the new tint (the QIcon is baked at construction).
+        from jellytoast import kit as _kit
+
         for b in self._icon_buttons:
             b.setStyleSheet(self._icon_btn_qss())
             name = b.property("_jt_icon")
             if name:
-                b.setIcon(icon(name))
+                _kit.stamp(b, name)
         # view_mode_btn's glyph is state-driven (list / grid) — re-issue
         # from the current mode rather than the construction-time tag.
         if hasattr(self, "view_mode_btn"):
-            self.view_mode_btn.setIcon(icon(self._view_mode))
+            _kit.stamp(self.view_mode_btn, self._view_mode)
         # View dropdown + search button — bespoke QSS + their own icons.
         if hasattr(self, "view_btn"):
             self.view_btn.setStyleSheet(self._view_btn_qss())
@@ -1507,7 +1625,7 @@ class JtTopBar(QWidget):
         self._position_center_cluster()
 
     def _show_view_menu(self):
-        tabs = _LIBRARY_TABS.get(self._view_collection, [])
+        tabs = _LIBRARY_TABS.get(self._view_collection or ("music" if self._terminal else ""), [])
         if not tabs:
             return
         menu = opaque_menu(self, blur_corner_radius=8)

@@ -20,19 +20,25 @@ Sheet {
 
     SheetHeading { text: qsTr("ADD TO PLAYLIST") }
     Label {
+        visible: !theme.phone  // you just tapped it
         width: parent.width
         text: sheet.item.name || ""
         color: theme.text
         elide: Text.ElideRight
-        font.pixelSize: 17
-        font.weight: Font.DemiBold
-        bottomPadding: 4
+        font.pixelSize: theme.px(17)
+        font.weight: theme.terminal ? Font.Normal : Font.DemiBold
+        horizontalAlignment: theme.terminal ? Text.AlignHCenter : Text.AlignLeft
+        topPadding: theme.terminal ? 12 : 0
+        bottomPadding: theme.terminal ? 12 : 4
+        SheetLine { anchors.bottom: parent.bottom }
     }
 
     SheetRow {
         objectName: "newPlaylistRow"
         visible: !sheet.naming
         iconName: "music_note"
+        phoneIcon: "add"
+        glyph: "+"
         text: qsTr("New playlist…")
         onClicked: {
             sheet.naming = true
@@ -43,17 +49,13 @@ Sheet {
         width: parent.width
         spacing: 8
         visible: sheet.naming
-        TextField {
+        topPadding: theme.terminal ? 4 : 0
+        bottomPadding: theme.terminal ? 4 : 0
+        AppField {
             id: nameField
             objectName: "newPlaylistName"
             width: parent.width - createButton.width - 8
-            height: 44
             placeholderText: qsTr("Playlist name")
-            placeholderTextColor: theme.textFaint
-            color: theme.text
-            font.pixelSize: 16
-            leftPadding: 14
-            background: Rectangle { radius: 12; color: theme.background }
             onAccepted: createButton.clicked()
         }
         PillButton {
@@ -69,9 +71,11 @@ Sheet {
         }
     }
 
+    SheetLine { visible: theme.terminal && sheet.naming }
+
     BusyIndicator {
         anchors.horizontalCenter: parent.horizontalCenter
-        running: playlists.loading && playlists.items.length === 0
+        running: playlists.loading && playlists.items.length === 0 && !theme.phone
         visible: running
     }
     Repeater {
@@ -80,6 +84,7 @@ Sheet {
             required property var modelData
             iconName: "list"
             text: modelData.name
+            own: false
             trailing: 44
             onClicked: {
                 playlists.addTo(modelData.id, modelData.name, sheet.item.kind, sheet.item.id)
@@ -87,11 +92,11 @@ Sheet {
             }
             Label {
                 anchors.right: parent.right
-                anchors.rightMargin: 8
+                anchors.rightMargin: theme.phone ? 0 : 8
                 anchors.verticalCenter: parent.verticalCenter
                 text: modelData.count
                 color: theme.textDim
-                font.pixelSize: 13
+                font.pixelSize: theme.px(13)
             }
         }
     }

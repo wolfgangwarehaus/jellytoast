@@ -62,11 +62,21 @@ from jellytoast.ui_helpers import (
     TEXT_FAINT,
     WASH_HOVER,
     WASH_PRESSED,
+    flat_buttons,
+    hover_css,
     ink_alpha,
 )
 
 logger = logging.getLogger(__name__)
 
+
+
+def _btn_pad() -> str:
+    """Footer button padding: the terminal look's ``[ cast ]`` text needs
+    the height the frosted pill spent on padding (the brackets clipped)."""
+    from jellytoast import look
+
+    return "2px 8px" if look.terminal() else "7px 16px"
 
 class _CastDeviceRow(QWidget):
     """One row in the cast device list: glyph + name/kind + a heart
@@ -117,7 +127,7 @@ class _CastDeviceRow(QWidget):
         self._heart.setStyleSheet(f"""
             QPushButton {{ background: transparent; border: none;
                           border-radius: {rad(6)}px; }}
-            QPushButton:hover {{ background: {WASH_HOVER}; }}
+            QPushButton:hover {{ {hover_css(WASH_HOVER)} }}
         """)
         self._heart.clicked.connect(self._toggle)
         h.addWidget(self._heart)
@@ -302,11 +312,10 @@ class _CastSection(QWidget):
                 margin: 1px 0;
             }}
             QListWidget::item:hover {{
-                background: {_u.ink_alpha(0.05)};
+                {_u.item_hover_css(_u.ink_alpha(0.05))}
             }}
             QListWidget::item:selected {{
-                background: {_u.ink_alpha(0.10)};
-                color: {_u.TEXT};
+                {_u.item_hover_css(_u.ink_alpha(0.10), _u.TEXT)}
             }}
         """
 
@@ -320,7 +329,7 @@ class _CastSection(QWidget):
                 border-radius: {rad(6)}px;
             }}
             QFrame#jtCastSectionHeader:hover {{
-                background: {_u.ink_alpha(0.05)};
+                {_u.hover_css(_u.ink_alpha(0.05))}
             }}
         """
 
@@ -593,11 +602,11 @@ class CastDialog(QDialog):
                 background: transparent;
                 border: none;
                 border-radius: {rad(8)}px;
-                padding: 7px 16px;
+                padding: {_btn_pad()};
                 color: {TEXT};
                 font-weight: 500;
             }}
-            QPushButton:hover {{ background: {WASH_HOVER}; }}
+            QPushButton:hover {{ {hover_css(WASH_HOVER)} }}
             QPushButton:pressed {{ background: {WASH_PRESSED}; }}
             QPushButton:disabled {{ color: {ink_alpha(0.30)}; }}
         """
@@ -715,13 +724,20 @@ class CastDialog(QDialog):
         h.addWidget(cast_glyph)
         self._cast_glyph = cast_glyph
 
-        title = QLabel(self.tr("Cast to device"))
-        title.setStyleSheet(f"color: {TEXT}; {type_qss(TYPE_SUBHEAD)}")
+        from jellytoast import look
+
+        term = look.terminal()
+        if term:
+            # Terminal look: the settings dialog's bar — no glyph, a
+            # lowercase name at body size, an ``x``.
+            cast_glyph.hide()
+        title = QLabel(self.tr("Cast to device").lower() if term else self.tr("Cast to device"))
+        title.setStyleSheet(f"color: {TEXT}; {type_qss(TYPE_BODY if term else TYPE_SUBHEAD)}")
         h.addWidget(title)
         self._title_label = title
         h.addStretch(1)
 
-        close_btn = QPushButton("✕")
+        close_btn = QPushButton("x" if term else "✕")
         close_btn.setFixedSize(36, 28)
         close_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         close_btn.setStyleSheet(self._title_close_qss())
@@ -730,6 +746,7 @@ class CastDialog(QDialog):
         self._title_close_btn = close_btn
 
         tb.mousePressEvent = self._titlebar_press
+        self._titlebar = tb
         return tb
 
     @staticmethod
@@ -743,7 +760,7 @@ class CastDialog(QDialog):
                 background: transparent; color: {_u.TEXT_DIM};
                 border: none; border-radius: {rad(6)}px; {type_qss(TYPE_CAPTION)}
             }}
-            QPushButton:hover {{ background: {_u.WASH_HOVER}; color: {_u.TEXT}; }}
+            QPushButton:hover {{ {_u.hover_css(_u.WASH_HOVER, _u.TEXT)} }}
         """
 
     def _titlebar_press(self, e):
@@ -763,6 +780,12 @@ class CastDialog(QDialog):
 
     def showEvent(self, e):
         super().showEvent(e)
+        from jellytoast import look
+
+        if look.terminal():
+            from jellytoast.settings_terminal import bracket_dialog_buttons
+
+            bracket_dialog_buttons(self)
         # Compositor blur once the surface is mapped — frosted themes
         # only; matches the settings dialog / mini player.
         QTimer.singleShot(0, self._apply_blur)
@@ -979,7 +1002,7 @@ class CastDialog(QDialog):
     def _disconnect_btn_qss() -> str:
         from jellytoast import ui_helpers as _u
 
-        return f"""
+        return flat_buttons(f"""
             QPushButton {{
                 background: transparent;
                 border: 1px solid {_u.ink_alpha(0.28)};
@@ -989,11 +1012,11 @@ class CastDialog(QDialog):
                 font-weight: 500;
             }}
             QPushButton:hover {{
-                background: {_u.WASH_HOVER};
+                {_u.hover_css(_u.WASH_HOVER)}
                 border-color: {_u.ink_alpha(0.45)};
             }}
             QPushButton:pressed {{ background: {_u.WASH_PRESSED}; }}
-        """
+        """)
 
     def _apply_banner_qss(self):
         """Apply the active-cast banner stylesheet from the CURRENT
@@ -1022,11 +1045,11 @@ class CastDialog(QDialog):
                 background: transparent;
                 border: none;
                 border-radius: {rad(8)}px;
-                padding: 7px 16px;
+                padding: {_btn_pad()};
                 color: {_ACCENT};
                 font-weight: 600;
             }}
-            QPushButton:hover {{ background: {WASH_HOVER}; }}
+            QPushButton:hover {{ {hover_css(WASH_HOVER)} }}
             QPushButton:pressed {{ background: {WASH_PRESSED}; }}
             QPushButton:disabled {{ color: {ink_alpha(0.30)}; }}
         """
@@ -1154,6 +1177,13 @@ class CastDialog(QDialog):
         # Rounded card body, matching the settings dialog. The custom
         # titlebar is part of the same surface, so the rounded rect
         # spans the full window.
+        from jellytoast import look
+
+        if look.terminal():
+            from jellytoast import kit
+
+            kit.paint_block_window(self, getattr(self, "_titlebar", None))
+            return
         p = QPainter(self)
         try:
             p.setRenderHint(QPainter.RenderHint.Antialiasing)

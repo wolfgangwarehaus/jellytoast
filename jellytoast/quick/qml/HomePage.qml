@@ -13,12 +13,38 @@ Item {
     objectName: "homePage"
     property string title: qsTr("Home")
     readonly property bool loading: false
+    // The album that's open beside the list (sideways, see Main).
+    readonly property string openKey: StackView.view ? StackView.view.openKey : ""
     signal openItem(string kind, var item)
+    // What the rails' edge fades blend into: the page's ground (blocks have
+    // no fill of their own under the terminal look).
+    readonly property color railFill: theme.background
+
+    // Terminal look: Home is one block joined to the chrome, its rails
+    // named by quiet lowercase labels — like the desktop's Home.
+    BlockFrame {
+        id: frame
+        objectName: "homeFrame"
+        insetTop: page.insetTop
+        insetBottom: page.insetBottom
+        title: qsTr("home")
+    }
+
+    // Couldn't reach the server: every rail failed and none has anything
+    // to show (each keeps retrying on its own too).
+    property int failedRails: 0
+    signal retryRails()
+    LoadError { failed: page.failedRails >= 5; onRetry: page.retryRails() }
 
     Flickable {
         id: flick
         anchors.fill: parent
-        contentHeight: page.insetTop + col.implicitHeight + 24 + page.insetBottom
+        anchors.topMargin: frame.contentTop
+        anchors.bottomMargin: frame.contentBottom
+        anchors.leftMargin: frame.contentSide
+        anchors.rightMargin: frame.contentSide
+        contentHeight: frame.boxed ? col.implicitHeight + 12
+                                      : page.insetTop + col.implicitHeight + 24 + page.insetBottom
         boundsBehavior: Flickable.DragAndOvershootBounds
         maximumFlickVelocity: theme.scrollMaxVelocity
         flickDeceleration: theme.scrollDeceleration
@@ -27,9 +53,9 @@ Item {
 
         Column {
             id: col
-            y: page.insetTop
+            y: frame.boxed ? 0 : page.insetTop
             width: flick.width
-            spacing: 8
+            spacing: theme.terminal ? 4 : 8
             topPadding: 4
 
             // (Shuffle my library lives in the ⋮ menu — "Shuffle all".)
@@ -41,23 +67,47 @@ Item {
                     { kind: "favAlbums", label: qsTr("Favorites") },
                     { kind: "random", label: qsTr("Something different") }
                 ]
-                delegate: Column {
-                    id: rail
+                delegate: Item {
+                    id: railBox
+                    objectName: "rail_box_" + modelData.kind
                     required property var modelData
                     width: col.width
+                    // (Not `rail.visible`: a child's visible reads false
+                    // while its parent is hidden, so that never comes back.)
+                    // Nor the height by our own: hidden under an album the page
+                    // folded up, and Home came back scrolled to its top.
+                    // `lib` is torn down first on quit: guard the read.
+                    readonly property bool filled: lib ? (lib.count > 0 || lib.loading) : false
+                    visible: filled
+                    height: filled ? rail.implicitHeight : 0
+                Column {
+                    id: rail
+                    readonly property var modelData: railBox.modelData
+                    width: parent.width
                     spacing: 6
-                    visible: lib.count > 0 || lib.loading
+                    topPadding: 0
+                    bottomPadding: theme.terminal ? 6 : 0
                     LibraryModel { id: lib; kind: rail.modelData.kind }
                     Component.onCompleted: lib.reload()
+                    // The page's error state: every rail failed to load.
+                    readonly property bool failed: lib.error && lib.count === 0
+                    onFailedChanged: page.failedRails += failed ? 1 : -1
+                    Component.onDestruction: if (failed) page.failedRails -= 1
+                    Connections {
+                        target: page
+                        function onRetryRails() { if (rail.failed) lib.retry() }
+                    }
 
                     Label {
-                        // Lined up with the tiles below it.
+                        // Lined up with the tiles below it. The terminal look
+                        // has no block labels, so the rail names itself here.
+                        objectName: "rail_label_" + rail.modelData.kind
                         leftPadding: Math.round(row.centredX)
                         topPadding: 10
-                        text: rail.modelData.label
-                        color: theme.text
-                        font.pixelSize: 17
-                        font.weight: Font.DemiBold
+                        text: theme.terminal ? rail.modelData.label.toLowerCase() : rail.modelData.label
+                        color: theme.terminal ? theme.textDim : theme.text
+                        font.pixelSize: theme.terminal ? theme.sizeLabel : theme.px(17)
+                        font.weight: theme.terminal ? Font.Normal : Font.DemiBold
                     }
                     ListView {
                         flickDeceleration: theme.scrollDeceleration
@@ -106,7 +156,7 @@ Item {
                             width: Math.round(row.centredX)
                             gradient: Gradient {
                                 orientation: Gradient.Horizontal
-                                GradientStop { position: 0.0; color: Qt.rgba(theme.background.r, theme.background.g, theme.background.b, 0.75) }
+                                GradientStop { position: 0.0; color: Qt.rgba(railFill.r, railFill.g, railFill.b, 0.75) }
                                 GradientStop { position: 1.0; color: "transparent" }
                             }
                         }
@@ -120,7 +170,7 @@ Item {
                             gradient: Gradient {
                                 orientation: Gradient.Horizontal
                                 GradientStop { position: 0.0; color: "transparent" }
-                                GradientStop { position: 1.0; color: Qt.rgba(theme.background.r, theme.background.g, theme.background.b, 0.75) }
+                                GradientStop { position: 1.0; color: Qt.rgba(railFill.r, railFill.g, railFill.b, 0.75) }
                             }
                         }
                         onMovementStarted: snapAnim.stop()  // a new grab wins
@@ -148,6 +198,14 @@ Item {
                                 return { kind: "album", id: tile.itemId, name: tile.name, artist: tile.subtitle,
                                          year: tile.year, cover: tile.cover }
                             }
+                            Rectangle {  // the one that's open
+                                visible: page.openKey === "album:" + tile.itemId
+                                anchors.fill: parent
+                                anchors.margins: -5
+                                anchors.bottomMargin: 2
+                                radius: theme.radiusControl
+                                color: theme.raised
+                            }
                             Column {
                                 anchors.fill: parent
                                 spacing: 4
@@ -159,18 +217,20 @@ Item {
                                 }
                                 Label {
                                     width: parent.width
+                                    horizontalAlignment: theme.terminal ? Text.AlignHCenter : Text.AlignLeft
                                     text: tile.name
                                     color: theme.text
                                     elide: Text.ElideRight
-                                    font.pixelSize: 13
-                                    font.weight: Font.Medium
+                                    font.pixelSize: theme.px(13)
+                                    font.weight: theme.phone ? Font.Normal : Font.Medium
                                 }
                                 Label {
                                     width: parent.width
+                                    horizontalAlignment: theme.terminal ? Text.AlignHCenter : Text.AlignLeft
                                     text: tile.subtitle
                                     color: theme.textDim
                                     elide: Text.ElideRight
-                                    font.pixelSize: 12
+                                    font.pixelSize: theme.px(12)
                                 }
                             }
                             TapHandler {
@@ -181,7 +241,8 @@ Item {
                             }
                         }
                     }
-                }
+                }  // rail
+                }  // railBox
             }
         }
     }

@@ -12,16 +12,42 @@ Item {
     property string kind: "song"  // | "favSongs"
     property string title: qsTr("Songs")
     readonly property bool loading: lib.loading
+    // Sideways: across the whole width, nothing is opened from it (see Main).
+    readonly property bool alone: kind !== "favSongs"
+    readonly property string headValue: lib.complete && lib.count > 0 ? String(lib.count) : ""  // part of a list is no count
     LibraryModel { id: lib; kind: page.kind }
     Component.onCompleted: if (session.signedIn) lib.reload()
+
+    BlockFrame {
+        id: frame
+        objectName: "songsFrame"
+        insetTop: page.insetTop
+        insetBottom: page.insetBottom
+        title: page.title.toLowerCase() + (lib.count > 0 ? " · " + lib.count : "")
+    }
+
+    Label {
+        objectName: "emptyHint"
+        anchors.centerIn: parent
+        visible: session.signedIn && !lib.loading && lib.count === 0 && !lib.error
+        color: theme.textDim
+        text: qsTr("Nothing here yet")
+        font.capitalization: theme.terminal ? Font.AllLowercase : Font.MixedCase
+    }
+    // Couldn't reach the server (it keeps retrying on its own too).
+    LoadError { failed: lib.error && lib.count === 0; onRetry: lib.retry() }
 
     ListView {
         id: list
         objectName: "songList"
         anchors.fill: parent
+        anchors.topMargin: frame.contentTop
+        anchors.bottomMargin: frame.contentBottom
+        anchors.leftMargin: frame.contentSide
+        anchors.rightMargin: frame.contentSide
         clip: true
-        topMargin: page.insetTop
-        bottomMargin: page.insetBottom
+        topMargin: frame.listTop
+        bottomMargin: frame.listBottom
         model: session.signedIn ? lib : null
         boundsBehavior: Flickable.DragAndOvershootBounds
         maximumFlickVelocity: theme.scrollMaxVelocity
@@ -47,7 +73,7 @@ Item {
         footer: Item {
             width: list.width
             height: lib.loading ? 56 : 0
-            BusyIndicator { anchors.centerIn: parent; running: lib.loading; visible: running }
+            BusyIndicator { anchors.centerIn: parent; running: lib.loading && !theme.phone; visible: running }
         }
     }
     AzRail {
@@ -55,10 +81,10 @@ Item {
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-        anchors.topMargin: 4 + page.insetTop
-        anchors.bottomMargin: 4 + page.insetBottom
-        // Centred in the rows' 16 px right padding.
-        inset: 8
+        anchors.topMargin: 4 + (frame.boxed ? frame.contentTop : page.insetTop)
+        anchors.bottomMargin: 4 + (frame.boxed ? frame.contentBottom : page.insetBottom)
+        // Centred in the rows' 16 px right padding (plus the block's frame).
+        inset: 8 + frame.contentSide
         model: lib
         view: list
     }

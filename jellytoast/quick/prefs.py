@@ -24,6 +24,12 @@ class Prefs(QObject):
         bus.replaygain_changed.connect(lambda _m: self.changed.emit())
         bus.offline_mode_changed.connect(lambda _on: self.changed.emit())
         bus.bit_perfect_active_changed.connect(lambda _on: self.changed.emit())
+        bus.theme_changed.connect(self.changed)
+        from jellytoast import look_follow
+
+        w = look_follow.watcher()  # the plain list changed on the phone
+        if w is not None:
+            w.changed.connect(self.changed)
 
     # ── option lists ({label, value}) ──
     def _qualities(self):
@@ -166,6 +172,75 @@ class Prefs(QObject):
         st = _settings()
         st.frosted = bool(on)
         apply_theme_family(st.theme_family or "jellytoast", st.theme_mode or "dark", bool(on))
+        self.changed.emit()
+
+    # ── follow the phone's theme (fajita-look): live; on the phone the
+    #    switch is fajita-look's plain list ──
+    def _phone_look_available(self) -> bool:
+        from jellytoast import look_follow
+
+        return look_follow.available()
+
+    def _follow_phone_look(self) -> bool:
+        from jellytoast import look_follow
+
+        return look_follow.enabled()
+
+    phoneLookAvailable = Property(bool, _phone_look_available, constant=True)
+    followPhoneLook = Property(bool, _follow_phone_look, notify=changed)
+
+    @Slot(bool)
+    def setFollowPhoneLook(self, on: bool) -> None:  # noqa: N802
+        from jellytoast import look_follow
+
+        look_follow.set_enabled(bool(on))
+        self.changed.emit()
+
+    # ── the look (terminal / classic / system): applies on the next start ──
+    def _looks(self):
+        from jellytoast.look import LOOKS
+
+        return [{"label": self.tr(label), "value": key} for key, label in LOOKS]
+
+    looks = Property("QVariantList", _looks, constant=True)
+    look = Property(str, lambda self: _settings().look, notify=changed)
+
+    @Slot(str)
+    def setLook(self, key: str) -> None:  # noqa: N802
+        _settings().look = key
+        self.changed.emit()
+
+    # ── album art drawn in characters (jellytoast.ascii_art) ──
+    def _ascii_art_styles(self):
+        try:
+            from jellytoast.ascii_art import STYLES
+        except ImportError:  # numpy is optional (AUR optdepends): no character art without it
+            STYLES = ()
+
+        return [{"label": self.tr("Real covers"), "value": ""}] + [
+            {"label": s, "value": s} for s in STYLES
+        ]
+
+    asciiArtStyles = Property("QVariantList", _ascii_art_styles, constant=True)  # noqa: N815
+    asciiArt = Property(str, lambda self: _settings().ascii_art, notify=changed)  # noqa: N815
+
+    @Slot(str)
+    def setAsciiArt(self, style: str) -> None:  # noqa: N802
+        from jellytoast.ui_helpers import clear_image_caches
+
+        _settings().ascii_art = style
+        clear_image_caches()
+        covers = self.parent() and self.parent().rootContext().contextProperty("covers")
+        if covers is not None:
+            covers.invalidate()  # every tile asks again, in the new style
+        self.changed.emit()
+
+    # ── the terminal look's Now Playing blocks (where "up next" sits) ──
+    npBlocks = Property(str, lambda self: _settings().np_blocks, notify=changed)  # noqa: N815
+
+    @Slot(str)
+    def setNpBlocks(self, where: str) -> None:  # noqa: N802
+        _settings().np_blocks = where
         self.changed.emit()
 
     @Slot(str)
@@ -359,6 +434,15 @@ class Prefs(QObject):
     def useClassicUi(self) -> None:  # noqa: N802
         """Back to the classic (Widgets) interface from next launch."""
         _settings().phone_ui_quick = False
+
+    @Slot()
+    def quitApp(self) -> None:  # noqa: N802
+        """Fully close: closing the window while music plays only hides it
+        (see _CloseToBackground), so this is the way out. aboutToQuit runs
+        the usual cleanup (queue flush, cast, audio)."""
+        from PySide6.QtCore import QCoreApplication
+
+        QCoreApplication.quit()
 
     @Slot(result=str)
     def version(self) -> str:

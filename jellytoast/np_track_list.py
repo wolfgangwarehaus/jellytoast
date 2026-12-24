@@ -50,6 +50,7 @@ from PySide6.QtWidgets import (
     QStyleOptionViewItem,
 )
 
+from jellytoast import look
 from jellytoast.design_tokens import (
     TYPE_BODY,
     TYPE_CAPTION,
@@ -638,6 +639,7 @@ class _TrackDelegate(QStyledItemDelegate):
         # pressed-but-not-yet-dragged state paints a deeper wash so
         # the user gets a "you're holding this" cue before the
         # startDragDistance threshold is crossed.
+        term_hover = False
         if is_pressed:
             inset = rect.adjusted(self.LEFT_PAD - 4, 2, -(self.LEFT_PAD - 4), -2)
             path = QPainterPath()
@@ -652,10 +654,13 @@ class _TrackDelegate(QStyledItemDelegate):
             path.addRoundedRect(QRectF(inset), rad(6), rad(6))
             painter.fillPath(path, QColor(*ink, 18))
         elif not suppress_hover and option.state & QStyle.StateFlag.State_MouseOver:
-            inset = rect.adjusted(self.LEFT_PAD - 4, 2, -(self.LEFT_PAD - 4), -2)
-            path = QPainterPath()
-            path.addRoundedRect(QRectF(inset), rad(6), rad(6))
-            painter.fillPath(path, QColor(*ink, 10))
+            if look.terminal():  # accent text, no wash
+                term_hover = True
+            else:
+                inset = rect.adjusted(self.LEFT_PAD - 4, 2, -(self.LEFT_PAD - 4), -2)
+                path = QPainterPath()
+                path.addRoundedRect(QRectF(inset), rad(6), rad(6))
+                painter.fillPath(path, QColor(*ink, 10))
 
         # Index column — IndexNumber when present else play-position.
         # Colour priority: current row > downloaded > idle. Both
@@ -672,7 +677,7 @@ class _TrackDelegate(QStyledItemDelegate):
             rect.height(),
         )
         painter.setFont(self._idx_font_bold if is_current else self._idx_font_regular)
-        if is_current or is_downloaded:
+        if is_current or is_downloaded or term_hover:
             painter.setPen(QColor(_ACCENT))
         else:
             painter.setPen(QColor(*ink, 115))
@@ -709,7 +714,7 @@ class _TrackDelegate(QStyledItemDelegate):
             sub_rect = None
 
         title = item.get("Name") or self.tr("Unknown")
-        if is_current:
+        if is_current or term_hover:
             painter.setPen(QColor(_ACCENT))
         else:
             painter.setPen(QColor(*ink, 224))

@@ -11,10 +11,11 @@ AbstractButton {
     implicitHeight: 38
     implicitWidth: row.implicitWidth + 28
     background: Rectangle {
+        visible: !theme.terminal  // the terminal look: just the word, accent when selected
         radius: height / 2
         color: chip.selected ? theme.accent : "transparent"
         border.width: chip.selected ? 0 : 1
-        border.color: theme.textFaint
+        border.color: theme.terminal ? theme.line : theme.textFaint
         opacity: chip.pressed ? 0.75 : 1
     }
     contentItem: Item {
@@ -24,7 +25,7 @@ AbstractButton {
             spacing: 6
             Icon {
                 anchors.verticalCenter: parent.verticalCenter
-                visible: chip.selected || chip.iconName !== ""
+                visible: !theme.terminal && (chip.selected || chip.iconName !== "")
                 name: chip.iconName !== "" ? chip.iconName : "check"
                 size: 16
                 tint: chip.selected ? theme.onAccent : theme.textDim
@@ -32,8 +33,10 @@ AbstractButton {
             Label {
                 anchors.verticalCenter: parent.verticalCenter
                 text: chip.text
-                color: chip.selected ? theme.onAccent : theme.text
-                font.pixelSize: 14
+                color: theme.terminal
+                    ? (chip.selected || chip.pressed ? theme.accent : theme.text)
+                    : (chip.selected ? theme.onAccent : theme.text)
+                font.pixelSize: theme.px(14)
                 font.weight: chip.selected ? Font.DemiBold : Font.Normal
             }
         }

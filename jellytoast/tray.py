@@ -49,6 +49,12 @@ class TrayController(QObject):
         except Exception:
             pass
 
+    def _fill_blocks_menu(self):
+        self.blocks_menu.clear()
+        chrome = getattr(self.main, "_terminal_chrome", None)
+        if chrome is not None:
+            chrome.blocks.fill_menu(self.blocks_menu)
+
     def _build_menu_actions(self):
         # Every QAction must have a parent passed to its constructor; if it's
         # only held by a local variable, the Python wrapper gets garbage-
@@ -89,6 +95,14 @@ class TrayController(QObject):
         self.open_action = QAction(self.tr("🎬  Open jellytoast"), self.menu)
         self.open_action.triggered.connect(lambda: self.bus.open_main_window.emit())
         self.menu.addAction(self.open_action)
+        # The terminal look's blocks (docs/redesign/PLAN.md phase 3): shown,
+        # hidden or reset from the tray too — a floated block is easy to lose
+        # behind other windows. Filled when opened, so it reflects the current
+        # arrangement.
+        chrome = getattr(self.main, "_terminal_chrome", None)
+        if chrome is not None:
+            self.blocks_menu = self.menu.addMenu(self.tr("Blocks"))
+            self.blocks_menu.aboutToShow.connect(self._fill_blocks_menu)
 
         self.menu.addSeparator()
 
@@ -101,9 +115,12 @@ class TrayController(QObject):
         """Tray context-menu QSS. Reads tokens + accent rgba live so
         the color editor / accent picker update the menu in place.
         Built per-call so theme_changed re-stamps see new values."""
+        from jellytoast import look
         from jellytoast import ui_helpers as _u
         from jellytoast.theme import _hex_to_rgb
 
+        if look.terminal():
+            return _u.terminal_menu_qss()
         ar, ag, ab = _hex_to_rgb(_u.ACCENT)
         return f"""
             QMenu {{
@@ -113,7 +130,7 @@ class TrayController(QObject):
                 padding: 4px;
             }}
             QMenu::item {{ padding: 7px 22px 7px 14px; border-radius: {rad(4)}px; }}
-            QMenu::item:selected {{ background: rgba({ar},{ag},{ab},0.25); }}
+            QMenu::item:selected {{ {_u.item_hover_css(f"rgba({ar},{ag},{ab},0.25)")} }}
             QMenu::item:disabled {{ color: {_u.TEXT_FAINT}; }}
             QMenu::separator {{ height: 1px; background: {_u.BORDER}; margin: 4px 8px; }}
         """

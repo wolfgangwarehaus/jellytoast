@@ -52,7 +52,7 @@ class _LeftPaneMixin:
             get_settings().np_left_pane_mode = mode
         except Exception:
             pass
-        if mode == "visualizer" and self._visualizer_widget is None:
+        if mode == "visualizer" and self._visualizer_widget is None and not hasattr(self, "_hsplit"):
             self._build_visualizer_widget()
         self._update_lyrics_visibility()
 
@@ -210,6 +210,17 @@ class _LeftPaneMixin:
             return
 
         mode = self._np_left_pane_mode
+
+        if hasattr(self, "_hsplit"):
+            # Terminal look: lyrics and the visualizer are blocks of their
+            # own (shown / hidden from the blocks menu, not a toggle here).
+            # The lyrics scroll shows whenever the track has lyrics.
+            has_lyrics = bool(self._lyrics_widgets) or bool(self._lyrics_starts_ms)
+            self._lyrics_scroll.setVisible(has_lyrics)
+            self._lyrics_toggle_eligible = False
+            self._lyrics_toggle_btn.hide()
+            self._fit_compact_cover()
+            return
 
         # Lazy-build the visualizer the first time the page enters
         # visualizer mode. Without this, a saved "visualizer" setting

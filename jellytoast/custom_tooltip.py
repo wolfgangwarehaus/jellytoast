@@ -88,7 +88,14 @@ class ToolTipPopup(QWidget):
         from PySide6.QtWidgets import QToolTip as _QToolTip
 
         self._label = QLabel(self)
-        self._label.setFont(_QToolTip.font())
+        tip_font = _QToolTip.font()
+        # Tooltips are secondary text: a notch under the app font, whatever
+        # the look (the terminal look's monospace reads big at full size).
+        if tip_font.pointSizeF() > 0:
+            tip_font.setPointSizeF(max(7.0, tip_font.pointSizeF() * 0.85))
+        elif tip_font.pixelSize() > 0:
+            tip_font.setPixelSize(max(9, round(tip_font.pixelSize() * 0.85)))
+        self._label.setFont(tip_font)
         # The label must never paint its own background — only the popup's
         # rounded pill shows behind the text.
         self._label.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)

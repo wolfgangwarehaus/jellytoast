@@ -279,14 +279,24 @@ class TestDropdownMenuChrome:
         bar = _bar(qapp)
         plain = bar._dropdown_menu_qss()
         checkable = bar._dropdown_menu_qss(checkable=True)
+        from jellytoast import look
+
+        corner = "border-radius: 0" if look.terminal() else "border-radius: 8px"
         for qss in (plain, checkable):
             assert "QMenu" in qss
-            assert "border-radius: 8px" in qss
+            assert corner in qss
 
     def test_checkable_menus_inset_the_check_column(self, qapp):
         # Checkable menus get MORE left padding than plain ones so the ✓
         # clears the corner instead of hugging it.
         bar = _bar(qapp)
+        from jellytoast import look
+
+        if look.terminal():
+            # The terminal look marks the checked row with an accent ▸ in
+            # Qt's indicator column, which already clears the edge.
+            assert "::indicator:checked" in bar._dropdown_menu_qss(checkable=True)
+            return
         plain_left = _item_left_pad(bar._dropdown_menu_qss())
         check_left = _item_left_pad(bar._dropdown_menu_qss(checkable=True))
         assert check_left > plain_left

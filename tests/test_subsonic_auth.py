@@ -340,3 +340,155 @@ class TestAuthenticate:
         # A definitive reject wipes the in-memory creds.
         assert p._username == ""
         assert p._password == ""
+
+    def test_no_answer_is_not_signed_in(self, monkeypatch):
+        # A server too slow for the ping: the app showed the error, yet
+        # loaded the library as if signed in, with nothing saved.
+        import requests
+
+        p, session = _auth_provider(monkeypatch)
+        p.settings.access_token = ""
+        session.get.side_effect = requests.exceptions.ReadTimeout("slow")
+
+        with pytest.raises(requests.exceptions.RequestException):
+            p.authenticate("http://nav.test", "alice", "secretpw")
+        assert not p.is_authenticated
+        p.settings.flush.assert_not_called()
+
+
+# ── OpenSubsonic API keys (Navidrome 0.65+) ─────────────────────────
+
+
+def _json_response(inner: dict) -> MagicMock:
+    body = {"subsonic-response": {"status": "ok", **inner}}
+    r = MagicMock()
+    r.status_code = 200
+    r.content = b"{...}"
+    r.json.return_value = body
+    r.raise_for_status = MagicMock()
+    return r
+
+
+_KEY_EXT = {"openSubsonicExtensions": [{"name": "apiKeyAuthentication", "versions": [1]}]}
+
+
+def _routed(session: MagicMock, routes: dict) -> list:
+    """Answer ``session.get`` by endpoint name; returns the list of
+    (endpoint, query) calls made, in order."""
+    calls = []
+
+    def get(url, timeout=None):
+        endpoint = urlparse(url).path.rsplit("/", 1)[-1]
+        q = _query(url)
+        calls.append((endpoint, q))
+        answer = routes[endpoint]
+        return answer if isinstance(answer, MagicMock) else answer(q)
+
+    session.get.side_effect = get
+    return calls
+
+
+def _key_or_40(key: str):
+    """ping/tokenInfo: accept only ``apiKey=key``; a password gets 40."""
+
+    def answer(q):
+        if q.get("apiKey") == key:
+            return _json_response({"tokenInfo": {"username": "realuser"}})
+        if "apiKey" in q:
+            return _failed_response(44, "Invalid API key")
+        return _failed_response(40, "Wrong username or password")
+
+    return answer
+
+
+class TestApiKeyAuth:
+    def test_key_mode_sends_only_the_key(self):
+        p = _provider(password="nds_abc")
+        p._auth_mode_api_key = True
+        params = p._auth_params()
+        assert params == {"apiKey": "nds_abc", "v": PROTOCOL_VERSION, "c": CLIENT_NAME}
+
+    def test_init_restores_key_mode_from_settings(self, isolated_settings):
+        isolated_settings.subsonic_auth_mode_api_key = True
+        isolated_settings.username = "bob"
+        isolated_settings.access_token = "nds_k"
+        isolated_settings.server_url = "http://x.example"
+        p = SubsonicProvider()
+        assert _query(p._build_url("stream", {"id": "1"})) == {
+            "apiKey": "nds_k", "v": PROTOCOL_VERSION, "c": CLIENT_NAME, "id": "1",
+        }
+
+    def test_navidrome_key_goes_straight_to_key_auth(self, monkeypatch):
+        p, session = _auth_provider(monkeypatch)
+        calls = _routed(session, {
+            "getOpenSubsonicExtensions": _json_response(_KEY_EXT),
+            "tokenInfo": _key_or_40("nds_secret"),
+            "ping": _key_or_40("nds_secret"),
+        })
+
+        result = p.authenticate("http://nav.test", "typed", "nds_secret")
+
+        # No password attempt (it would count against the server's
+        # failed-login limit), and no u/t/s next to the key (error 43).
+        assert [c[0] for c in calls] == ["getOpenSubsonicExtensions", "tokenInfo"]
+        assert not {"u", "t", "s", "p"} & set(calls[1][1])
+        # Signed in as the key's owner, not whatever was typed.
+        assert result.username == "realuser"
+        assert p.settings.username == "realuser"
+        assert p.settings.subsonic_auth_mode_api_key is True
+        assert p.settings.subsonic_auth_mode_plain is False
+
+    def test_key_prefix_on_old_server_is_a_password(self, monkeypatch):
+        p, session = _auth_provider(monkeypatch)
+        calls = _routed(session, {
+            "getOpenSubsonicExtensions": _json_response({"openSubsonicExtensions": []}),
+            "ping": _ok_response(),
+        })
+        p.authenticate("http://nav.test", "alice", "nds_actuallymypassword")
+        assert calls[-1][0] == "ping" and "t" in calls[-1][1]
+        assert p.settings.subsonic_auth_mode_api_key is False
+
+    def test_refused_password_is_retried_as_a_key(self, monkeypatch):
+        p, session = _auth_provider(monkeypatch)
+        _routed(session, {
+            "getOpenSubsonicExtensions": _json_response(_KEY_EXT),
+            "tokenInfo": _key_or_40("otherserverkey"),
+            "ping": _key_or_40("otherserverkey"),
+        })
+        result = p.authenticate("http://nav.test", "alice", "otherserverkey")
+        assert result.username == "realuser"
+        assert p.settings.subsonic_auth_mode_api_key is True
+
+    def test_wrong_password_and_not_a_key_reports_wrong_password(self, monkeypatch):
+        p, session = _auth_provider(monkeypatch)
+        _routed(session, {
+            "getOpenSubsonicExtensions": _json_response(_KEY_EXT),
+            "tokenInfo": _key_or_40("the-real-key"),
+            "ping": _key_or_40("the-real-key"),
+        })
+        with pytest.raises(SubsonicError) as exc:
+            p.authenticate("http://nav.test", "alice", "typo")
+        assert exc.value.code == 40
+        assert (p._username, p._password, p._auth_mode_api_key) == ("", "", False)
+        p.settings.flush.assert_not_called()
+
+    def test_revoked_key_counts_as_auth_failure(self, monkeypatch):
+        import jellytoast.offline as _offline
+
+        p, session = _auth_provider(monkeypatch)
+        hits = []
+        monkeypatch.setattr(_offline, "note_auth_failure", lambda: hits.append(1))
+        session.get.return_value = _failed_response(44, "Invalid API key")
+        with pytest.raises(SubsonicError):
+            p._request("getAlbumList2")
+        assert hits == [1]
+
+    def test_pasted_key_with_whitespace_is_trimmed(self, monkeypatch):
+        p, session = _auth_provider(monkeypatch)
+        calls = _routed(session, {
+            "getOpenSubsonicExtensions": _json_response(_KEY_EXT),
+            "tokenInfo": _key_or_40("nds_secret"),
+        })
+        p.authenticate("http://nav.test", "typed", " nds_secret\n")
+        assert calls[-1][1]["apiKey"] == "nds_secret"
+        assert p.settings.access_token == "nds_secret"

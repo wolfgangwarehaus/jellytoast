@@ -160,6 +160,19 @@ class _PlaybackPageMixin:
         bp_row.addStretch(1)
         v.addLayout(bp_row)
 
+        # Says out loud why Quality / Crossfade / EQ further down are greyed
+        # (the tooltips that used to carry it are off by default).
+        self._bp_lock_note = QLabel(
+            QCoreApplication.translate(
+                "SettingsDialog",
+                "Quality, normalization, crossfade and the equalizer are locked while this is on.",
+            )
+        )
+        self._bp_lock_note.setWordWrap(True)
+        self._bp_lock_note.setStyleSheet(f"color: {TEXT_DIM}; {type_qss(TYPE_CAPTION)}")
+        self._bp_lock_note.setVisible(bool(self.s.bit_perfect_mode))
+        v.addWidget(self._bp_lock_note)
+
         # Exclusive output — T3 sub-toggle. Indented (a sub-option of
         # bit-perfect) and only meaningful when the parent is on. The
         # parent gate's _refresh_bit_perfect_gating handler enables /
@@ -210,8 +223,13 @@ class _PlaybackPageMixin:
         self._bp_path_hint = QLabel("")
         self._bp_path_hint.setWordWrap(True)
         self._bp_path_hint.setTextFormat(Qt.TextFormat.RichText)
+        from jellytoast import look
+        from jellytoast.settings_terminal import notice_qss
+
         self._bp_path_hint.setStyleSheet(
-            f"color: {TEXT_DIM}; "
+            notice_qss()
+            if look.terminal()
+            else f"color: {TEXT_DIM}; "
             f"background: {ink_alpha(0.05)}; "
             f"border-radius: {rad(6)}px; "
             f"padding: 8px 12px; "
@@ -229,8 +247,15 @@ class _PlaybackPageMixin:
         from jellytoast import pipewire_setup as _pws
 
         if _pws.is_supported():
+            # A sub-option of Bit-perfect mode: indented under it, and only
+            # shown while it is on (_on_bit_perfect_toggled).
+            self._pw_box = QWidget()
+            self._pw_box.setStyleSheet("background: transparent;")
+            pw_v = QVBoxLayout(self._pw_box)
+            pw_v.setContentsMargins(28, 0, 0, 0)
+            pw_v.setSpacing(4)
             pw_row = QHBoxLayout()
-            pw_row.setContentsMargins(0, 6, 0, 0)
+            pw_row.setContentsMargins(0, 0, 0, 0)
             pw_row.setSpacing(10)
             self._pw_install_btn = QPushButton()
             self._pw_install_btn.clicked.connect(self._on_pipewire_install_clicked)
@@ -248,7 +273,7 @@ class _PlaybackPageMixin:
                 )
             )
             pw_row.addStretch(1)
-            v.addLayout(pw_row)
+            pw_v.addLayout(pw_row)
             # Small inline status flash — populated by the click
             # handler after each install / remove so the user sees the
             # action took (without a modal interrupting their flow).
@@ -256,15 +281,17 @@ class _PlaybackPageMixin:
             self._pw_status_label.setWordWrap(True)
             self._pw_status_label.setStyleSheet(f"color: {TEXT_DIM}; {type_qss(TYPE_CAPTION)}")
             self._pw_status_label.setVisible(False)
-            v.addWidget(self._pw_status_label)
+            pw_v.addWidget(self._pw_status_label)
+            v.addWidget(self._pw_box)
+            self._pw_box.setVisible(bool(self.s.bit_perfect_mode))
             self._refresh_pipewire_button_label()
 
-        # ── Audio ─────────────────────────────────────────────────────
+        # ── Quality ────────────────────────────────────────────────────
         # Quality (transcode tier) + Normalization (ReplayGain mode)
         # belong together: both decide what the SOURCE stream looks like
         # before it hits the decoder. Header gives the page a consistent
         # rhythm with the Crossfade / Equalizer blocks below.
-        v.addWidget(self._section_header(QCoreApplication.translate("SettingsDialog", "AUDIO")))
+        v.addWidget(self._section_header(QCoreApplication.translate("SettingsDialog", "QUALITY")))
 
         # Single shared form so Quality and Normalization labels +
         # combo boxes column-align cleanly.
@@ -385,9 +412,6 @@ class _PlaybackPageMixin:
         # and a tighter sibling gap made it sit on top of whatever
         # is above. The form section above already has the default
         # 10 px from the page-level setSpacing.
-        v.addSpacing(8)
-        v.addWidget(self._build_eq_section())
-
         # ── Media keys / OS integration ───────────────────────────────
         # Toggle whether jellytoast registers with the desktop's media
         # controls (MPRIS widget + media keys on Linux; SMTC flyout +
@@ -424,6 +448,10 @@ class _PlaybackPageMixin:
         )
         mk_row.addStretch(1)
         v.addLayout(mk_row)
+
+        # EQ last — the heaviest block anchors the bottom of the page.
+        v.addSpacing(8)
+        v.addWidget(self._build_eq_section())
 
         v.addStretch(1)
         # Initial gating pass — if bit_perfect_mode was persisted as on,
@@ -695,6 +723,8 @@ class _PlaybackPageMixin:
         user re-enables them explicitly. See
         ``docs/research/bit_perfect_playback.md`` §7 (T2)."""
         self.s.bit_perfect_mode = bool(on)
+        if hasattr(self, "_pw_box"):
+            self._pw_box.setVisible(bool(on))
         bus = PlayerBus.get()
         if on:
             # Volume → 100. set_volume's own bit-perfect guard would
@@ -849,6 +879,9 @@ class _PlaybackPageMixin:
         exclusive to actually apply, so enabling the checkbox on a
         transcoded tier would just be a flag that does nothing."""
         on = bool(self.s.bit_perfect_mode)
+        note = getattr(self, "_bp_lock_note", None)
+        if note is not None:
+            note.setVisible(on)
         # ``_quality_combo`` is included alongside the DSP gates: the
         # bit-perfect contract requires ``audio_quality=="original"``
         # so a transcoded tier silently breaks it. Greying the combo

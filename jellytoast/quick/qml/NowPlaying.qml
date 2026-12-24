@@ -20,12 +20,29 @@ Rectangle {
 
     Behavior on y {
         enabled: !drag.active
-        NumberAnimation { duration: 260; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: theme.phone ? theme.slow : 260; easing.type: Easing.OutCubic }
     }
 
     function open() { dragOffset = 0; shown = true }
     function close() { shown = false; dragOffset = 0 }
     function toggleSurface(s) { surface = surface === s ? "cover" : s }
+    // The terminal layout (a separate file) reaches the sheets through these.
+    function openSleep() { sleepSheet.open() }
+    function openMore() { npSheet.open() }
+
+    // The phone: the song's own actions, in the bar under it.
+    readonly property var barActions: [
+        { name: "termNpFavorite", icon: player.favorite ? "favorite_filled" : "favorite_outline",
+          text: player.favorite ? qsTr("Remove from favorites") : qsTr("Add to favorites"),
+          current: player.favorite, enabled: !player.live && player.hasTrack, run: () => player.toggleFavorite() },
+        { name: "termNpLyr", icon: "lyrics", text: qsTr("Lyrics"), current: np.surface === "lyrics",
+          run: () => np.toggleSurface("lyrics") },
+        { name: "termNpQueue", icon: "queue", text: qsTr("Queue"), current: np.surface === "queue",
+          run: () => np.toggleSurface("queue") }
+    ].concat(!cast.available ? [] : [
+        { name: "termNpCast", icon: "cast", phoneIcon: cast.active !== "" ? "cast_on" : "cast", text: qsTr("Play on…"),
+          current: cast.active !== "", run: () => np.openCast() }
+    ])
 
     // Swallow taps so nothing underneath reacts.
     MouseArea { anchors.fill: parent }
@@ -63,7 +80,21 @@ Rectangle {
     // queue / lyrics squeezed under the header (QA 2026-10-27).
     readonly property bool landscape: width > height
 
-    GridLayout {
+    // The terminal look's layout (PLAN.md §1); the classic grid below is
+    // never built then, so its 1024 px cover isn't decoded for nothing.
+    Loader {
+        objectName: "termNp"
+        anchors.fill: parent
+        active: theme.terminal
+        visible: active
+        sourceComponent: TerminalNowPlaying { host: np }
+    }
+
+    Loader {
+    anchors.fill: parent
+    active: !theme.terminal
+    visible: active
+    sourceComponent: GridLayout {
         anchors.fill: parent
         anchors.leftMargin: np.side
         anchors.rightMargin: np.side
@@ -97,7 +128,7 @@ Rectangle {
                     horizontalAlignment: Text.AlignHCenter
                     text: player.source ? qsTr("PLAYING FROM") : ""
                     color: theme.textDim
-                    font.pixelSize: 10
+                    font.pixelSize: theme.px(10)
                     font.letterSpacing: 1.2
                 }
                 Label {
@@ -106,7 +137,7 @@ Rectangle {
                     text: player.source
                     color: theme.text
                     elide: Text.ElideRight
-                    font.pixelSize: 13
+                    font.pixelSize: theme.px(13)
                     font.weight: Font.Medium
                 }
             }
@@ -166,7 +197,7 @@ Rectangle {
                 text: qsTr("Playing on %1").arg(cast.active)
                 color: theme.accent
                 elide: Text.ElideRight
-                font.pixelSize: 13
+                font.pixelSize: theme.px(13)
                 font.weight: Font.DemiBold
             }
             // × — stop casting right here; the music comes back to the phone
@@ -271,7 +302,7 @@ Rectangle {
                     text: player.title
                     color: theme.text
                     elide: Text.ElideRight
-                    font.pixelSize: 20
+                    font.pixelSize: theme.px(20)
                     font.weight: Font.DemiBold
                 }
                 Label {
@@ -280,7 +311,7 @@ Rectangle {
                     text: player.artist
                     color: theme.textDim
                     elide: Text.ElideRight
-                    font.pixelSize: 15
+                    font.pixelSize: theme.px(15)
                 }
             }
             Item { Layout.preferredWidth: 48 }
@@ -297,7 +328,7 @@ Rectangle {
             text: player.formatLine
             color: theme.textDim
             elide: Text.ElideRight
-            font.pixelSize: 12
+            font.pixelSize: theme.px(12)
         }
 
         // Live radio has nothing to seek: a LIVE badge in the bar's place
@@ -316,14 +347,14 @@ Rectangle {
                 height: 26
                 radius: 13
                 color: "transparent"
-                border.width: 1
+                border.width: theme.border
                 border.color: theme.accent
                 Label {
                     id: liveLabel
                     anchors.centerIn: parent
                     text: "● " + qsTr("LIVE")
                     color: theme.accent
-                    font.pixelSize: 12
+                    font.pixelSize: theme.px(12)
                     font.weight: Font.Bold
                     font.letterSpacing: 1
                 }
@@ -436,7 +467,7 @@ Rectangle {
                                   ? Math.floor(player.sleepLeft / 60) + ":" + ("0" + player.sleepLeft % 60).slice(-2)
                                   : qsTr("end of song")
                             color: theme.accent
-                            font.pixelSize: 13
+                            font.pixelSize: theme.px(13)
                             font.features: { "tnum": 1 }
                         }
                     }
@@ -458,6 +489,7 @@ Rectangle {
             Layout.fillHeight: true
         }
     }
+    }  // classic layout Loader
 
     // 🌙 — stop playing after a while, like the other menus here: a sheet.
     Sheet {
@@ -482,7 +514,7 @@ Rectangle {
         SheetRow {
             iconName: "stop"
             text: qsTr("Turn off timer")
-            visible: sleepBtn.on
+            visible: player.sleepLeft >= 0  // (not the classic button's id: it may not exist)
             onClicked: { sleepSheet.close(); player.cancelSleep() }
         }
     }
@@ -493,12 +525,12 @@ Rectangle {
         objectName: "npSheet"
         Row {
             width: parent.width
-            height: 64
+            height: theme.terminal ? 76 : 64
             spacing: 14
             Cover {
                 width: 56; height: 56
                 anchors.verticalCenter: parent.verticalCenter
-                radius: 8
+                radius: theme.terminal ? 0 : 8
                 pixels: 168
                 source: player.cover
             }
@@ -511,22 +543,52 @@ Rectangle {
                     text: player.title
                     color: theme.text
                     elide: Text.ElideRight
-                    font.pixelSize: 17
-                    font.weight: Font.DemiBold
+                    font.pixelSize: theme.phone ? theme.sizeHeading : theme.px(17)
+                    font.weight: theme.phone ? Font.Medium : Font.DemiBold
                 }
                 Label {
                     width: parent.width
                     text: player.artist
                     color: theme.textDim
                     elide: Text.ElideRight
-                    font.pixelSize: 13
+                    font.pixelSize: theme.px(13)
                 }
             }
         }
-        Rectangle { width: parent.width; height: 1; color: theme.textFaint; opacity: 0.4 }
+        Rectangle { width: parent.width; height: 1; color: theme.textFaint; opacity: 0.4; visible: !theme.terminal }
+        SheetLine { }
+        // Terminal look: the player's own toggles live here (its screen keeps
+        // only ♥ and the queue).
+        SheetRow {
+            objectName: "npCastRow"
+            visible: theme.terminal && !theme.phone && cast.available  // the phone: in its bar
+            iconName: "cast"
+            tint: cast.active !== "" ? theme.accent : theme.text
+            text: cast.active !== "" ? qsTr("Playing on %1").arg(cast.active) : qsTr("Play on…")
+            onClicked: { npSheet.close(); np.openCast() }
+        }
+        SheetRow {
+            objectName: "npSleepRow"
+            visible: theme.terminal
+            iconName: "moon"
+            tint: player.sleepLeft >= 0 ? theme.accent : theme.text
+            text: player.sleepLeft > 0
+                  ? qsTr("Sleep timer · %1").arg(Math.floor(player.sleepLeft / 60) + ":" + ("0" + player.sleepLeft % 60).slice(-2))
+                  : player.sleepLeft === 0 ? qsTr("Sleep timer · after this song") : qsTr("Sleep timer")
+            onClicked: { npSheet.close(); np.openSleep() }
+        }
+        SheetRow {
+            objectName: "npLyricsRow"
+            visible: theme.terminal && !theme.phone
+            iconName: "lyrics"
+            tint: np.surface === "lyrics" ? theme.accent : theme.text
+            text: np.surface === "lyrics" ? qsTr("Hide lyrics") : qsTr("Show lyrics")
+            onClicked: { npSheet.close(); np.toggleSurface("lyrics") }
+        }
         SheetRow {
             objectName: "npAddToPlaylist"
             iconName: "list"
+            phoneIcon: "add"
             text: qsTr("Add to playlist…")
             visible: playlists.available && player.itemId !== ""
             onClicked: {
@@ -549,6 +611,7 @@ Rectangle {
         SheetRow {
             objectName: "npGoToAlbum"
             iconName: "grid"
+            phoneIcon: "album"
             text: qsTr("Go to album")
             visible: player.albumId !== ""
             onClicked: {

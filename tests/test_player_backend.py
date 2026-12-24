@@ -219,6 +219,27 @@ class TestOnPausedGate:
         assert resumes == []
         assert pauses == []
 
+    def test_boot_fire_leaves_a_restored_track_paused(self, controller):
+        """Nothing loaded, nothing played yet: the observer's first fire
+        (pause=False) must not turn the restored, paused track into a
+        playing one — the phone then hid the app on close instead of
+        quitting."""
+        controller._mpv.path = None
+        np = NowPlaying(item_id="t1", is_paused=True)
+        set_now_playing(np)
+        controller._on_paused(False)
+        assert np.is_paused is True
+
+    def test_no_path_mid_load_still_follows_mpv(self, controller):
+        controller._mpv.path = None
+        np = NowPlaying(item_id="t1", is_paused=False)
+        set_now_playing(np)
+        controller._begin_play_session(np)
+        controller._on_paused(True)
+        assert np.is_paused is True
+        controller._on_paused(False)
+        assert np.is_paused is False
+
     def test_with_path_emits_resumed(self, controller):
         controller._mpv.path = "stream://x"
         resumes = _capture(controller.bus.playback_resumed)
@@ -698,18 +719,18 @@ class TestPlaybackStartedPauseFlag:
 # Offline mode's contract is "leave the network alone", and the 0.2.0 Windows
 # QA crash showed the fire-and-forget play-state reports still hitting the
 # server mid-track-transition while offline (jellytoast-ops docs/qa-archive/WINDOWS_TEST_FINDINGS_0.2.0.md).
-# These pin: no run_async dispatch when offline; session bookkeeping unaffected.
+# These pin: no dispatch when offline; session bookkeeping unaffected.
 
 
 class TestOfflineSuppressesReporting:
     @pytest.fixture
     def dispatches(self, monkeypatch):
-        """Record run_async dispatches from player_backend; never run them."""
+        """Record run_in_order dispatches from player_backend; never run them."""
         import jellytoast.player_backend as backend_mod
 
         calls = []
         monkeypatch.setattr(
-            backend_mod, "run_async", lambda *a, **k: calls.append((a, k))
+            backend_mod, "run_in_order", lambda *a, **k: calls.append((a, k))
         )
         return calls
 
@@ -758,3 +779,88 @@ class TestOfflineSuppressesReporting:
         controller._end_play_session_if_active()
         assert len(dispatches) == 1
         assert controller._session_item_id == ""
+
+
+# ── Playback reports reach the server in order ──────────────────────────────
+
+
+class _SlowServer:
+    """Notes each report when it is done; holds them while ``gate`` is shut."""
+
+    def __init__(self):
+        import threading
+
+        self.gate, self.done = threading.Event(), []
+        self.gate.set()
+
+    def _note(self, what, item_id):
+        self.gate.wait(5)
+        self.done.append((what, item_id))
+
+    def report_playback_start(self, item_id, *_a, **_k):
+        self._note("start", item_id)
+
+    def report_playback_progress(self, item_id, *_a, **_k):
+        self._note("progress", item_id)
+
+    def report_playback_stopped(self, item_id, *_a, **_k):
+        self._note("stop", item_id)
+
+
+def _reporter(monkeypatch):
+    from types import SimpleNamespace
+
+    import jellytoast.player_backend as pb
+
+    np = SimpleNamespace(item_id="", position_ticks=0, duration_ticks=0, is_paused=False)
+    monkeypatch.setattr(pb, "get_now_playing", lambda: np)
+    ctrl = pb.MpvController.__new__(pb.MpvController)
+    server = _SlowServer()
+    monkeypatch.setattr(pb.MpvController, "api", server, raising=False)
+    ctrl._offline_suppresses_reporting = lambda: False
+    ctrl._schedule_audio_health_check = lambda: None
+    ctrl._session_item_id = ctrl._session_id = ""
+
+    def play(item_id):
+        np.item_id = item_id
+        ctrl._begin_play_session(np)
+        ctrl._report_session_start(np)
+        ctrl._report_progress()
+
+    def settle():
+        import threading
+
+        from jellytoast.async_io import run_in_order
+
+        end = threading.Event()
+        run_in_order(end.set)
+        assert end.wait(5)
+
+    return ctrl, server, play, settle
+
+
+def test_reports_arrive_in_the_order_they_were_made(qapp, monkeypatch):
+    ctrl, server, play, settle = _reporter(monkeypatch)
+    play("a")
+    settle()
+    play("b")
+    settle()
+    ctrl._end_play_session_if_active()
+    settle()
+    assert server.done == [
+        ("start", "a"), ("progress", "a"), ("stop", "a"),
+        ("start", "b"), ("progress", "b"), ("stop", "b"),
+    ]  # fmt: skip
+
+
+def test_a_slow_server_gets_no_backlog_of_progress(qapp, monkeypatch):
+    # Every start and stop still counts; only outdated positions are dropped.
+    ctrl, server, play, settle = _reporter(monkeypatch)
+    server.gate.clear()
+    play("a")
+    for _ in range(10):
+        ctrl._report_progress()
+    play("b")
+    server.gate.set()
+    settle()
+    assert server.done == [("start", "a"), ("stop", "a"), ("start", "b"), ("progress", "b")]

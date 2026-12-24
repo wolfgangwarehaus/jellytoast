@@ -150,6 +150,17 @@ class Settings:
         self._s.setValue("server/subsonic_auth_mode_plain", bool(v))
 
     @property
+    def subsonic_auth_mode_api_key(self) -> bool:
+        """True when the stored Subsonic secret is an OpenSubsonic API key
+        (Navidrome 0.65+), sent as ``apiKey=`` with no username, rather
+        than a password. Persisted so a relaunch keeps using key auth."""
+        return self._s.value("server/subsonic_auth_mode_api_key", False, type=bool)
+
+    @subsonic_auth_mode_api_key.setter
+    def subsonic_auth_mode_api_key(self, v: bool):
+        self._s.setValue("server/subsonic_auth_mode_api_key", bool(v))
+
+    @property
     def server_url(self) -> str:
         return self._s.value("server/url", "", type=str)
 
@@ -2241,6 +2252,60 @@ class Settings:
     @font_family.setter
     def font_family(self, v: str):
         self._s.setValue("ui/font_family", (v or "").strip())
+
+    @property
+    def block_layout(self) -> dict:
+        # The terminal look's blocks (docs/redesign/PLAN.md §5 phase 3):
+        # {"nav": {"state": "docked" | "floating" | "hidden", "geom": [x, y, w, h]}, …}.
+        # Unknown blocks are ignored by the reader; missing ones are docked.
+        raw = self._s.value("ui/block_layout", "", type=str)
+        if not raw:
+            return {}
+        try:
+            v = json.loads(raw)
+        except (TypeError, ValueError):
+            return {}
+        return v if isinstance(v, dict) else {}
+
+    @block_layout.setter
+    def block_layout(self, v: dict):
+        self._s.setValue("ui/block_layout", json.dumps(v or {}))
+
+    @property
+    def look(self) -> str:
+        # "classic", "terminal" or "system" (docs/redesign/PLAN.md). Read at boot by
+        # jellytoast.look, so a change applies on the next start.
+        from jellytoast.look import DEFAULT, KEYS
+
+        v = self._s.value("ui/look", DEFAULT, type=str)
+        return v if v in KEYS else DEFAULT
+
+    @look.setter
+    def look(self, v: str):
+        from jellytoast.look import DEFAULT, KEYS
+
+        self._s.setValue("ui/look", v if v in KEYS else DEFAULT)
+
+    @property
+    def ascii_art(self) -> str:
+        # Album art drawn in characters (jellytoast.ascii_art): "" for the
+        # real covers, else one of its style names. JT_ASCII_ART overrides.
+        return self._s.value("ui/ascii_art", "", type=str) or ""
+
+    @ascii_art.setter
+    def ascii_art(self, v: str):
+        self._s.setValue("ui/ascii_art", v or "")
+
+    @property
+    def np_blocks(self) -> str:
+        # The phone's Now Playing blocks: where "up next" sits relative to the
+        # player — "below" (default), "above", or "hidden".
+        v = self._s.value("ui/np_blocks", "below", type=str)
+        return v if v in ("below", "above", "hidden") else "below"
+
+    @np_blocks.setter
+    def np_blocks(self, v: str):
+        self._s.setValue("ui/np_blocks", v if v in ("below", "above", "hidden") else "below")
 
     # ── Queue persistence ───────────────────────────────────────────────────
     def save_queue(self, queue: "Queue"):

@@ -12,40 +12,71 @@ developer-facing history lives in [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
      should stand alone: the Store "What's new" shows just the title (+ first
      sentence in --detail mode). -->
 
-- **No more KDE Wallet prompts on phones.** On Plasma Mobile and Phosh,
-  jellytoast keeps your sign-in in its own encrypted settings instead of
-  the wallet, which asked for its password on every launch.
-- **Tapping the icon brings jellytoast back.** On a phone, opening it again
-  from the home screen now shows the app that's already running, straight
-  away, instead of spinning and dropping you back on the home screen.
-- **Faster start on phones.** The phone interface no longer loads the
-  desktop window, the player and the cast code before it can draw: the
-  screen comes up first and the rest starts behind it: on a OnePlus 6T,
-  1.8 s to the first screen instead of about 5. It also uses far less
-  memory after a long browse (artwork the app had let go of was being kept
-  by the system allocator), sleeps properly between events instead of
-  waking five times a second, repaints the progress bars only when they
-  visibly move, and the frosted glass no longer costs extra while
-  scrolling.
-- **Tap an album's artist to open them.** On the album page the artist's name
-  is a link to their page, on phones and the desktop; Back returns to the
-  album.
-- **Tapping the mini player no longer plays the song behind it.** A tap on the
-  bar, or on the empty part of the top bar, used to reach the track
-  underneath it too.
-- **Easier to stop casting on phones.** The mini player shows which speaker
-  you're casting to, with a cast button, and the "Playing on…" pill in Now
-  Playing has an × that stops it in one tap. The speaker list closes with
-  an × now, so scrolling it can't close it by accident.
-- **Lock screen shows your last song after a restart.** On Linux it comes
-  back paused where you left off, instead of looking stopped.
+- **A new look: Terminal.** Monospace type, square boxes that fit together,
+  and buttons and meters drawn in characters. You get it when you update.
+  Prefer the old one? Settings → Display → Look → Classic, then restart.
+- **Arrange the window your way.** In the Terminal look, right-click a block
+  to hide it, move it or pop it out into its own window. Right-click the top
+  bar for presets: Everything, Just music or Rice.
+- **Autumn, a new theme.** Coffee brown, cream and rust, with a light twin
+  called Paper. It works in both looks.
+- **Album art in characters.** Six styles, drawn in your theme's colours,
+  under Settings → Display → Album art.
+- **Get around from the keyboard.** In the Terminal look, press `g` and then
+  a letter: `g a` for Albums, `g s` for Songs, `g h` for Home. `/` searches.
+- **Sign in with an API key.** On Navidrome 0.65 or newer, paste one where
+  your password goes.
+- **Tap an album's artist to open their page.** Back brings you to the album
+  again.
 - **Group casts hand the speakers their volume back.** Stopping a cast to a
-  speaker group now puts each speaker back to its own level, even for
-  groups you haven't set a balance for.
-- **Phone interface polish.** The sleep timer is a proper sheet like the
-  other menus, the queue sits on the album's colours, playlist names keep
-  their endings, artists are round in search, Settings lines up, and a dark
-  band above menus and the mini player is gone.
+  speaker group puts each speaker back to its own level.
+- **A steadier visualizer.** It keeps moving when the song changes.
+- **Your last song on the lock screen.** On Linux it comes back paused where
+  you left off after a restart, instead of looking stopped.
+- **Much faster on Linux phones.** On a OnePlus 6T the first screen is up in
+  1.8 seconds instead of about 5. Scrolling and Now Playing take around half
+  the work they did, and jellytoast uses less memory.
+- **Everything in thumb reach on Linux phones.** In the Terminal look, search,
+  menus and buttons sit at the bottom, and Now Playing has a visualizer and
+  lyrics under the art.
+- **Matches your phone's theme.** With a Sizzlin Fajita theme on Plasma
+  Mobile, jellytoast takes its colours, shapes and font, and changes along
+  with it. Turn the phone on its side and the list stays next to what you
+  open.
+- **No more KDE Wallet prompts on phones.** On Plasma Mobile and Phosh,
+  jellytoast keeps your sign-in in its own encrypted settings.
+- **No more crash at startup on Windows.** Now and then jellytoast closed again
+  right after opening. The culprit was its own crash logger.
+- **Tapping the icon brings jellytoast back.** On a Linux phone, opening it
+  again shows the app that's already running, straight away.
+- **Easier to stop casting on Linux phones.** The mini player shows where
+  you're casting to, and one tap on the × in Now Playing stops it.
+- **The right albums in the right spots.** After going back from an album,
+  some spots in the grid could show the wrong one on Linux phones.
+- **Taps and Back do what you'd expect on Linux phones.** A tap on the mini
+  player no longer plays the song behind it, and Back closes an open menu
+  first.
+- **Clearer when your server can't be reached.** On Linux phones, pages say so
+  and offer to try again instead of looking empty.
+- **Songs in the right order on Jellyfin.** Sorted by title they really are
+  now. Before, every album's first track came first.
+- **Favorites stick on Jellyfin.** Marking a song while it played was
+  forgotten a few seconds later. Going back to a song shows its heart
+  right too.
+- **Jellyfin counts every play.** Before, it could miss about half of them.
+- **The equalizer's grid shows on dark themes.** Its lines and numbers were
+  black on black.
+- **Albums with several discs show which is which.** On Linux phones each
+  disc now has its own heading.
+- **The sign-in page stays readable.** Its text follows a switch between dark
+  and light, and in a short window it scrolls instead of squashing the fields.
+- **The Mac app opens again.** Since 0.2.3 the download from GitHub could stop
+  at "jellytoast requires libmpv" and close.
+- **The AppImage starts on bare-bones Linux setups.** It no longer needs a
+  few small Wayland files from your system.
+- **The new screens are in Spanish too.**
+- **The Mac App Store version needs macOS 15 now.** The download from GitHub
+  already did.
 
 ## [0.2.5] — 2026-10-28
 

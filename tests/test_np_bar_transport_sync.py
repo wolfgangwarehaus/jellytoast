@@ -3,7 +3,6 @@ external repeat_changed/shuffle_changed (queue restore, MPRIS) — not just loca
 clicks — and without re-emitting (the shuffle button uses `toggled`, so a naive
 setChecked would loop)."""
 
-import jellytoast.now_playing_bar as npb
 from jellytoast.now_playing_bar import NowPlayingBar
 
 
@@ -22,13 +21,21 @@ class _FakeBtn:
     def setIcon(self, ic):
         self.icons.append(ic)
 
+    def setProperty(self, _name, _value):  # kit.stamp tags the icon name
+        pass
+
     def blockSignals(self, b):
         self.block_calls.append(bool(b))
 
 
 def _bar(monkeypatch):
-    monkeypatch.setattr(npb, "icon", lambda name: ("icon", name))
-    monkeypatch.setattr(npb, "accent_icon", lambda name: ("accent", name))
+    # Icons go through kit.stamp (one path for icon-or-glyph), which reads
+    # jellytoast.icons; the classic look is what this test exercises.
+    from jellytoast import icons
+
+    monkeypatch.setenv("JT_LOOK", "classic")
+    monkeypatch.setattr(icons, "icon", lambda name, *a, **k: ("icon", name))
+    monkeypatch.setattr(icons, "accent_icon", lambda name, *a, **k: ("accent", name))
     bar = NowPlayingBar.__new__(NowPlayingBar)
     bar._repeat_state = "off"
     bar.repeat_btn = _FakeBtn()

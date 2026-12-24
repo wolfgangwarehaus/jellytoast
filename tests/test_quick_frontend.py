@@ -374,3 +374,26 @@ def test_core_starts_once_after_the_first_frame(qapp):
         if ran:
             break
     assert ran == [threading.main_thread().name]
+
+
+def test_covers_landing_together_are_announced_once(qapp):
+    """Tiles hear landed covers as one list per frame (readyMany), not one
+    signal per cover each — every waiting tile checks every announcement."""
+    import time
+
+    from PySide6.QtGui import QPixmap
+
+    from jellytoast.quick.covers import Covers
+
+    c = Covers()
+    batches, singles = [], []
+    c.readyMany.connect(batches.append)
+    c.ready.connect(singles.append)
+    for k in ("a/64", "b/64", "c/64"):
+        c._landed(k, QPixmap(8, 8))
+    assert singles == ["a/64", "b/64", "c/64"]  # the per-key signal stays
+    deadline = time.monotonic() + 1.0
+    while not batches and time.monotonic() < deadline:
+        qapp.processEvents()
+        time.sleep(0.005)
+    assert batches == [["a/64", "b/64", "c/64"]]

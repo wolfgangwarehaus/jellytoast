@@ -27,6 +27,7 @@ files mixin strings under the mixin's name, so they'd never translate.
 
 from __future__ import annotations
 
+import shiboken6
 from PySide6.QtCore import QCoreApplication, QEvent, QPoint, QSize, Qt, QTimer
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
@@ -261,18 +262,38 @@ class _PhonePlayerMixin:
         for more in (self._phone_more, self._phone_h_more):
             more.clicked.connect(lambda _c=False, b=more: self._phone_more_menu(b))
 
+        # Bus hookups that are lambdas have no receiver, so Qt never drops
+        # them when this page goes: a destroyed page kept answering every
+        # later cast / stream-info change through freed widgets (2026-12-08,
+        # "QLabel already deleted" in the cast tests). Drop them with the pane.
+        hooks: list = []
+
+        def on_bus(sig, fn) -> None:
+            sig.connect(fn)
+            hooks.append((sig, fn))
+
+        def _unhook(*_a, hooks=hooks) -> None:
+            for sig, fn in hooks:
+                try:
+                    sig.disconnect(fn)
+                except (RuntimeError, TypeError):
+                    pass
+            hooks.clear()
+
+        pane.destroyed.connect(_unhook)
+
         bus.position_updated.connect(self._phone_on_position)
-        bus.duration_set.connect(lambda _ms: self._phone_on_position(get_now_playing().position))
+        on_bus(bus.duration_set, lambda _ms: self._phone_on_position(get_now_playing().position))
         bus.playback_started.connect(self._phone_on_started)
         bus.playback_restored.connect(self._phone_on_restored)
-        bus.playback_paused.connect(lambda: self._phone_set_playing(False))
-        bus.playback_resumed.connect(lambda: self._phone_set_playing(True))
+        on_bus(bus.playback_paused, lambda: self._phone_set_playing(False))
+        on_bus(bus.playback_resumed, lambda: self._phone_set_playing(True))
         bus.playback_stopped.connect(self._phone_on_stopped)
-        bus.favorite_toggled.connect(lambda *_a: self._phone_refresh_heart())
+        on_bus(bus.favorite_toggled, lambda *_a: self._phone_refresh_heart())
         # The bar formats the "Streaming · FLAC · 1726 kbps" line; mirror it
         # once it has handled the update.
         for sig in (bus.streaming_info_updated, bus.cast_started, bus.cast_stopped):
-            sig.connect(lambda *_a: QTimer.singleShot(0, self._phone_refresh_info))
+            on_bus(sig, lambda *_a: QTimer.singleShot(0, self._phone_refresh_info))
         for sig in (
             bus.shuffle_changed,
             bus.repeat_changed,
@@ -282,7 +303,7 @@ class _PhonePlayerMixin:
             bus.cast_started,
             bus.cast_stopped,
         ):
-            sig.connect(lambda *_a: self._phone_refresh_toggles())
+            on_bus(sig, lambda *_a: self._phone_refresh_toggles())
 
         self._phone_restyle()
         pane.hide()
@@ -425,6 +446,10 @@ class _PhonePlayerMixin:
     def _phone_toggle_qss(active: bool) -> str:
         if not active:
             return button_qss(BTN_ICON)
+        from jellytoast import look
+
+        if look.terminal():
+            return f"QPushButton {{ background: transparent; border: none; color: {_u.ACCENT}; }}"
         return (
             f"QPushButton {{ background: {_u.ink_alpha(0.14)}; border: none; "
             f"border-radius: 22px; }}"
@@ -516,6 +541,8 @@ class _PhonePlayerMixin:
 
     def _phone_refresh_info(self) -> None:
         bar = getattr(self, "_transport_bar", None)
+        if bar is not None and not shiboken6.isValid(bar):
+            bar = None  # the bar went first (a window closing)
         self._phone_info_full = bar.streaming_info.text() if bar is not None else ""
         self._phone_elide_info()
 
@@ -528,7 +555,7 @@ class _PhonePlayerMixin:
 
     def _phone_refresh_toggles(self) -> None:
         bar = getattr(self, "_transport_bar", None)
-        if bar is None or not self._phone_built:
+        if bar is None or not self._phone_built or not shiboken6.isValid(bar):
             return
         on = bar.shuffle_btn.isChecked()
         self._phone_shuffle.setIcon(accent_icon("shuffle") if on else icon("shuffle"))

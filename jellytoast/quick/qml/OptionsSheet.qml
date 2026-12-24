@@ -1,6 +1,8 @@
 // The ⋮ sheet, as a short settings-style list: each row shows its current
 // value; Library and Sort by expand in place (one at a time) to pick, View
 // is a two-icon toggle, then Shuffle all / Settings.
+// Terminal look: one box cut into cells, View as `[grd] lst` (the
+// brackets mark the one that's on), sort direction as `asc` / `desc`.
 import QtQuick
 import QtQuick.Controls
 
@@ -12,6 +14,8 @@ Sheet {
     readonly property bool artists: lib !== null && lib.kind === "artist"
     // Which grid / list setting the View toggle drives.
     readonly property bool listView: artists ? prefs.artistViewMode === "list" : prefs.viewMode === "list"
+    property bool viewFixed: false  // the page shows as a list whatever is picked here
+    readonly property bool viewRow: (albumGrid || artists) && !viewFixed
     function setView(mode) { artists ? prefs.setArtistViewMode(mode) : prefs.setViewMode(mode) }
     property string expanded: ""  // "" | "libraries" | "sort"
     signal openSettings()
@@ -47,7 +51,7 @@ Sheet {
 
     function libraryValue() {
         if (libraries.allSelected)
-            return qsTr("All")
+            return theme.phone ? qsTr("all") : qsTr("All")
         var on = libraries.items.filter(l => l.checked).map(l => l.name)
         return on.length <= 2 ? on.join(", ") : qsTr("%1 libraries").arg(on.length)
     }
@@ -65,19 +69,23 @@ Sheet {
         property string value
         property bool open: false
         width: parent ? parent.width : 300
-        height: visible ? 52 : 0
+        height: visible ? (theme.phone ? theme.pitch : 52) : 0
         focusPolicy: Qt.NoFocus
         hoverEnabled: false
-        leftPadding: 4
-        rightPadding: 4
-        background: Rectangle { radius: 10; color: theme.text; opacity: vrow.pressed ? 0.08 : 0 }
+        leftPadding: theme.phone ? 0 : 4
+        rightPadding: theme.phone ? 0 : 4
+        // The cell's divider; an open row's choices close the cell instead.
+        property bool divided: !open
+        SheetLine { anchors.bottom: parent.bottom; visible: theme.terminal && vrow.divided }
+        background: Rectangle { radius: theme.radius; color: theme.phone ? theme.raised : theme.text; opacity: vrow.pressed ? (theme.phone ? 1 : 0.08) : 0 }
         contentItem: Item {
             Label {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
                 text: vrow.label
                 color: theme.text
-                font.pixelSize: 16
+                font.pixelSize: theme.terminal ? theme.sizeBody : theme.px(16)
+                font.capitalization: theme.terminal ? Font.AllLowercase : Font.MixedCase
             }
             Row {
                 anchors.right: parent.right
@@ -87,16 +95,18 @@ Sheet {
                     anchors.verticalCenter: parent.verticalCenter
                     text: vrow.value
                     color: theme.textDim
-                    font.pixelSize: 15
+                    font.pixelSize: theme.terminal ? theme.sizeBody : theme.px(15)
                     elide: Text.ElideRight
                     width: Math.min(implicitWidth, vrow.width * 0.5)
                 }
                 Icon {
                     anchors.verticalCenter: parent.verticalCenter
-                    name: "chevron_down"
+                    visible: !theme.phone || vrow.open
+                    name: theme.phone ? "expand" : "chevron_down"
                     size: 18
                     tint: theme.textDim
-                    rotation: vrow.open ? 180 : 0
+                    // Glyphs don't turn over: the look keeps its `v`.
+                    rotation: vrow.open && !theme.terminal ? 180 : 0
                     Behavior on rotation { NumberAnimation { duration: 150 } }
                 }
             }
@@ -107,21 +117,24 @@ Sheet {
     component ChoiceRow: ItemDelegate {
         id: crow
         property bool selected: false
+        property bool own: true
         width: parent ? parent.width : 300
-        height: 46
+        height: theme.phone ? theme.pitch : 46
         focusPolicy: Qt.NoFocus
         hoverEnabled: false
-        leftPadding: 20
-        rightPadding: 8
-        background: Rectangle { radius: 10; color: theme.text; opacity: crow.pressed ? 0.08 : 0 }
+        leftPadding: theme.phone ? 16 : 20
+        rightPadding: theme.phone ? 3 : 8
+        background: Rectangle { radius: theme.radius; color: theme.phone ? theme.raised : theme.text; opacity: crow.pressed ? (theme.phone ? 1 : 0.08) : 0 }
         contentItem: Item {
             Label {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
                 text: crow.text
+                // Sort names are the app's words; library names aren't.
+                font.capitalization: theme.terminal && crow.own ? Font.AllLowercase : Font.MixedCase
                 color: crow.selected ? theme.accent : theme.text
-                font.pixelSize: 15
-                font.weight: crow.selected ? Font.DemiBold : Font.Normal
+                font.pixelSize: theme.terminal ? theme.sizeBody : theme.px(15)
+                font.weight: crow.selected && !theme.terminal ? Font.DemiBold : Font.Normal
             }
             Icon {
                 anchors.right: parent.right
@@ -146,6 +159,7 @@ Sheet {
     Column {
         width: parent.width
         visible: libraries.multiple && sheet.expanded === "libraries"
+        bottomPadding: theme.terminal ? 4 : 0
         ChoiceRow {
             objectName: "libAll"
             text: qsTr("All libraries")
@@ -157,31 +171,38 @@ Sheet {
             ChoiceRow {
                 required property var modelData
                 text: modelData.name
+                own: false
                 selected: !libraries.allSelected && modelData.checked
                 onClicked: libraries.toggle(modelData.id)
             }
         }
     }
 
+    SheetLine { visible: theme.terminal && libraries.multiple && sheet.expanded === "libraries" }
+
     // ── Sort by (+ direction) ──
     Item {
         width: parent.width
-        height: sheet.albumGrid ? 52 : 0
+        height: sheet.albumGrid ? (theme.phone ? theme.pitch : 52) : 0
         visible: sheet.albumGrid
         ValueRow {
             objectName: "sortRow"
             anchors.left: parent.left
-            anchors.right: dirButton.left
+            anchors.right: theme.terminal ? parent.right : dirButton.left
+            anchors.rightMargin: theme.terminal ? 64 : 0
             label: qsTr("Sort by")
-            value: sheet.sortValue()
+            value: theme.terminal ? sheet.sortValue().toLowerCase() : sheet.sortValue()
             open: sheet.expanded === "sort"
+            divided: false
             onClicked: sheet.toggle("sort")
         }
+        SheetLine { anchors.bottom: parent.bottom; visible: theme.terminal && sheet.expanded !== "sort" }
         IconButton {
             id: dirButton
             objectName: "sortDirection"
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
+            visible: !theme.terminal
             iconName: "sort"
             tint: theme.accent
             // Flip the glyph for descending — A↓Z vs Z↓A at a glance.
@@ -189,10 +210,32 @@ Sheet {
             Behavior on rotation { NumberAnimation { duration: 150 } }
             onClicked: sheet.lib.setSort(sheet.lib.sortBy, !sheet.lib.sortDescending)
         }
+        // Terminal look: the direction in words (a glyph can't turn over).
+        AbstractButton {
+            objectName: theme.terminal ? "sortDirection" : "sortDirectionText"
+            visible: theme.terminal
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            width: theme.terminal ? Math.max(48, dirLabel.implicitWidth + 16) : 0
+            height: parent.height
+            focusPolicy: Qt.NoFocus
+            hoverEnabled: false
+            onClicked: sheet.lib.setSort(sheet.lib.sortBy, !sheet.lib.sortDescending)
+            contentItem: Label {
+                id: dirLabel
+                text: sheet.albumGrid && sheet.lib.sortDescending ? "desc" : "asc"
+                color: theme.accent
+                font.pixelSize: theme.sizeBody
+                horizontalAlignment: Text.AlignRight
+                verticalAlignment: Text.AlignVCenter
+            }
+            background: null
+        }
     }
     Column {
         width: parent.width
         visible: sheet.albumGrid && sheet.expanded === "sort"
+        bottomPadding: theme.terminal ? 4 : 0
         Repeater {
             model: sheet.sorts
             ChoiceRow {
@@ -207,27 +250,78 @@ Sheet {
         }
     }
 
+    SheetLine { visible: theme.terminal && sheet.albumGrid && sheet.expanded === "sort" }
+
     // ── View: grid / list ──
     Item {
         width: parent.width
-        height: sheet.albumGrid || sheet.artists ? 52 : 0
-        visible: sheet.albumGrid || sheet.artists
+        height: sheet.viewRow ? (theme.phone ? theme.pitch : 52) : 0
+        visible: sheet.viewRow
+        SheetLine { anchors.bottom: parent.bottom }
         Label {
             anchors.left: parent.left
-            anchors.leftMargin: 4
+            anchors.leftMargin: theme.phone ? 0 : 4
             anchors.verticalCenter: parent.verticalCenter
             text: qsTr("View")
             color: theme.text
-            font.pixelSize: 16
+            font.pixelSize: theme.terminal ? theme.sizeBody : theme.px(16)
+            font.capitalization: theme.terminal ? Font.AllLowercase : Font.MixedCase
+        }
+        // Terminal look: `[grd] lst` — the brackets sit on the one that's
+        // on (the other keeps spaces in their place, so nothing shifts).
+        Row {
+            visible: theme.terminal
+            anchors.right: parent.right
+            anchors.rightMargin: theme.phone ? -10 : 0  // the glyph, not its cell, at the edge
+            anchors.verticalCenter: parent.verticalCenter
+            // the phone: both glyphs, the one that's on in the accent
+            Repeater {
+                model: theme.phone ? [{ mode: "grid", icon: "grid" }, { mode: "list", icon: "list" }] : []
+                GlyphKey {
+                    required property var modelData
+                    objectName: "view_" + modelData.mode
+                    height: theme.pitch
+                    iconName: modelData.icon
+                    text: modelData.mode === "grid" ? qsTr("Grid") : qsTr("List")
+                    tint: theme.textDim
+                    current: sheet.listView === (modelData.mode === "list")
+                    onClicked: sheet.setView(modelData.mode)
+                }
+            }
+            Repeater {
+                model: theme.phone ? [] : [{ mode: "grid", icon: "grid" }, { mode: "list", icon: "list" }]
+                AbstractButton {
+                    id: tseg
+                    required property var modelData
+                    objectName: theme.terminal ? "view_" + modelData.mode : ""
+                    readonly property bool on: sheet.listView === (modelData.mode === "list")
+                    readonly property string word: theme.glyphs[modelData.icon] || modelData.mode
+                    width: Math.max(48, tsegLabel.implicitWidth + 8)
+                    height: 48
+                    focusPolicy: Qt.NoFocus
+                    hoverEnabled: false
+                    onClicked: sheet.setView(modelData.mode)
+                    background: null
+                    contentItem: Label {
+                        id: tsegLabel
+                        text: tseg.on ? "[" + tseg.word + "]" : " " + tseg.word + " "
+                        color: tseg.on ? theme.accent : theme.textDim
+                        font.pixelSize: theme.sizeBody
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                }
+            }
         }
         Rectangle {  // a two-icon segmented toggle
+            visible: !theme.terminal
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             width: 92
             height: 38
             radius: 19
             color: "transparent"
-            border.width: 1
+            border.width: theme.border
             border.color: theme.textFaint
             Row {
                 anchors.centerIn: parent
@@ -236,7 +330,7 @@ Sheet {
                     AbstractButton {
                         id: seg
                         required property var modelData
-                        objectName: "view_" + modelData.mode
+                        objectName: theme.terminal ? "" : "view_" + modelData.mode
                         readonly property bool on: sheet.listView === (modelData.mode === "list")
                         width: 44
                         height: 34
@@ -258,8 +352,8 @@ Sheet {
         }
     }
 
-    Item { width: 1; height: 4 }
-    Rectangle { width: parent.width; height: 1; color: theme.textFaint; opacity: 0.4 }
+    Item { width: 1; height: 4; visible: !theme.terminal }
+    Rectangle { width: parent.width; height: 1; color: theme.textFaint; opacity: 0.4; visible: !theme.terminal }
 
     SheetRow {
         objectName: "shuffleAllRow"

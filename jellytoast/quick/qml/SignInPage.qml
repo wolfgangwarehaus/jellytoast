@@ -26,20 +26,35 @@ Item {
         session.signIn(page.kind, server.text, user.text, pass.text)
     }
 
+    BlockFrame {
+        id: frame
+        objectName: "signInFrame"
+        insetTop: page.insetTop
+        insetBottom: page.insetBottom
+        title: qsTr("sign in")
+    }
+
     Flickable {
         flickDeceleration: theme.scrollDeceleration
         pressDelay: 100  // a scroll that starts at once never "presses" the item under it
         maximumFlickVelocity: theme.scrollMaxVelocity
         anchors.fill: parent
-        contentHeight: page.insetTop + form.implicitHeight + 48 + page.insetBottom
+        anchors.topMargin: frame.contentTop
+        anchors.bottomMargin: frame.contentBottom
+        anchors.leftMargin: frame.contentSide
+        anchors.rightMargin: frame.contentSide
+        // as wide as the page: unset, the content takes its widest row's width
+        // (the two server pills), and the form ran off a phone's right edge
+        contentWidth: width
+        contentHeight: frame.listTop + form.implicitHeight + 48 + frame.listBottom
         boundsBehavior: Flickable.DragAndOvershootBounds
         clip: true
 
         ColumnLayout {
             id: form
-            x: 24
-            y: 24 + page.insetTop
-            width: parent.width - 48
+            x: theme.phone ? theme.listInset : 24
+            y: 24 + frame.listTop
+            width: parent.width - 2 * x
             spacing: 14
 
             Label {
@@ -47,12 +62,15 @@ Item {
                 text: qsTr("Connect to your music server")
                 color: theme.text
                 wrapMode: Text.WordWrap
-                font.pixelSize: 22
+                visible: !theme.phone  // its header says where you are
+                font.pixelSize: theme.px(22)
                 font.weight: Font.DemiBold
             }
 
-            // Server type: two pills.
-            Row {
+            // Server type: two pills (the second under the first where a
+            // narrow screen has no room for both)
+            Flow {
+                Layout.fillWidth: true
                 spacing: 8
                 Repeater {
                     model: [{ k: "jellyfin", label: "Jellyfin" }, { k: "subsonic", label: qsTr("Navidrome / Subsonic") }]
@@ -60,7 +78,10 @@ Item {
                         required property var modelData
                         objectName: "kind_" + modelData.k
                         text: modelData.label
-                        filled: page.kind === modelData.k
+                        own: false  // server names keep their case
+                        // the phone: one filled button to a page, the one that signs in
+                        filled: page.kind === modelData.k && !theme.phone
+                        picked: page.kind === modelData.k
                         onClicked: page.kind = modelData.k
                     }
                 }
@@ -68,12 +89,17 @@ Item {
 
             component Field: TextField {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 48
+                Layout.preferredHeight: theme.phone ? 44 : 48
                 color: theme.text
-                placeholderTextColor: theme.textFaint
-                font.pixelSize: 16
+                placeholderTextColor: theme.terminal ? theme.textDim : theme.textFaint
+                font.pixelSize: theme.px(16)
                 leftPadding: 16
-                background: Rectangle { radius: 12; color: theme.surface }
+                background: Rectangle {
+                    radius: theme.phone ? theme.radiusBar : theme.terminal ? 0 : 12
+                    color: theme.phone && theme.layered ? theme.raised : theme.terminal ? theme.background : theme.surface
+                    border.width: theme.phone ? (parent.activeFocus ? 1 : theme.outline) : theme.terminal ? 1 : 0
+                    border.color: parent.activeFocus ? theme.accent : theme.line
+                }
             }
 
             Field {
@@ -103,9 +129,9 @@ Item {
                 Layout.fillWidth: true
                 visible: session.error !== ""
                 text: session.error
-                color: "#e57373"
+                color: theme.danger
                 wrapMode: Text.WordWrap
-                font.pixelSize: 14
+                font.pixelSize: theme.px(14)
             }
 
             PillButton {
@@ -147,7 +173,7 @@ Item {
                 Label {
                     Layout.alignment: Qt.AlignHCenter
                     color: theme.textDim
-                    font.pixelSize: 13
+                    font.pixelSize: theme.px(13)
                     text: qsTr("Waiting for approval…")
                 }
                 PillButton {
@@ -176,7 +202,7 @@ Item {
                 text: qsTr("The demo is a public server run by the Jellyfin / Navidrome projects.")
                 color: theme.textDim
                 wrapMode: Text.WordWrap
-                font.pixelSize: 12
+                font.pixelSize: theme.px(12)
             }
         }
     }

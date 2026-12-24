@@ -109,15 +109,26 @@ def heal_qt_plugin_path() -> str | None:
 
     Must be called before importing PySide6 / building QApplication.
     """
+    pyside_dir = _pyside_location()
     chosen = _choose_plugin_dir(
         platform=sys.platform,
         desktop=os.environ.get("XDG_CURRENT_DESKTOP", ""),
         disabled=os.environ.get("JT_NO_QT_PLUGIN_FIX") == "1",
-        pyside_dir=_pyside_location(),
+        pyside_dir=pyside_dir,
         existing_path=os.environ.get("QT_PLUGIN_PATH", ""),
         isdir=os.path.isdir,
     )
     if chosen:
         present = [p for p in os.environ.get("QT_PLUGIN_PATH", "").split(os.pathsep) if p]
-        os.environ["QT_PLUGIN_PATH"] = os.pathsep.join([*present, chosen])
+        # PySide6's own plugins go ahead of the system dir. Qt loads a plugin
+        # key (multimedia's "ffmpeg", an image format…) from the first dir
+        # that has it and never retries the next one: with the system dir
+        # first, its FFmpeg backend (built against the system Qt, which
+        # refuses to load into the bundled one) left QAudioDecoder with no
+        # backend at all, and Qt's fallback decoder crashed when a decoder
+        # was freed mid-job (2026-12-08). The system dir then only adds what
+        # PySide lacks — KWindowSystem's platform backend, the point here.
+        bundled = os.path.join(pyside_dir, "Qt", "plugins")
+        ahead = [] if bundled in present else [bundled]
+        os.environ["QT_PLUGIN_PATH"] = os.pathsep.join([*present, *ahead, chosen])
     return chosen

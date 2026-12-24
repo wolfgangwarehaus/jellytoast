@@ -93,6 +93,9 @@ class TypeTier:
     # almost exclusively by the MICRO tier for ALL-CAPS kicker labels.
     letter_spacing_em: float = 0.0
     uppercase: bool = False
+    # The terminal look's kicker labels read like its panel titles and
+    # sidebar ("top songs", "latest"), all lowercase (august, 2026-11-08).
+    lowercase: bool = False
 
 
 def _make_type_tokens() -> "tuple[TypeTier, ...]":
@@ -100,6 +103,22 @@ def _make_type_tokens() -> "tuple[TypeTier, ...]":
     so a font-scale change can rebuild them at runtime (see ``refresh_fonts``).
     Order matches the unpacking below. TINY is 11px non-uppercase tertiary text
     (time codes, mini-player subtitles); MICRO is 11px ALL-CAPS kicker labels."""
+    from jellytoast import look
+
+    if look.terminal():
+        # The terminal look has two sizes: text (13) and small (11). Hierarchy
+        # comes from weight and colour, never size — mono at 700 smears, so
+        # nothing is heavier than semibold.
+        return (
+            TypeTier("display", size_px=_fs(13), weight=600),
+            TypeTier("title", size_px=_fs(13), weight=600),
+            TypeTier("heading", size_px=_fs(13), weight=600),
+            TypeTier("subhead", size_px=_fs(13), weight=500),
+            TypeTier("body", size_px=_fs(13), weight=400),
+            TypeTier("caption", size_px=_fs(11), weight=400),
+            TypeTier("tiny", size_px=_fs(11), weight=400),
+            TypeTier("micro", size_px=_fs(11), weight=500, lowercase=True),
+        )
     return (
         TypeTier("display", size_px=_fs(22), weight=700),
         TypeTier("title", size_px=_fs(18), weight=600),
@@ -154,6 +173,8 @@ def font(tier: TypeTier) -> QFont:
         )
     if tier.uppercase:
         f.setCapitalization(QFont.Capitalization.AllUppercase)
+    elif tier.lowercase:
+        f.setCapitalization(QFont.Capitalization.AllLowercase)
     return f
 
 
@@ -201,6 +222,10 @@ def _load_square_corners() -> bool:
     QApplication — same standalone handle as ``_load_font_scale``. Baked
     into the radius tokens below at import, so (like font_scale) the
     "Square corners" setting takes effect on the next launch."""
+    from jellytoast import look
+
+    if look.terminal():
+        return True  # the terminal look is square by definition
     try:
         from jellytoast.settings_migration import open_qsettings
 
@@ -339,6 +364,17 @@ DANGER_DEEP = "#b91c1c"
 
 
 def button_qss(tier: ButtonTier) -> str:
+    """The tier's QSS; under the terminal look every tier is plain text."""
+    from jellytoast import look
+    from jellytoast.ui_helpers import flat_buttons
+
+    qss = flat_buttons(_tier_qss(tier))
+    if tier.name == "destructive" and look.terminal():  # keeps its warning colour
+        qss += f"QPushButton{{color:{DANGER};}}"
+    return qss
+
+
+def _tier_qss(tier: ButtonTier) -> str:
     """
     Render the full QSS block for a button tier, pulling colors from the
     active theme. Apply via `btn.setStyleSheet(button_qss(BTN_PRIMARY))`.
@@ -358,6 +394,11 @@ def button_qss(tier: ButtonTier) -> str:
         # height (a primary came out at 34 beside 32 px plain buttons).
         f"min-height: {tier.height_px - 2 * tier.pad_y - 2}px;"
     )
+
+    def _hover(fill: str) -> str:
+        from jellytoast import look
+
+        return f"color: {t.accent};" if look.terminal() else f"background: {fill};"
 
     if tier.name == "primary":
         return f"""
@@ -382,7 +423,7 @@ def button_qss(tier: ButtonTier) -> str:
             {geom} {type_block}
         }}
         QPushButton:hover {{
-            background: {ink_alpha(0.08)}; border-color: {t.border_accent};
+            {_hover(ink_alpha(0.08))} border-color: {t.border_accent};
         }}
         QPushButton:pressed {{ background: {ink_alpha(0.12)}; }}
         QPushButton:disabled {{ color: {t.text_faint}; }}
@@ -394,7 +435,7 @@ def button_qss(tier: ButtonTier) -> str:
             background: transparent; color: {t.text}; border: none;
             {geom} {type_block}
         }}
-        QPushButton:hover {{ background: {ink_alpha(0.06)}; }}
+        QPushButton:hover {{ {_hover(ink_alpha(0.06))} }}
         QPushButton:pressed {{ background: {ink_alpha(0.10)}; }}
         QPushButton:disabled {{ color: {t.text_faint}; }}
         """
@@ -408,7 +449,7 @@ def button_qss(tier: ButtonTier) -> str:
             background: transparent; color: {t.text}; border: none;
             {geom} {type_block}
         }}
-        QPushButton:hover {{ background: {t.wash_hover}; }}
+        QPushButton:hover {{ {_hover(t.wash_hover)} }}
         QPushButton:pressed {{ background: {t.wash_pressed}; }}
         QPushButton:disabled {{ color: {t.disabled_fg}; }}
         """

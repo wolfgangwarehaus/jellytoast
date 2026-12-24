@@ -4,6 +4,8 @@ Shared UI helpers: theme, async image loader, formatting, common widgets.
 
 import contextlib
 import logging
+import os
+import re
 import shutil
 import subprocess
 from collections import OrderedDict
@@ -124,6 +126,7 @@ def _popup_fill_opaque_on_macos(fill: str) -> str:
 ACCENT = _THEME.accent
 ACCENT_DEEP = _THEME.accent_deep
 BORDER_ACCENT = _THEME.border_accent
+SECOND = _THEME.second  # the cooler second accent (terminal look: fetch keys, PLAY badge)
 
 # ── Surfaces ───────────────────────────────────────────────────────────
 BG = _THEME.bg
@@ -175,6 +178,69 @@ POPUP_OPAQUE_FILL = _popup_fill_opaque_on_macos(
 BODY_COLOR = _THEME.body_color
 MINI_BODY_COLOR = _THEME.mini_body_color
 DIALOG_BODY_COLOR = _THEME.dialog_body_color
+
+
+def hover_css(fill: str, color: str = "") -> str:
+    """QSS declarations for a control's ``:hover``. Classic: a lighter fill
+    (and ``color``, if given). Terminal look: the text goes accent, no box."""
+    from jellytoast import look
+
+    if look.terminal():
+        return f"color: {ACCENT};"
+    return f"background: {fill};" + (f" color: {color};" if color else "")
+
+
+def _ascii_indicators() -> str:
+    """``[x]`` / ``[ ]`` and ``(*)`` / ``( )``: dim off, accent on or hovered."""
+    from jellytoast.icons import ascii_png_path
+
+    out = []
+    for widget, on, off in (("QCheckBox", "[x]", "[ ]"), ("QRadioButton", "(*)", "( )")):
+        sel = f"{widget}::indicator"
+
+        def img(text, color):
+            return f"background:transparent;border:none;image:url({ascii_png_path(text, color, 24, 16)});"
+
+        out.append(
+            f"{sel}{{width:24px;height:16px;border-radius:0;{img(off, TEXT_DIM)}}}"
+            f"{sel}:hover{{{img(off, ACCENT)}}}"
+            f"{sel}:checked,{sel}:checked:hover{{{img(on, ACCENT)}}}"
+            f"{sel}:disabled{{{img(off, DISABLED_FG)}}}"
+            f"{sel}:checked:disabled{{{img(on, DISABLED_FG)}}}"
+        )
+    return "".join(out)
+
+
+def flat_buttons(qss: str) -> str:
+    """Terminal look: every ``QPushButton`` selector in ``qss`` becomes plain
+    text — no fill, no border, in any state — and goes accent on hover, and any
+    checkbox or radio indicators become characters. Classic: ``qss`` as it is.
+    Appended, so it beats the rules it follows."""
+    from jellytoast import look
+
+    if not look.terminal():
+        return qss
+    rules = []
+    for sel in dict.fromkeys(re.findall(r"(?:QWidget#\w+\s+)?QPushButton(?:#\w+)?", qss)):
+        rules.append(
+            f"{sel}{{background:transparent;border:1px solid transparent;border-radius:0;color:{TEXT};padding:4px 8px 4px 0;}}"
+            f"{sel}:hover,{sel}:focus,{sel}:checked{{background:transparent;border-color:transparent;color:{ACCENT};}}"
+            f"{sel}:pressed{{background:transparent;border-color:transparent;color:{ACCENT_DEEP};}}"
+            f"{sel}:disabled{{background:transparent;border-color:transparent;color:{DISABLED_FG};}}"
+        )
+    if "::indicator" in qss:
+        rules.append(_ascii_indicators())
+    return qss + "".join(rules)
+
+
+def item_hover_css(fill: str, color: str = "") -> str:
+    """``hover_css`` for list and menu items, where leaving the background out
+    under the terminal look would bring back the native highlight."""
+    from jellytoast import look
+
+    if look.terminal():
+        return f"color: {ACCENT}; background: transparent;"
+    return hover_css(fill, color)
 
 
 def body_color_tuple(surface: str = "main") -> tuple:
@@ -330,7 +396,10 @@ def _ui_font_family_stack() -> str:
     family (Settings → Display → Font) onto the built-in Inter stack; an empty
     selection ('') uses the built-in stack. Icons are SVG (not font glyphs), so
     this only ever affects text."""
-    base = "'Inter', 'Segoe UI', 'Noto Sans', sans-serif"
+    from jellytoast import look
+
+    fams = look.font_families()
+    base = ", ".join(f if f in ("sans-serif", "monospace", "serif") else f"'{f}'" for f in fams)
     try:
         from jellytoast.settings import get_settings
 
@@ -395,6 +464,79 @@ def menu_item_vpad(desktop: int) -> int:
     return 14 if is_mobile_shell() else desktop
 
 
+def terminal_menu_qss(*, checkable: bool = False, selector: str = "QMenu", fill: str = "") -> str:
+    """Every menu and dropdown under the terminal look: a block like the
+    rest of the look — square, a 1 px outline, the body mono size, the
+    hovered row in the accent with no wash, and a checked row marked with
+    the accent ``▸`` (the nav's marker) instead of a tick. ``selector``
+    scopes it (a tray / dialog stylesheet that styles other widgets too);
+    ``fill`` overrides the popup fill (the global stylesheet, built at
+    import before ``popup_body_fill`` exists)."""
+    from jellytoast.design_tokens import TYPE_BODY, type_qss
+    from jellytoast.icons import ascii_png_path
+
+    m = selector
+    marker = ""
+    if checkable:
+        mark = ascii_png_path("\u25b8", ACCENT, 12, 16)
+        marker = (
+            f"{m}::indicator {{ width: 12px; height: 16px; margin-left: 6px; }}"
+            f"{m}::indicator:checked {{ image: url({mark}); }}"
+            f"{m}::indicator:unchecked {{ image: none; }}"
+        )
+    return f"""
+        {m} {{
+            background-color: {fill or popup_body_fill()};
+            color: {TEXT};
+            border: 1px solid {BORDER};
+            border-radius: 0;
+            padding: 4px 0;
+            {type_qss(TYPE_BODY)}
+        }}
+        {m}::item {{
+            background-color: transparent;
+            padding: {menu_item_vpad(4)}px 14px {menu_item_vpad(4)}px {4 if checkable else 14}px;
+            border-radius: 0;
+        }}
+        {m}::item:selected {{ color: {ACCENT}; background: transparent; }}
+        {m}::item:disabled {{ color: {TEXT_FAINT}; }}
+        {m}::separator {{ height: 1px; background: {BORDER}; margin: 4px 0; }}
+        {marker}
+    """
+
+
+def terminal_list_popup_qss(selector: str = "QComboBox QAbstractItemView") -> str:
+    """A combo box under the terminal look: closed, plain text and a ``v``
+    like the Selector (``albums v``); open, the same block as
+    ``terminal_menu_qss``."""
+    from jellytoast.design_tokens import TYPE_BODY, type_qss
+    from jellytoast.icons import ascii_png_path
+
+    arrow = ascii_png_path("v", TEXT, 12, 16)
+    arrow_hot = ascii_png_path("v", ACCENT, 12, 16)
+    return f"""
+        QComboBox {{
+            background: transparent; color: {TEXT};
+            border: 1px solid transparent; border-radius: 0;
+            padding: 4px 22px 4px 0; {type_qss(TYPE_BODY)}
+        }}
+        QComboBox:hover {{ color: {ACCENT}; border-color: transparent; }}
+        QComboBox:focus {{ border-color: {ACCENT}; }}
+        QComboBox:disabled {{ color: {TEXT_FAINT}; }}
+        QComboBox::drop-down {{ border: none; width: 18px; subcontrol-position: right center; }}
+        QComboBox::down-arrow {{ image: url({arrow}); width: 12px; height: 16px; }}
+        QComboBox::down-arrow:hover {{ image: url({arrow_hot}); }}
+        {selector} {{
+            background: {POPUP_OPAQUE_FILL}; color: {TEXT};
+            border: 1px solid {BORDER}; border-radius: 0; padding: 4px 0;
+            outline: 0; {type_qss(TYPE_BODY)}
+            selection-background-color: transparent; selection-color: {ACCENT};
+        }}
+        {selector}::item {{ padding: 4px 14px; min-height: 18px; border-radius: 0; margin: 0; }}
+        {selector}::item:hover, {selector}::item:selected {{ color: {ACCENT}; background: transparent; }}
+    """
+
+
 def _build_global_style() -> str:
     # Radii flow through the rad()-resolved tokens so the "Square corners"
     # setting zeros every corner here in lockstep with the rest of the UI.
@@ -413,7 +555,7 @@ def _build_global_style() -> str:
     # NOT Qt's QTipLabel — the QToolTip QSS rule below is a defensive fallback
     # for any stray native tooltip and stays `background: transparent`, so the
     # global style doesn't derive a tooltip fill here.
-    return f"""
+    return flat_buttons(f"""
 * {{
     color: {TEXT};
     font-family: {font_stack};
@@ -486,7 +628,7 @@ QPushButton {{
     padding: 6px 14px;
     {type_qss(TYPE_BODY)}
 }}
-QPushButton:hover {{ background: rgba({ar},{ag},{ab},0.15); border-color: {BORDER_ACCENT}; }}
+QPushButton:hover {{ {hover_css(f"rgba({ar},{ag},{ab},0.15)")} border-color: {BORDER_ACCENT}; }}
 QPushButton:pressed {{ background: rgba({ar},{ag},{ab},0.3); }}
 QPushButton#accent {{
     background: {ACCENT_DEEP}; border: 1px solid {ACCENT}; color: white;
@@ -495,7 +637,7 @@ QPushButton#accent:hover {{ background: {ACCENT}; }}
 QPushButton#ghost {{
     background: transparent; border: none;
 }}
-QPushButton#ghost:hover {{ background: {ink_alpha(0.06)}; }}
+QPushButton#ghost:hover {{ {hover_css(ink_alpha(0.06))} }}
 QComboBox {{
     background: {ink_alpha(0.05)};
     border: 1px solid {BORDER};
@@ -520,8 +662,8 @@ QListWidget {{
 QListWidget::item {{
     padding: 8px 10px; border-radius: {RADIUS_MD}px; margin: 1px 2px;
 }}
-QListWidget::item:selected {{ background: rgba({ar},{ag},{ab},0.18); }}
-QListWidget::item:hover {{ background: {ink_alpha(0.04)}; }}
+QListWidget::item:selected {{ {item_hover_css(f"rgba({ar},{ag},{ab},0.18)")} }}
+QListWidget::item:hover {{ {item_hover_css(ink_alpha(0.04))} }}
 QTabWidget::pane {{ border: none; background: transparent; }}
 QTabBar::tab {{
     background: transparent;
@@ -553,7 +695,7 @@ QMenu {{
 QMenu::item {{
     padding: {menu_item_vpad(8)}px 24px {menu_item_vpad(8)}px 14px; border-radius: {RADIUS_SM}px;
 }}
-QMenu::item:selected {{ background: rgba({ar},{ag},{ab},0.2); }}
+QMenu::item:selected {{ {item_hover_css(f"rgba({ar},{ag},{ab},0.2)")} }}
 QMenu::separator {{
     height: 1px; background: {BORDER}; margin: 4px 8px;
 }}
@@ -566,7 +708,17 @@ QToolTip {{
     background: transparent; color: {TEXT};
     border: none; padding: 4px 8px; border-radius: {RADIUS_MD}px;
 }}
-"""
+""" + _terminal_popup_rules())
+
+
+def _terminal_popup_rules() -> str:
+    """The terminal look's menus and combo lists, appended to the global
+    stylesheet so they win over its rounded rules above."""
+    from jellytoast import look
+
+    if not look.terminal():
+        return ""
+    return terminal_menu_qss(fill=POPUP_OPAQUE_FILL) + terminal_list_popup_qss()
 
 
 # Initial value — rebuilt by refresh_theme() when the accent changes.
@@ -590,7 +742,7 @@ def refresh_theme() -> str:
     instance state from __init__.
     """
     global _THEME
-    global ACCENT, ACCENT_DEEP, BORDER_ACCENT
+    global ACCENT, ACCENT_DEEP, BORDER_ACCENT, SECOND
     global BG, BG_PANEL, BG_CARD
     global TEXT, TEXT_DIM, TEXT_FAINT, IDLE_TEXT, ERROR_FG, WARN_FG
     global BORDER
@@ -605,6 +757,7 @@ def refresh_theme() -> str:
     ACCENT = _THEME.accent
     ACCENT_DEEP = _THEME.accent_deep
     BORDER_ACCENT = _THEME.border_accent
+    SECOND = _THEME.second
     BG = _THEME.bg
     BG_PANEL = _THEME.bg_panel
     BG_CARD = _THEME.bg_card
@@ -657,7 +810,7 @@ def refresh_theme() -> str:
 # a surface might have imported `from jellytoast.ui_helpers import …` and
 # baked into a stylesheet at construction.
 _PROPAGATED_TOKENS = (
-    "ACCENT", "ACCENT_DEEP", "BORDER_ACCENT",
+    "ACCENT", "ACCENT_DEEP", "BORDER_ACCENT", "SECOND",
     "BG", "BG_PANEL", "BG_CARD",
     "TEXT", "TEXT_DIM", "TEXT_FAINT", "IDLE_TEXT", "ERROR_FG", "WARN_FG",
     "BORDER",
@@ -763,6 +916,11 @@ def theme_swap_guard():
             app.restoreOverrideCursor()
 
 
+# The phone UI's system look (jellytoast.look) reads the platform's palette:
+# set by jellytoast.quick.run() so no theme refresh replaces it.
+KEEP_PLATFORM_PALETTE = False
+
+
 def apply_app_palette() -> None:
     """Push a QPalette derived from the active theme onto the
     QApplication.
@@ -785,7 +943,7 @@ def apply_app_palette() -> None:
     from PySide6.QtWidgets import QApplication
 
     app = QApplication.instance()
-    if app is None:
+    if app is None or KEEP_PLATFORM_PALETTE:
         return
     ink = QColor(TEXT)
     pal = app.palette()
@@ -985,19 +1143,30 @@ def _pixmap_bytes(pix: "QPixmap") -> int:
     return pix.width() * pix.height() * 4
 
 
+_image_cache_bytes = 0  # running total of the pixmaps put (see _image_cache_put)
+
+
 def _image_cache_put(cache_key: str, pix: "QPixmap") -> None:
     """Store a derived pixmap (LRU; most recent at the end), evicting the
-    oldest past the entry cap or the byte budget. The total is summed on
-    each store (256 entries at most — cheaper than keeping a running
-    count honest against tests that poke the dict directly)."""
+    oldest past the entry cap or the byte budget. A running byte total:
+    summing every entry on each store was ~6% of the phone's UI thread
+    while scrolling a grid (2026-11-11). An entry put into the dict
+    directly (tests) just isn't counted; the total never goes below zero
+    and restarts when the cache empties."""
+    global _image_cache_bytes
+    old = _image_cache.get(cache_key)
+    if old is not None:
+        _image_cache_bytes -= _pixmap_bytes(old)
     _image_cache[cache_key] = pix
     _image_cache.move_to_end(cache_key)
-    total = sum(_pixmap_bytes(p) for p in _image_cache.values())
+    _image_cache_bytes = max(0, _image_cache_bytes) + _pixmap_bytes(pix)
     while len(_image_cache) > 1 and (
-        len(_image_cache) > _IMAGE_CACHE_MAX or total > _IMAGE_CACHE_BUDGET_BYTES
+        len(_image_cache) > _IMAGE_CACHE_MAX or _image_cache_bytes > _IMAGE_CACHE_BUDGET_BYTES
     ):
         _, gone = _image_cache.popitem(last=False)
-        total -= _pixmap_bytes(gone)
+        _image_cache_bytes = max(0, _image_cache_bytes - _pixmap_bytes(gone))
+    if not _image_cache:
+        _image_cache_bytes = 0
 
 
 def clear_image_caches():
@@ -1007,9 +1176,10 @@ def clear_image_caches():
     cache keys collide on item id for short-id providers like
     Subsonic, where the new server may have entirely different
     art behind the same id."""
-    global _raw_cache_bytes
+    global _raw_cache_bytes, _image_cache_bytes
 
     _image_cache.clear()
+    _image_cache_bytes = 0
     _raw_image_cache.clear()
     _raw_cache_bytes = 0
     _known_no_art.clear()
@@ -1252,10 +1422,42 @@ def _derive_pixmap(src: "QImage", target_w: int, target_h: int, radius: int) -> 
         Qt.AspectRatioMode.KeepAspectRatioByExpanding,
         Qt.TransformationMode.SmoothTransformation,
     )
-    pix = QPixmap.fromImage(scaled)
+    pix = QPixmap.fromImage(_ascii_art_if_on(scaled))
     if radius > 0:
         pix = _round_corners(pix, radius)
     return pix
+
+
+def _ascii_art_on() -> bool:
+    """Settings → Display → Album art, or ``JT_ASCII_ART`` (see ``ascii_art``).
+    Off, nothing below imports numpy."""
+    if not os.environ.get("JT_ASCII_ART"):
+        try:
+            from jellytoast.settings import get_settings
+
+            if not get_settings().ascii_art:
+                return False
+        except Exception:
+            return False
+    return True
+
+
+def _ascii_art_if_on(img: "QImage") -> "QImage":
+    """The cover drawn in characters when the switch is on."""
+    if not _ascii_art_on():
+        return img
+    from jellytoast import ascii_art
+
+    return ascii_art.maybe_apply(img)
+
+
+def _image_cache_key(key: str, target_w: int, target_h: int, radius: int) -> str:
+    salt = ""
+    if _ascii_art_on():
+        from jellytoast import ascii_art
+
+        salt = ascii_art.cache_salt()
+    return f"{key}|{target_w}x{target_h}|r={radius}{salt}"
 
 
 def _img_bytes(img: "QImage") -> int:
@@ -1311,7 +1513,7 @@ def _store_raw(sem_key: str, src: "QImage"):
 
 def load_image_async(
     key: str,
-    url: str,
+    url: "str | Callable[[], str]",
     target_w: int,
     target_h: int,
     callback: Callable[[QPixmap], None],
@@ -1347,7 +1549,7 @@ def load_image_async(
     QNetworkRequest priority hints for HTTP/2 connections; on
     HTTP/1.1 the gate alone provides the ordering benefit.
     """
-    cache_key = f"{key}|{target_w}x{target_h}|r={rounded_radius}"
+    cache_key = _image_cache_key(key, target_w, target_h, rounded_radius)
     cached = _image_cache.get(cache_key)
     if cached is not None:
         _image_cache.move_to_end(cache_key)
@@ -1388,14 +1590,19 @@ def load_image_async(
     # thread. A miss falls through to the original offline-gate +
     # network path via the continuation below.
     def _disk_lookup():
+        # The exact copy first: it's this size already, small to decode,
+        # and needs no scaling or re-save. Raw first decoded the full-size
+        # original (up to 1280 px) for every tile, smooth-scaled it on the
+        # GUI thread and wrote the copy AGAIN — scrolling a cached grid on
+        # a phone spent most of its CPU there (2026-11-11).
+        img = _disk_image_cache.get_image(cache_key)
+        if img is not None:
+            return ("exact", img)
         raw = _disk_image_cache.get_raw(sem_key)
         if raw is not None and _raw_covers_target(
             raw.width(), raw.height(), target_w, target_h
         ):
             return ("raw", raw)
-        img = _disk_image_cache.get_image(cache_key)
-        if img is not None:
-            return ("exact", img)
         return None
 
     def _on_disk_result(result):
@@ -1688,7 +1895,7 @@ def cancel_deferred_image(key: str, target_w: int, target_h: int, rounded_radius
     must not hold up the ones on screen. A request already on the network
     is left alone. Returns True if one was withdrawn. Its subscribers are
     forgotten without callbacks — a later request starts it afresh."""
-    cache_key = f"{key}|{target_w}x{target_h}|r={rounded_radius}"
+    cache_key = _image_cache_key(key, target_w, target_h, rounded_radius)
     entry = _deferred_normal.pop(cache_key, None)
     if entry is None:
         entry = _deferred_low.pop(cache_key, None)
@@ -1780,6 +1987,12 @@ def _fire_image_request(
     """Actually open the QNetworkReply for this load. Split out so the
     low-priority gate can defer-then-fire without duplicating the
     QNetworkRequest setup."""
+    if callable(url):
+        # Built only now, for a real fetch: a Subsonic URL is a fresh salt
+        # plus an MD5 token, and building one per tile — most served from
+        # memory or disk — was ~3% of the phone's UI thread while
+        # scrolling (2026-11-11).
+        url = url()
     # Once this session's server has proven slow at resizing, skip the sized
     # request entirely — go straight to the original (#cover-stall).
     if _prefer_original_covers and not resize_fallback_done:
@@ -1979,7 +2192,7 @@ def _deliver_decoded(
     tile loaded this image in a prior session."""
     _store_raw(sem_key, raw_img)
     _disk_image_cache.put_raw(sem_key, raw_img)
-    pix = QPixmap.fromImage(scaled_img)
+    pix = QPixmap.fromImage(_ascii_art_if_on(scaled_img))
     if radius > 0:
         pix = _round_corners(pix, radius)
     # Only cache real artwork — an older version cached the placeholder
@@ -2440,6 +2653,15 @@ class CoverOverlayButton(IconButton):
     def _apply_circle_style(self):
         """(Re)build the disc QSS. Theme-aware via overlay_disc_colors()
         — ``bordered=False`` (the mini player) drops the faint rim."""
+        from jellytoast import look
+
+        if look.terminal():
+            name = self.property("_jt_icon")
+            if name:  # the kit's stamp draws the strip
+                from jellytoast import kit
+
+                kit.stamp(self, name, accent=bool(self.property("_jt_accent")))
+            return
         radius = self.width() // 2
         normal, hover = overlay_disc_colors()
         if self._bordered:
@@ -2590,7 +2812,7 @@ class EmptyState(QWidget):
             f"color: {TEXT}; {type_qss(TYPE_BODY)} font-weight: 500;"
         )
         self._sub_label.setStyleSheet(f"color: {TEXT_DIM}; {type_qss(TYPE_CAPTION)}")
-        self._action_btn.setStyleSheet(f"""
+        self._action_btn.setStyleSheet(flat_buttons(f"""
             QPushButton {{
                 background: {WASH_HOVER};
                 border: 1px solid {ink_alpha(0.10)};
@@ -2599,8 +2821,8 @@ class EmptyState(QWidget):
                 color: {TEXT};
                 font-weight: 500;
             }}
-            QPushButton:hover {{ background: {WASH_PRESSED}; }}
-        """)
+            QPushButton:hover {{ {hover_css(WASH_PRESSED)} }}
+        """))
 
     def set_state(
         self,
@@ -2719,7 +2941,9 @@ def opaque_menu(parent=None, *, menu_cls=None, blur_corner_radius: int = 4) -> "
             # its (1-bit, aliased) rounded edge tucks UNDER the menu's
             # smooth antialiased QSS corner instead of peeking past it as a
             # jagged sliver — that mismatch is what read as "weird corners".
-            apply_elevated_blur(m, corner_radius=blur_corner_radius + 2)
+            from jellytoast import look
+
+            apply_elevated_blur(m, corner_radius=0 if look.terminal() else blur_corner_radius + 2)
 
         menu.aboutToShow.connect(
             lambda m=menu: QTimer.singleShot(0, lambda: _do_blur(m))
@@ -2727,6 +2951,11 @@ def opaque_menu(parent=None, *, menu_cls=None, blur_corner_radius: int = 4) -> "
     else:
         _harden_popup_opacity(menu)
     a_r, a_g, a_b = _hex_to_rgb(ACCENT)
+    from jellytoast import look
+
+    if look.terminal():
+        menu.setStyleSheet(terminal_menu_qss())
+        return menu
     # Frosty fill when blur is verified behind the menu (lets the blur lift
     # through), opaque otherwise — mirrors the WA_TranslucentBackground gate
     # above so the menu's paint and its surface translucency agree.
@@ -2749,8 +2978,7 @@ def opaque_menu(parent=None, *, menu_cls=None, blur_corner_radius: int = 4) -> "
             border-radius: {rad(4)}px;
         }}
         QMenu::item:selected {{
-            background-color: rgba({a_r},{a_g},{a_b},0.28);
-            color: {TEXT};
+            {item_hover_css(f"rgba({a_r},{a_g},{a_b},0.28)", TEXT)}
         }}
         QMenu::separator {{
             height: 1px;

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from PySide6.QtCore import QPointF
+
 from jellytoast.player_state import PlayerBus
 
 
@@ -40,6 +42,34 @@ def test_track_tap_queues_whole_album_from_that_track(quick):
         bus.queue_play_now.disconnect(slot)
     items, idx, ctx = got[-1]
     assert len(items) == 6 and idx == 3 and ctx.source_id == "al2"
+
+
+def test_an_album_of_two_discs_has_a_heading_over_each(quick, monkeypatch):
+    fetch = quick.provider.get_album_tracks
+
+    def two_discs(album_id):
+        tracks = fetch(album_id)
+        for i, t in enumerate(tracks):
+            t["ParentIndexNumber"], t["IndexNumber"] = 1 + i // 3, 1 + i % 3
+        return tracks
+
+    quick.tap("text:Album 001")
+    quick.wait_for("text:Track 1 of Album 001")
+    quick.wait_idle()
+    assert quick.find("discHeading", visible=False) is None  # one disc: none
+    quick.key("esc")
+    quick.wait_idle()
+
+    monkeypatch.setattr(quick.provider, "get_album_tracks", two_discs)
+    quick.tap("text:Album 002")
+    quick.wait_for("text:Disc 1")
+    quick.wait_idle()
+    quick.get("trackList").setProperty("contentY", 200)
+    quick.wait_for("text:Disc 2")
+    first, second = quick.get("text:Disc 1"), quick.get("text:Disc 2")
+    # Three tracks between them, and the heading is as wide as the list.
+    assert second.mapToScene(QPointF()).y() - first.mapToScene(QPointF()).y() > 3 * 50
+    assert second.property("text") == "Disc 2"
 
 
 def test_album_artist_opens_their_page_and_back_returns(quick):
@@ -1278,6 +1308,7 @@ def test_settings_sound_and_lyrics(quick):
         _open_settings(quick)
         quick.wait_for("settingsPage")
         quick.wait_idle()
+        quick.reveal("eqSwitch")  # SOUND sits below the LOOK rows now
         quick.tap("eqSwitch")
         assert s.eq_enabled and spy.got["eq_changed"][-1][0] is True
         quick.wait_for("eqPresetRow")
@@ -1360,6 +1391,134 @@ def test_albums_that_fail_to_load_retry(quick, monkeypatch):
     assert not albums.property("error")
 
 
+def _down(*a, **k):
+    raise ConnectionError("network is unreachable")
+
+
+def test_try_again_takes_the_tap_over_an_empty_list(quick, monkeypatch):
+    """Songs and Genres: the (empty) list sits over the page — the pane's
+    button must still get the tap."""
+    real = quick.provider.get_items, quick.provider.get_genres
+    for label, name in (("Songs", "songList"), ("Genres", "genreList")):
+        monkeypatch.setattr(quick.provider, "get_items", _down)
+        monkeypatch.setattr(quick.provider, "get_genres", _down)
+        _section(quick, label)
+        quick.wait_for("retryButton")
+        lib = quick.get(name).property("model")
+        lib._retry_timer.stop()  # the tap, not the automatic retry
+        monkeypatch.setattr(quick.provider, "get_items", real[0])
+        monkeypatch.setattr(quick.provider, "get_genres", real[1])
+        quick.tap("retryButton")
+        quick.wait_until(lambda lib=lib: lib.property("count") > 0, timeout=3)
+        assert not lib.property("error")
+
+
+def test_search_that_fails_says_so_and_retries(quick, monkeypatch):
+    """A search the server never answered: "Couldn't reach the server" +
+    Try again (the same query), not "No matches"."""
+    real = quick.provider.search_all
+    monkeypatch.setattr(quick.provider, "search_all", _down)
+    quick.tap("searchButton")
+    quick.wait_idle()
+    quick.type("Album 01")
+    results = quick.get("searchResults").property("model")
+    quick.wait_until(lambda: results.property("error"))
+    assert not results.property("loading")  # no spinner left behind
+    assert results.property("count") == 0
+    quick.wait_for("retryButton")
+    assert quick.find("text:No matches") is None
+    monkeypatch.setattr(quick.provider, "search_all", real)
+    quick.tap("retryButton")
+    quick.wait_for("text:Album 012", timeout=5)
+    assert not results.property("error")
+    assert quick.provider.calls[-1] == ("search_all", "Album 01")
+    # a failed search, then a cleared field: back to the hint, no error
+    monkeypatch.setattr(quick.provider, "search_all", _down)
+    results.setProperty("query", "Album 02")
+    quick.wait_until(lambda: results.property("error"))
+    results.setProperty("query", "")
+    assert not results.property("error")
+
+
+def test_album_that_fails_to_load_says_so_and_retries(quick, monkeypatch):
+    real = quick.provider.get_album_tracks
+    monkeypatch.setattr(quick.provider, "get_album_tracks", _down)
+    quick.tap("text:Album 003")
+    quick.wait_for("trackList")
+    tracks = quick.get("trackList").property("model")
+    quick.wait_until(lambda: tracks.property("error"))
+    assert not tracks.property("loading")  # no spinner left behind
+    quick.wait_idle()
+    quick.wait_for("retryButton")
+    monkeypatch.setattr(quick.provider, "get_album_tracks", real)
+    quick.tap("retryButton")
+    quick.wait_for("text:Track 1 of Album 003")
+    assert not tracks.property("error")
+    assert quick.provider.calls[-1] == ("get_album_tracks", "al3")
+    assert quick.find("retryButton") is None
+
+
+def test_radio_that_fails_to_load_says_so_and_retries(quick, monkeypatch):
+    real = quick.provider.get_internet_radio_stations
+    monkeypatch.setattr(quick.provider, "get_internet_radio_stations", _down)
+    _section(quick, "Radio")
+    quick.wait_for("stationList")
+    stations = quick.get("stationList").property("model")
+    quick.wait_until(lambda: stations.property("error"))
+    assert not stations.property("loading")
+    quick.wait_for("retryButton")
+    assert quick.find("text:No stations yet. Browse popular ones or add a stream address.") is None
+    monkeypatch.setattr(quick.provider, "get_internet_radio_stations", real)
+    quick.tap("retryButton")
+    quick.wait_for("text:KEXP")
+    assert not stations.property("error")
+
+    # A server with no stations to offer is not a failed load.
+    def unsupported(*a, **k):
+        raise NotImplementedError
+
+    monkeypatch.setattr(quick.provider, "get_internet_radio_stations", unsupported)
+    stations.reload()
+    quick.wait_until(lambda: stations.property("count") == 0 and not stations.property("loading"))
+    assert not stations.property("error")
+
+
+def test_offline_mode_never_says_the_server_is_unreachable(quick, monkeypatch):
+    """Offline mode reads the downloads: a search or album that comes back
+    empty there, and a station list the server wasn't there for, are not
+    "Couldn't reach the server"."""
+    from jellytoast.quick import offline_lib
+
+    _offline_library(monkeypatch, on=True)
+    PlayerBus.get().offline_mode_changed.emit(True)
+    quick.wait_for("offlineBanner")
+    monkeypatch.setattr(offline_lib, "search", _down)
+    monkeypatch.setattr(offline_lib, "tracks", _down)
+    monkeypatch.setattr(quick.provider, "get_internet_radio_stations", _down)
+
+    quick.tap("text:Album 012")
+    quick.wait_for("trackList")
+    tracks = quick.get("trackList").property("model")
+    quick.wait_until(lambda: not tracks.property("loading"))
+    assert not tracks.property("error")
+    quick.key("esc")
+    quick.wait_idle()
+
+    _section(quick, "Radio")
+    quick.wait_for("stationList")
+    stations = quick.get("stationList").property("model")
+    quick.wait_until(lambda: not stations.property("loading"))
+    assert not stations.property("error")
+
+    quick.tap("searchButton")
+    quick.wait_idle()
+    quick.type("012")
+    results = quick.get("searchResults").property("model")
+    quick.wait_for("text:No matches")
+    assert not results.property("error")
+    assert quick.find("retryButton") is None
+
+
 def test_cast_devices_keep_their_order_between_scans(quick):
     # Discovery reports in arrival order; the sheet lists by name so a row
     # never moves from under a tap when a rescan comes back reshuffled.
@@ -1374,3 +1533,28 @@ def test_cast_devices_keep_their_order_between_scans(quick):
     cast._on_devices([dev("Kitchen"), dev("Sunroom"), dev("bedroom")])
     assert first == ["bedroom", "Kitchen", "Sunroom"]
     assert [d["name"] for d in cast.property("devices")] == first
+
+
+def test_position_reaches_qml_at_most_four_times_a_second(qapp):
+    """mpv reports time-pos many times a second; the phone UI hears it at
+    most every 250 ms (a seek goes through at once, the last tick still
+    lands) — each one re-lays-out the seek bar and times."""
+    import time
+
+    from jellytoast.quick.player import PlayerController
+
+    p = PlayerController()
+    seen = []
+    p.positionChanged.connect(lambda: seen.append(p.position))
+    for i in range(40):  # 40 ticks in ~0.2 s
+        p._on_position(10_000 + i * 5)
+        time.sleep(0.005)
+    assert len(seen) <= 2
+    p._on_position(90_000)  # a seek
+    assert seen[-1] == 90_000
+    p._on_position(90_010)
+    deadline = time.monotonic() + 1.0
+    while seen[-1] != 90_010 and time.monotonic() < deadline:
+        qapp.processEvents()
+        time.sleep(0.01)
+    assert seen[-1] == 90_010  # the trailing tick lands

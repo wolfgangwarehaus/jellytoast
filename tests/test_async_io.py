@@ -86,3 +86,27 @@ def test_dispatch_error_swallows_but_logs_callback_exception(caplog):
     assert any(
         "async on_error callback failed" in r.message for r in caplog.records
     )
+
+
+def test_run_in_order_runs_one_at_a_time_in_order():
+    import random
+    import threading
+    import time
+
+    from jellytoast.async_io import run_in_order
+
+    seen, running, done = [], [], threading.Event()
+
+    def job(n):
+        assert not running
+        running.append(n)
+        time.sleep(random.random() / 200)
+        running.clear()
+        seen.append(n)
+
+    for n in range(20):
+        run_in_order(lambda n=n: job(n))
+    run_in_order(lambda: 1 / 0)  # a failure doesn't stop the ones after it
+    run_in_order(done.set)
+    assert done.wait(5)
+    assert seen == list(range(20))

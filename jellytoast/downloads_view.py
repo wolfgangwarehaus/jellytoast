@@ -58,6 +58,7 @@ from jellytoast.ui_helpers import (
     TEXT_FAINT,
     WARN_FG,
     art_stem,
+    flat_buttons,
     ink_alpha,
     install_autofade_scrollbars,
     load_image_async,
@@ -174,11 +175,11 @@ class _DownloadRow(QFrame):
         self._load_thumb(node)
 
         _ghost_btn_qss = (
-            f"QPushButton {{ {type_qss(TYPE_CAPTION)} color: {TEXT_DIM}; "
+            flat_buttons(f"QPushButton {{ {type_qss(TYPE_CAPTION)} color: {TEXT_DIM}; "
             f"background: transparent; border: 1px solid {TEXT_FAINT}; "
             f"border-radius: {RADIUS_LG}px; padding: 4px 12px; }} "
             f"QPushButton:hover {{ color: {TEXT}; border-color: {TEXT_DIM}; }} "
-            f"QPushButton:disabled {{ color: {TEXT_FAINT}; border-color: {TEXT_FAINT}; }}"
+            f"QPushButton:disabled {{ color: {TEXT_FAINT}; border-color: {TEXT_FAINT}; }}")
         )
 
         self._resync_btn = QPushButton(self.tr("Re-sync"))
@@ -328,12 +329,12 @@ class _DownloadRow(QFrame):
         self._name.setStyleSheet(f"{type_qss(TYPE_BODY)} color: {_ui.TEXT};")
         self._size.setStyleSheet(f"{type_qss(TYPE_CAPTION)} color: {_ui.TEXT_DIM};")
         ghost = (
-            f"QPushButton {{ {type_qss(TYPE_CAPTION)} color: {_ui.TEXT_DIM}; "
+            flat_buttons(f"QPushButton {{ {type_qss(TYPE_CAPTION)} color: {_ui.TEXT_DIM}; "
             f"background: transparent; border: 1px solid {_ui.TEXT_FAINT}; "
             f"border-radius: {RADIUS_LG}px; padding: 4px 12px; }} "
             f"QPushButton:hover {{ color: {_ui.TEXT}; border-color: {_ui.TEXT_DIM}; }} "
             f"QPushButton:disabled {{ color: {_ui.TEXT_FAINT}; "
-            f"border-color: {_ui.TEXT_FAINT}; }}"
+            f"border-color: {_ui.TEXT_FAINT}; }}")
         )
         self._resync_btn.setStyleSheet(ghost)
         self._remove_btn.setStyleSheet(ghost)
@@ -578,16 +579,23 @@ class DownloadsView(QWidget):
         # Queue-level pause/resume — primary action for the page. Sits
         # right under the storage read-out so it reads as "the queue is
         # the second thing about your downloads worth knowing".
+        from jellytoast.settings_terminal import mark_header
+
+        offline_header = mark_header(QLabel(self.tr("OFFLINE")))
+        offline_header.setFont(font(TYPE_MICRO))
+        offline_header.setStyleSheet(f"color: {TEXT_FAINT};")
+        outer.addWidget(offline_header)
+
         pause_row = QHBoxLayout()
         pause_row.setContentsMargins(0, 0, 0, 0)
         pause_row.setSpacing(SPACE_SM)
         self._pause_btn = QPushButton()
         self._pause_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._pause_btn.setStyleSheet(
-            f"QPushButton {{ {type_qss(TYPE_BODY)} color: {TEXT}; "
+            flat_buttons(f"QPushButton {{ {type_qss(TYPE_BODY)} color: {TEXT}; "
             f"background: transparent; border: 1px solid {TEXT_DIM}; "
             f"border-radius: {RADIUS_LG}px; padding: 6px 16px; }} "
-            f"QPushButton:hover {{ border-color: {TEXT}; }}"
+            f"QPushButton:hover {{ border-color: {TEXT}; }}")
         )
         self._pause_btn.clicked.connect(self._on_pause_clicked)
         pause_row.addWidget(self._pause_btn)
@@ -598,10 +606,10 @@ class DownloadsView(QWidget):
         self._download_all_btn = QPushButton(self.tr("Download entire library"))
         self._download_all_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._download_all_btn.setStyleSheet(
-            f"QPushButton {{ {type_qss(TYPE_BODY)} color: {TEXT}; "
+            flat_buttons(f"QPushButton {{ {type_qss(TYPE_BODY)} color: {TEXT}; "
             f"background: transparent; border: 1px solid {TEXT_DIM}; "
             f"border-radius: {RADIUS_LG}px; padding: 6px 16px; }} "
-            f"QPushButton:hover {{ border-color: {TEXT}; }}"
+            f"QPushButton:hover {{ border-color: {TEXT}; }}")
         )
         self._download_all_btn.clicked.connect(self._on_download_all_clicked)
         pause_row.addWidget(self._download_all_btn)
@@ -614,10 +622,10 @@ class DownloadsView(QWidget):
         self._cancel_walk_btn = QPushButton(self.tr("Cancel library download"))
         self._cancel_walk_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._cancel_walk_btn.setStyleSheet(
-            f"QPushButton {{ {type_qss(TYPE_BODY)} color: {TEXT}; "
+            flat_buttons(f"QPushButton {{ {type_qss(TYPE_BODY)} color: {TEXT}; "
             f"background: transparent; border: 1px solid {TEXT_DIM}; "
             f"border-radius: {RADIUS_LG}px; padding: 6px 16px; }} "
-            f"QPushButton:hover {{ border-color: {TEXT}; }}"
+            f"QPushButton:hover {{ border-color: {TEXT}; }}")
         )
         self._cancel_walk_btn.clicked.connect(self._on_cancel_walk_clicked)
         self._cancel_walk_btn.setVisible(False)
@@ -631,10 +639,10 @@ class DownloadsView(QWidget):
         self._clear_all_btn = QPushButton(self.tr("Clear all downloads"))
         self._clear_all_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._clear_all_btn.setStyleSheet(
-            f"QPushButton {{ {type_qss(TYPE_BODY)} color: {TEXT}; "
+            flat_buttons(f"QPushButton {{ {type_qss(TYPE_BODY)} color: {TEXT}; "
             f"background: transparent; border: 1px solid {TEXT_DIM}; "
             f"border-radius: {RADIUS_LG}px; padding: 6px 16px; }} "
-            f"QPushButton:hover {{ border-color: {TEXT}; }}"
+            f"QPushButton:hover {{ border-color: {TEXT}; }}")
         )
         self._clear_all_btn.clicked.connect(self._on_clear_all_clicked)
 
@@ -710,6 +718,7 @@ class DownloadsView(QWidget):
         dq_row.setContentsMargins(0, 0, 0, 0)
         dq_row.setSpacing(SPACE_SM)
         dq_label = QLabel(self.tr("Download quality:"))
+        dq_label.setProperty("_jt_field", True)
         dq_label.setStyleSheet(f"{type_qss(TYPE_BODY)} color: {TEXT};")
         dq_row.addWidget(dq_label)
         self._dq_combo = _Selector()
@@ -729,7 +738,9 @@ class DownloadsView(QWidget):
         # cover-art cache (LRU-capped at 200 MB in `image_cache`). Each
         # row pairs its size readout with the matching destructive
         # action so the user can act on what they're reading.
-        cache_header = QLabel(self.tr("CACHE"))
+        from jellytoast.settings_terminal import mark_header
+
+        cache_header = mark_header(QLabel(self.tr("CACHE")))
         cache_header.setFont(font(TYPE_MICRO))
         cache_header.setStyleSheet(f"color: {TEXT_FAINT};")
         outer.addWidget(cache_header)
@@ -740,28 +751,41 @@ class DownloadsView(QWidget):
         # The readouts wrap (and take the stretch) so a phone-width page
         # squeezes them instead of pushing the buttons off the edge.
         self._storage.setWordWrap(True)
-        downloads_row.addWidget(self._storage, 1)
-        downloads_row.addWidget(self._clear_all_btn)
-        outer.addLayout(downloads_row)
+        from jellytoast import look
+
+        if look.terminal():
+            outer.addWidget(self._storage)
+            outer.addWidget(self._clear_all_btn, 0, Qt.AlignmentFlag.AlignLeft)
+        else:
+            downloads_row.addWidget(self._storage, 1)
+            downloads_row.addWidget(self._clear_all_btn)
+            outer.addLayout(downloads_row)
 
         self._cache_size_label = QLabel(self.tr("Album art: calculating…"))
         self._cache_size_label.setStyleSheet(f"{type_qss(TYPE_BODY)} color: {TEXT_DIM};")
         self._clear_cache_btn = QPushButton(self.tr("Refresh album art"))
         self._clear_cache_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._clear_cache_btn.setStyleSheet(
-            f"QPushButton {{ {type_qss(TYPE_BODY)} color: {TEXT}; "
+            flat_buttons(f"QPushButton {{ {type_qss(TYPE_BODY)} color: {TEXT}; "
             f"background: transparent; border: 1px solid {TEXT_DIM}; "
             f"border-radius: {RADIUS_LG}px; padding: 6px 16px; }} "
-            f"QPushButton:hover {{ border-color: {TEXT}; }}"
+            f"QPushButton:hover {{ border-color: {TEXT}; }}")
         )
         self._clear_cache_btn.clicked.connect(self._on_clear_cache)
         cache_row = QHBoxLayout()
         cache_row.setContentsMargins(0, 0, 0, 0)
         cache_row.setSpacing(SPACE_SM)
         self._cache_size_label.setWordWrap(True)
-        cache_row.addWidget(self._cache_size_label, 1)
-        cache_row.addWidget(self._clear_cache_btn)
-        outer.addLayout(cache_row)
+        from jellytoast import look
+
+        if look.terminal():
+            # Buttons sit left: the readout, then its action under it.
+            outer.addWidget(self._cache_size_label)
+            outer.addWidget(self._clear_cache_btn, 0, Qt.AlignmentFlag.AlignLeft)
+        else:
+            cache_row.addWidget(self._cache_size_label, 1)
+            cache_row.addWidget(self._clear_cache_btn)
+            outer.addLayout(cache_row)
         # Trailing stretch sits AFTER the cache section so the whole page
         # packs to the top — the cache header reads directly under the
         # download-quality row instead of being shoved to the bottom with a

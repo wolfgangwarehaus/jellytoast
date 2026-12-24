@@ -8,9 +8,8 @@ files a mixin's ``self.tr`` under the MIXIN's name, which never matches at
 runtime.
 """
 
-from PySide6.QtCore import QCoreApplication, QTimer
+from PySide6.QtCore import QCoreApplication
 from PySide6.QtWidgets import (
-    QDialog,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -20,7 +19,6 @@ from PySide6.QtWidgets import (
 )
 
 from jellytoast.design_tokens import (
-    TYPE_BODY,
     TYPE_CAPTION,
     rad,
     type_qss,
@@ -28,7 +26,6 @@ from jellytoast.design_tokens import (
 from jellytoast.settings_widgets import WrapCheckBox
 from jellytoast.theme import _hex_to_rgb
 from jellytoast.ui_helpers import (
-    TEXT,
     TEXT_DIM,
     TEXT_FAINT,
     ink_alpha,
@@ -55,6 +52,13 @@ class _ScrobblingPageMixin:
         else:
             border = ink_alpha(0.12)
             bg = ink_alpha(0.03)
+        from jellytoast import look
+
+        if look.terminal():
+            from jellytoast.settings_terminal import notice_qss
+
+            warning.setStyleSheet(notice_qss(accent=getattr(self, "_scrobble_banner_accent", False)))
+            return
         warning.setStyleSheet(
             f"color: {TEXT_DIM}; {type_qss(TYPE_CAPTION)}"
             f"padding: 10px 12px; border: 1px solid {border};"
@@ -63,11 +67,9 @@ class _ScrobblingPageMixin:
 
     # ── Page: Scrobbling ────────────────────────────────────────────────
     # ListenBrainz is fully live (token validate, server-scrobble
-    # detection, offline queue). The Last.fm section is built but hidden
-    # until an API key ships (lastfm.is_configured() gates it).
+    # detection, offline queue). The Last.fm client has no Settings UI
+    # (no API key registered); its backend stays in jellytoast.scrobble.
     def _build_scrobbling(self) -> QWidget:
-        from jellytoast.scrobble import lastfm as _lastfm
-
         page = QWidget()
         page.setStyleSheet("background: transparent;")
         v = QVBoxLayout(page)
@@ -124,6 +126,7 @@ class _ScrobblingPageMixin:
                 "track is counted twice.",
             )
             self._scrobble_banner_accent = False
+        v.addWidget(self._section_header(QCoreApplication.translate("SettingsDialog", "SERVER SCROBBLING")))
         warning = QLabel(warning_text)
         warning.setWordWrap(True)
         self._scrobble_banner = warning
@@ -258,6 +261,8 @@ class _ScrobblingPageMixin:
         # for the short string they hold. A trailing stretch on the
         # row pushes the Validate button left of the page's right
         # edge to match.
+        if not (getattr(self, "_compact", False) or __import__("jellytoast.platform_compat", fromlist=["x"]).is_mobile_shell()):
+            self._lb_token_edit.setMinimumWidth(260)
         self._lb_token_edit.setMaximumWidth(260)
         token_row.addWidget(self._lb_token_edit)
         self._lb_validate_btn = QPushButton(
@@ -289,58 +294,14 @@ class _ScrobblingPageMixin:
                 self._lb_url_edit.text().strip() or "https://api.listenbrainz.org",
             )
         )
+        if not (getattr(self, "_compact", False) or __import__("jellytoast.platform_compat", fromlist=["x"]).is_mobile_shell()):
+            self._lb_url_edit.setMinimumWidth(260)
         self._lb_url_edit.setMaximumWidth(260)
+        self._lb_url_edit.setCursorPosition(0)
         url_row.addWidget(self._lb_url_edit)
         url_row.addStretch(1)
         v.addLayout(url_row)
 
-        # ── Last.fm ───────────────────────────────────────────────────
-        # Deferred 2026-05-20 — the in-app API credentials aren't
-        # registered (Last.fm's signup WAF kept blocking it), so the
-        # whole section stays hidden rather than showing an apologetic
-        # "coming soon" placeholder. ``is_configured()`` is False while
-        # the API key is empty; populate the key to bring it back.
-        # ListenBrainz above is the supported scrobbling path.
-        if _lastfm.is_configured():
-            v.addWidget(self._section_header("Last.fm"))
-            self._lf_enabled = WrapCheckBox(
-                QCoreApplication.translate("SettingsDialog", "Enable Last.fm scrobbling")
-            )
-            self._lf_enabled.setChecked(self.s.lastfm_enabled)
-            self._lf_enabled.toggled.connect(lambda v: setattr(self.s, "lastfm_enabled", v))
-            v.addWidget(self._lf_enabled)
-            if srv_lf:
-                self._lf_enabled.setEnabled(False)
-                self._lf_enabled.setToolTip(
-                    QCoreApplication.translate(
-                        "SettingsDialog",
-                        "Your Navidrome server is already scrobbling to "
-                        "Last.fm. Disable it there to use jellytoast's "
-                        "Last.fm client instead.",
-                    )
-                )
-
-            lf_row = QHBoxLayout()
-            lf_row.setSpacing(8)
-            self._lf_status = QLabel(self._lf_status_text())
-            self._lf_status.setStyleSheet(f"color: {TEXT_FAINT}; {type_qss(TYPE_CAPTION)}")
-            lf_row.addWidget(self._lf_status, 1)
-            if self.s.lastfm_session_key:
-                self._lf_action_btn = QPushButton(
-                    QCoreApplication.translate("SettingsDialog", "Disconnect")
-                )
-                self._lf_action_btn.setObjectName("ghost")
-                self._lf_action_btn.clicked.connect(self._on_lf_disconnect)
-            else:
-                self._lf_action_btn = QPushButton(
-                    QCoreApplication.translate("SettingsDialog", "Connect to Last.fm…")
-                )
-                self._lf_action_btn.setObjectName("ghost")
-                self._lf_action_btn.clicked.connect(self._on_lf_connect)
-            lf_row.addWidget(self._lf_action_btn)
-            v.addLayout(lf_row)
-
-        v.addStretch(1)
         return page
 
     def _lb_status_text(self) -> str:
@@ -352,12 +313,6 @@ class _ScrobblingPageMixin:
                 "SettingsDialog", "Token saved — click Validate to confirm."
             )
         return QCoreApplication.translate("SettingsDialog", "Not validated yet.")
-
-    def _lf_status_text(self) -> str:
-        name = self.s.lastfm_username
-        if name:
-            return QCoreApplication.translate("SettingsDialog", "Connected as {0}.").format(name)
-        return QCoreApplication.translate("SettingsDialog", "Not connected.")
 
     def _on_lb_token_changed(self):
         new_token = (self._lb_token_edit.text() or "").strip()
@@ -408,129 +363,3 @@ class _ScrobblingPageMixin:
                     "SettingsDialog", "Couldn't validate — check the token and try again."
                 )
             )
-
-    def _on_lf_connect(self):
-        from PySide6.QtCore import QUrl
-        from PySide6.QtGui import QDesktopServices
-
-        from jellytoast.async_io import run_async
-        from jellytoast.scrobble import lastfm as _lf
-
-        # Step 1: get a request token. Step 2: open browser. Step 3:
-        # poll auth.getSession every 3s until the user authorizes (or
-        # cancels via the dialog's Close).
-        self._lf_action_btn.setEnabled(False)
-        self._lf_status.setText(QCoreApplication.translate("SettingsDialog", "Requesting token…"))
-
-        def _on_token(token):
-            if not token:
-                self._lf_status.setText(
-                    QCoreApplication.translate(
-                        "SettingsDialog", "Couldn't reach Last.fm — try again later."
-                    )
-                )
-                self._lf_action_btn.setEnabled(True)
-                return
-            QDesktopServices.openUrl(QUrl(_lf.auth_url(token)))
-            self._lf_open_auth_modal(token)
-
-        run_async(
-            _lf.get_token,
-            on_result=_on_token,
-            on_error=lambda _e: _on_token(None),
-        )
-
-    def _lf_open_auth_modal(self, token: str):
-        from jellytoast.async_io import run_async
-        from jellytoast.scrobble import lastfm as _lf
-
-        dlg = QDialog(self)
-        dlg.setWindowTitle(QCoreApplication.translate("SettingsDialog", "Connect to Last.fm"))
-        dlg.setFixedWidth(380)
-        dlg.setModal(True)
-        v = QVBoxLayout(dlg)
-        v.setContentsMargins(20, 20, 20, 20)
-        v.setSpacing(10)
-        msg = QLabel(
-            QCoreApplication.translate(
-                "SettingsDialog",
-                'We\'ve opened Last.fm in your browser. Click "Allow" '
-                "there, then come back — jellytoast will detect the "
-                "approval automatically.",
-            )
-        )
-        msg.setWordWrap(True)
-        msg.setStyleSheet(f"color: {TEXT}; {type_qss(TYPE_BODY)}")
-        v.addWidget(msg)
-        status = QLabel(QCoreApplication.translate("SettingsDialog", "Waiting for authorization…"))
-        status.setStyleSheet(f"color: {TEXT_FAINT}; {type_qss(TYPE_CAPTION)}")
-        v.addWidget(status)
-        btn_row = QHBoxLayout()
-        btn_row.addStretch(1)
-        cancel_btn = QPushButton(QCoreApplication.translate("SettingsDialog", "Cancel"))
-        cancel_btn.setObjectName("ghost")
-        cancel_btn.clicked.connect(dlg.reject)
-        btn_row.addWidget(cancel_btn)
-        v.addLayout(btn_row)
-
-        # Poll auth.getSession every 3 seconds. Each tick spawns a
-        # run_async; the dialog timer is what gets cancelled when the
-        # user hits Cancel — pending workers just become no-ops by the
-        # time their result lands (we re-check dlg.isVisible).
-        timer = QTimer(dlg)
-        timer.setInterval(3000)
-
-        def _poll():
-            if not dlg.isVisible():
-                return
-
-            def _on_session(sess):
-                if not dlg.isVisible():
-                    return
-                if sess and sess.get("key"):
-                    self.s.lastfm_session_key = sess["key"]
-                    self.s.lastfm_username = sess.get("name", "")
-                    self.s.lastfm_enabled = True
-                    self._lf_action_btn.setText(
-                        QCoreApplication.translate("SettingsDialog", "Disconnect")
-                    )
-                    try:
-                        self._lf_action_btn.clicked.disconnect()
-                    except Exception:
-                        pass
-                    self._lf_action_btn.clicked.connect(self._on_lf_disconnect)
-                    self._lf_action_btn.setEnabled(True)
-                    self._lf_status.setText(self._lf_status_text())
-                    timer.stop()
-                    dlg.accept()
-
-            run_async(
-                _lf.get_session,
-                token,
-                on_result=_on_session,
-                on_error=lambda _e: None,
-            )
-
-        timer.timeout.connect(_poll)
-        timer.start()
-        dlg.exec()
-        timer.stop()
-        if not self.s.lastfm_session_key:
-            self._lf_status.setText(
-                QCoreApplication.translate("SettingsDialog", "Connection cancelled.")
-            )
-            self._lf_action_btn.setEnabled(True)
-
-    def _on_lf_disconnect(self):
-        self.s.lastfm_session_key = ""
-        self.s.lastfm_username = ""
-        self.s.lastfm_enabled = False
-        self._lf_action_btn.setText(
-            QCoreApplication.translate("SettingsDialog", "Connect to Last.fm…")
-        )
-        try:
-            self._lf_action_btn.clicked.disconnect()
-        except Exception:
-            pass
-        self._lf_action_btn.clicked.connect(self._on_lf_connect)
-        self._lf_status.setText(self._lf_status_text())

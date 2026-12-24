@@ -70,7 +70,7 @@ from PySide6.QtWidgets import (
 # tile paint. Attribute access (``_u.TEXT``) is a single sys.modules
 # lookup; ``from X import Y`` inside a paint runs the IMPORT_NAME +
 # IMPORT_FROM opcodes every call.
-from jellytoast import disk_cache, touch
+from jellytoast import disk_cache, look, touch
 from jellytoast import ui_helpers as _u
 from jellytoast.design_tokens import (
     RADIUS_LG,
@@ -749,6 +749,20 @@ def _corner_hover_rect(cover_rect: QRect, corner: str) -> QRect:
     return QRect(left, top, right - left, bottom - top)
 
 
+def _paint_corner_chars(painter: QPainter, btn: QRect, text: str, color: str) -> None:
+    """A cover's corner control under the terminal look: characters on a strip."""
+    from jellytoast import design_tokens as dt
+
+    painter.save()
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(overlay_disc_qcolor())
+    painter.drawRect(btn)
+    painter.setFont(dt.font(dt.TYPE_CAPTION))
+    painter.setPen(QColor(color))
+    painter.drawText(btn, int(Qt.AlignmentFlag.AlignCenter), text)
+    painter.restore()
+
+
 def _paint_progress_ring(
     painter: QPainter,
     cover_rect: QRect,
@@ -765,6 +779,9 @@ def _paint_progress_ring(
     from jellytoast.icons import ICON_ACCENT
 
     btn = _corner_rect(cover_rect, "bl")
+    if look.terminal():
+        _paint_corner_chars(painter, btn, f"{int(fraction * 100)}%", _u.ACCENT)
+        return
     painter.save()
     painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
     # Backdrop — matches _paint_corner_button so the swap reads as a
@@ -820,6 +837,12 @@ def _paint_corner_button(
     from jellytoast.icons import ICON_ACCENT, ICON_BRIGHT, _svg_pix
 
     btn = _corner_rect(cover_rect, corner)
+    if look.terminal():
+        from jellytoast import kit
+
+        name = filled_glyph if filled else outline_glyph
+        _paint_corner_chars(painter, btn, kit.glyph(name), _u.ACCENT if filled else _u.TEXT)
+        return
     painter.save()
     painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
     # Backdrop — matches CoverOverlayButton's disc so the two surfaces
@@ -866,6 +889,17 @@ def _paint_cover_placeholder(painter, rect, radius, kind):
         painter.setOpacity(0.34)
         painter.drawPixmap(int(gx), int(gy), pix)
         painter.restore()
+
+
+def _tile_play_label() -> str:
+    """The terminal look's play overlay: ``> play``."""
+    return "> " + QCoreApplication.translate("_LibraryListView", "Play").lower()
+
+
+def _tile_play_font():
+    from jellytoast import design_tokens as dt
+
+    return dt.font(dt.TYPE_BODY)
 
 
 class _TileDelegate(QStyledItemDelegate):
@@ -1028,28 +1062,37 @@ class _TileDelegate(QStyledItemDelegate):
             painter.save()
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(overlay_disc_qcolor())
-            painter.drawEllipse(ov_rect)
-            # Play triangle — drawn directly with a QPainterPath so we
-            # don't depend on QIcon.pixmap() (which intermittently
-            # returns a null pixmap when the icon was registered at a
-            # different size than requested). Geometry is hand-tuned
-            # to look balanced inside the 56px circle.
-            cx = ov_rect.center().x()
-            cy = ov_rect.center().y()
-            tri_w = 14
-            tri_h = 16
-            # Optical-center nudge — the triangle's visual mass sits
-            # slightly left of its bounding-box center, so shift right.
-            left = cx - tri_w // 2 + 2
-            top = cy - tri_h // 2
-            tri = QPainterPath()
-            tri.moveTo(left, top)
-            tri.lineTo(left + tri_w, cy)
-            tri.lineTo(left, top + tri_h)
-            tri.closeSubpath()
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(*ink_rgb()))
-            painter.drawPath(tri)
+            if look.terminal():
+                # Text, not a button: ``> play`` on a strip that keeps it
+                # readable over any cover.
+                over = self._hover_pos is not None and ov_rect.contains(self._hover_pos)
+                painter.drawRect(ov_rect)
+                painter.setFont(_tile_play_font())
+                painter.setPen(QColor(_u.ACCENT if over else _u.TEXT))
+                painter.drawText(ov_rect, int(Qt.AlignmentFlag.AlignCenter), _tile_play_label())
+            else:
+                painter.drawEllipse(ov_rect)
+                # Play triangle — drawn directly with a QPainterPath so we
+                # don't depend on QIcon.pixmap() (which intermittently
+                # returns a null pixmap when the icon was registered at a
+                # different size than requested). Geometry is hand-tuned
+                # to look balanced inside the 56px circle.
+                cx = ov_rect.center().x()
+                cy = ov_rect.center().y()
+                tri_w = 14
+                tri_h = 16
+                # Optical-center nudge — the triangle's visual mass sits
+                # slightly left of its bounding-box center, so shift right.
+                left = cx - tri_w // 2 + 2
+                top = cy - tri_h // 2
+                tri = QPainterPath()
+                tri.moveTo(left, top)
+                tri.lineTo(left + tri_w, cy)
+                tri.lineTo(left, top + tri_h)
+                tri.closeSubpath()
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(QColor(*ink_rgb()))
+                painter.drawPath(tri)
             painter.restore()
 
         # Bottom-left state machine:
@@ -1204,6 +1247,11 @@ class _TileDelegate(QStyledItemDelegate):
         content_x = cell_rect.x() + (cell_rect.width() - cover_size) // 2
         cover_cx = content_x + cover_size // 2
         cover_cy = cell_rect.y() + cover_size // 2
+        if look.terminal():  # as big as its text: ``> play``
+            fm = QFontMetrics(_tile_play_font())
+            w = fm.horizontalAdvance(_tile_play_label()) + 16
+            h = fm.height() + 8
+            return QRect(cover_cx - w // 2, cover_cy - h // 2, w, h)
         return QRect(
             cover_cx - self.OVERLAY_SIZE // 2,
             cover_cy - self.OVERLAY_SIZE // 2,
@@ -1353,10 +1401,13 @@ class _RowDelegate(QStyledItemDelegate):
             path.addRoundedRect(QRectF(inset), rad(4), rad(4))
             painter.fillPath(path, QColor(*ink_rgb(), 22))
         elif option.state & QStyle.StateFlag.State_MouseOver:
-            inset = rect.adjusted(2, 2, -2, -2)
-            path = QPainterPath()
-            path.addRoundedRect(QRectF(inset), rad(4), rad(4))
-            painter.fillPath(path, QColor(*ink_rgb(), 13))
+            if look.terminal():  # accent text, no wash
+                _TEXT = _u.ACCENT
+            else:
+                inset = rect.adjusted(2, 2, -2, -2)
+                path = QPainterPath()
+                path.addRoundedRect(QRectF(inset), rad(4), rad(4))
+                painter.fillPath(path, QColor(*ink_rgb(), 13))
 
         # Thumb cell — centered vertically inside the row.
         thumb_y = rect.y() + (rect.height() - self.THUMB_SIZE) // 2
@@ -2269,7 +2320,8 @@ class LibraryGrid(_PaginatorMixin, QWidget):
         """)
 
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, SPACE_LG, 0, 0)
+        # Terminal look: rows run up into the block's line, top as at the bottom.
+        outer.setContentsMargins(0, 0 if look.terminal() else SPACE_LG, 0, 0)
         outer.setSpacing(0)
 
         # Model + delegates + view.

@@ -34,7 +34,8 @@ Rectangle {
     }
     Behavior on tone { ColorAnimation { duration: 600 } }
 
-    visible: prefs.frosted && known
+    // The terminal look keeps a plain ground (august, 2026-11-11).
+    visible: prefs.frosted && known && !theme.terminal
     gradient: Gradient {
         GradientStop { position: 0.0; color: root.tone }
         GradientStop {

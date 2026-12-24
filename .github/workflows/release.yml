@@ -31,6 +31,16 @@ on:
           - validate
           - upload
         default: validate
+      smoke_launches:
+        description: "Windows smoke test: how many times to start the app (more to catch a rare startup crash)"
+        default: "1"
+      look_shots:
+        description: "Photograph the built app's pages on Windows and macOS (artifacts look-windows, look-macos)"
+        type: boolean
+        default: false
+      look_mac_run:
+        description: "With look_shots: take the Mac app from this earlier run (its id) instead of building it; skips both Mac builds"
+        default: ""
 
 # Least-privilege default: only the draft-release job needs write (it
 # mints the release); the build jobs run read-only so a compromised build
@@ -255,16 +265,40 @@ jobs:
         shell: pwsh
         env:
           QT_QPA_PLATFORM: offscreen
+          LAUNCHES: ${{ inputs.smoke_launches || '1' }}
         run: |
           $exe = "dist\jellytoast\jellytoast.exe"
           if (-not (Test-Path $exe)) { throw "$exe missing" }
-          $p = Start-Process -FilePath $exe -PassThru
-          Start-Sleep -Seconds 12
-          if ($p.HasExited) {
-            throw "app exited early (rc=$($p.ExitCode)) — likely an import/loader failure"
+          $launches = [Math]::Max(1, [int]$env:LAUNCHES)
+          $crashes = 0
+          $state = "$env:LOCALAPPDATA\jellytoast", "$env:APPDATA\jellytoast"
+          for ($i = 1; $i -le $launches; $i++) {
+            # Each launch is a first launch, until one crashes: then its logs stay.
+            if (-not $crashes) {
+              Remove-Item ($state + "HKCU:\Software\jellytoast") -Recurse -Force -ErrorAction SilentlyContinue
+            }
+            $p = Start-Process -FilePath $exe -PassThru
+            if ($p.WaitForExit(12000)) {
+              $crashes++
+              Write-Host "launch ${i}: exited early (rc=$($p.ExitCode))"
+            } else {
+              Write-Host "launch ${i}: still alive after 12s — Qt + bundle initialized OK"
+              Stop-Process -Id $p.Id -Force
+              $p.WaitForExit()
+            }
           }
-          Write-Host "still alive after 12s — Qt + bundle initialized OK"
-          Stop-Process -Id $p.Id -Force
+          if ($crashes) {
+            # The windowed app has no stderr: a native crash leaves its Python
+            # stacks in crash.log (boot_env._enable_faulthandler).
+            Get-ChildItem $state -Recurse -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object {
+              Write-Host "--- $($_.FullName)"
+              Get-Content $_.FullName -Tail 400 | Write-Host
+            }
+            # Windows' own report names the module that faulted.
+            Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error' } `
+                -MaxEvents 10 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.Message }
+            throw "app exited early in $crashes of $launches launches (logs above)"
+          }
       # Sign the frozen tree (exe + bundled DLLs incl. libmpv-2.dll) BEFORE it
       # ships to the installer job, so every carried binary is signed.
       - name: Code-sign frozen bundle (Azure Artifact Signing)
@@ -400,6 +434,7 @@ jobs:
           # Intel (macos-15-intel, x86_64) dropped in 0.2.3: Homebrew stopped
           # shipping Intel bottles, so the leg would have to build the whole
           # mpv closure from source. Apple Silicon only from here on.
+    if: ${{ !inputs.look_mac_run }}  # empty on a tag push
     runs-on: ${{ matrix.runner }}
     # Signing, DMG and notarization happen in package-macos.
     permissions:
@@ -636,6 +671,73 @@ jobs:
         with:
           subject-path: dist/*-macos-arm64.dmg
 
+  look-shots:
+    # How the built app really looks on the two systems we have no screen for:
+    # the runners have a desktop, so start it there, sign in to the public
+    # Navidrome demo and photograph each page (dev/look_shots.py). Manual runs
+    # only, on request. Pictures: the artifacts look-windows and look-macos.
+    # always(): one system's pictures don't wait for the other's build (GitHub
+    # sometimes has no Mac free); the leg without a build fails on its own.
+    if: always() && github.event_name == 'workflow_dispatch' && inputs.look_shots
+    needs: [build-windows, build-macos]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            name: windows
+            artifact: tmp-windows-dist-x64
+            app: app/jellytoast/jellytoast.exe
+          - runner: macos-15
+            name: macos
+            artifact: tmp-macos-app-arm64
+            app: app/jellytoast.app/Contents/MacOS/jellytoast
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read  # look_mac_run: another run's artifact
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ matrix.artifact }}
+          path: built
+          run-id: ${{ matrix.name == 'macos' && inputs.look_mac_run || github.run_id }}
+          github-token: ${{ matrix.name == 'macos' && inputs.look_mac_run && github.token || '' }}
+      - name: Unpack the built app
+        shell: bash
+        run: |
+          mkdir app
+          if [ "${{ matrix.name }}" = windows ]; then
+            7z x -y -oapp built/*.zip > /dev/null
+          else
+            tar -C app -xzf built/*.tar.gz
+          fi
+          ls app
+      - name: A normal desktop size (the runner starts at 1024x768)
+        if: matrix.name == 'windows'
+        shell: pwsh
+        continue-on-error: true
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      - name: Photograph the pages
+        shell: bash
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          pip install "PySide6-Essentials"
+          python dev/look_shots.py --app "$PWD/${{ matrix.app }}" --out shots
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: look-${{ matrix.name }}
+          path: shots
+          retention-days: 14
+
   build-mas:
     # Mac App Store (sandboxed .pkg) build. Mirrors build-macos but with the
     # MAS-specific pieces: LGPL/no-Lua libmpv (the App Sandbox rejects the
@@ -650,11 +752,14 @@ jobs:
     # release — draft-release doesn't `need` this job, so a MAS hiccup never blocks
     # the release. Everything past the symbol scan activates only when the MAS
     # secrets exist (they do). Setup: jellytoast-ops → packaging/macos/mas/MAS_SPIKE.md.
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
-    runs-on: macos-14
+    if: (github.event_name == 'workflow_dispatch' && !inputs.look_mac_run) || github.event_name == 'push'
+    # macos-14 was retired by GitHub (2026-11-02). The runner sets the floor, as
+    # in build-macos: the store app needs macOS 15 too.
+    runs-on: macos-15
     timeout-minutes: 50  # productbuild can hang on a keychain prompt — fail fast, never burn the 6h default
     env:
       MAS_SIGN: ${{ secrets.MAS_PROVISION_PROFILE != '' }}
+      MACOSX_DEPLOYMENT_TARGET: "15.0"
     permissions:
       contents: read
     steps:
@@ -673,6 +778,32 @@ jobs:
             JT_PIP=pip JT_PYI=pyinstaller JT_PY=python3 \
             JT_DIST=dist JT_WORK=build \
             bash packaging/macos/mas/build_mas_app.sh
+      # Before the store signature: signed for the store, it only runs from the
+      # store. Without libmpv the app exits by itself here (app.py).
+      - name: Smoke-test the .app (boots headless, import mpv OK)
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          dist/jellytoast.app/Contents/MacOS/jellytoast &
+          PID=$!
+          sleep 12
+          if kill -0 "$PID" 2>/dev/null; then
+            echo "still alive after 12s — initialized OK"
+            kill "$PID" 2>/dev/null || true
+          else
+            wait "$PID"; rc=$?
+            echo "app exited early (rc=$rc) — likely an import/loader failure"
+            exit 1
+          fi
+      - name: Pin the macOS floor in the bundle's Info.plist
+        # Before signing. The spec's default (12.0) would let the store offer it
+        # to a macOS the bundled libraries don't load on.
+        run: |
+          /usr/libexec/PlistBuddy -c \
+            "Set :LSMinimumSystemVersion ${MACOSX_DEPLOYMENT_TARGET}" \
+            dist/jellytoast.app/Contents/Info.plist
+          /usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' \
+            dist/jellytoast.app/Contents/Info.plist
       - name: Non-public-API symbol scan (Qt / CPython / lzma)
         run: bash packaging/macos/mas/scan_symbols.sh dist/jellytoast.app
       # --- everything below activates only once the MAS secrets exist ---

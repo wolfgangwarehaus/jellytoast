@@ -7,6 +7,7 @@ the same bus signals the Widgets UI emits — one player, two front ends.
 from __future__ import annotations
 
 import logging
+import time
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
 from PySide6.QtGui import QColor
@@ -33,6 +34,13 @@ class PlayerController(QObject):
         self._playing = False
         self._position = 0
         self._duration = 0
+        from PySide6.QtCore import QTimer
+
+        self._pos_emitted = 0.0
+        self._pos_trailing = QTimer(self)
+        self._pos_trailing.setSingleShot(True)
+        self._pos_trailing.setInterval(self._POSITION_UI_MS)
+        self._pos_trailing.timeout.connect(self._emit_position)
         self._repeat = str(getattr(getattr(queue, "repeat_mode", None), "value", "off") or "off")
         self._shuffle = bool(getattr(queue, "shuffle_enabled", False))
         ctx = getattr(queue, "context", None)
@@ -97,8 +105,27 @@ class PlayerController(QObject):
         self._playing = on
         self.changed.emit()
 
+    # QML hears the position at most this often (a seek or a track change
+    # goes through at once). mpv reports time-pos many times a second and
+    # each one re-laid-out the seek bar's text and both times; nothing on
+    # screen changes faster than this (2026-11-11, phone CPU).
+    _POSITION_UI_MS = 250
+
     def _on_position(self, ms: int) -> None:
-        self._position = int(ms)
+        ms = int(ms)
+        jump = abs(ms - self._position) > 1500
+        self._position = ms
+        now = time.monotonic()
+        if jump or now - self._pos_emitted >= self._POSITION_UI_MS / 1000:
+            self._pos_emitted = now
+            self._pos_trailing.stop()
+            self.positionChanged.emit()
+        elif not self._pos_trailing.isActive():
+            # The last tick before a pause still lands on screen.
+            self._pos_trailing.start()
+
+    def _emit_position(self) -> None:
+        self._pos_emitted = time.monotonic()
         self.positionChanged.emit()
 
     def _on_duration(self, ms: int) -> None:

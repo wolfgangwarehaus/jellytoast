@@ -36,7 +36,11 @@ from jellytoast.theme import _darken, _hex_to_rgb
 # frosted themes so a preset reads like a native theme, not a recolor.
 _GLASS_A = 172
 _DIM_A = 0.7
-_FAINT_A = 0.4
+# The faint text role is real text (format lines, hints, empty meter steps):
+# a solid colour, base03 lifted until it reads at this ratio on the ground
+# and on a panel (docs/redesign/PLAN.md §2). It was base05 at 0.4 alpha,
+# which failed 4.5:1 and came out a different colour on every fill.
+FAINT_MIN_CONTRAST = 4.5
 
 
 @dataclass(frozen=True)
@@ -58,6 +62,43 @@ def _rgba(hex_str: str, alpha: float) -> str:
     return f"rgba({r},{g},{b},{alpha})"
 
 
+def _rel_luminance(hex_str: str) -> float:
+    """WCAG relative luminance of ``#rrggbb`` in [0, 1]."""
+
+    def chan(c: int) -> float:
+        v = c / 255.0
+        return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+
+    r, g, b = _hex_to_rgb(hex_str)
+    return 0.2126 * chan(r) + 0.7152 * chan(g) + 0.0722 * chan(b)
+
+
+def contrast_ratio(a_hex: str, b_hex: str) -> float:
+    """WCAG contrast ratio between two ``#rrggbb`` colours (1.0 – 21.0)."""
+    la, lb = _rel_luminance(a_hex), _rel_luminance(b_hex)
+    return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+
+
+def lift_to_contrast(fg_hex: str, toward_hex: str, grounds, ratio: float = FAINT_MIN_CONTRAST) -> str:
+    """``fg_hex`` moved toward ``toward_hex`` (the text colour) just far
+    enough to reach ``ratio`` on every ``#rrggbb`` in ``grounds``. Stops at
+    ``toward_hex`` when even that falls short (a scheme with weak text)."""
+    f, t = _hex_to_rgb(fg_hex), _hex_to_rgb(toward_hex)
+    out = fg_hex
+    for step in range(51):
+        k = step / 50
+        out = "#{:02x}{:02x}{:02x}".format(*(round(a + (b - a) * k) for a, b in zip(f, t, strict=True)))
+        if all(contrast_ratio(out, g) >= ratio for g in grounds):
+            break
+    return out
+
+
+def faint_text(base16: dict[str, str]) -> str:
+    """The faint text role for a base16 scheme: base03 lifted to 4.5:1 on
+    the ground (base00) and the panel fill (base01)."""
+    return lift_to_contrast(base16["base03"], base16["base05"], (base16["base00"], base16["base01"]))
+
+
 def _base16_to_palette(p: ThemePreset) -> dict:
     """Resolve a preset's base16 data into an ``import_palette`` dict.
 
@@ -74,10 +115,12 @@ def _base16_to_palette(p: ThemePreset) -> dict:
         "tokens": {
             # accent — ONLY ACCENT; engine cascade fills the deep/border followers
             "ACCENT": b[p.accent_slot],
+            # the second accent is base16's cyan in every scheme
+            "SECOND": b["base0C"],
             # text
             "TEXT": b["base05"],
             "TEXT_DIM": _rgba(b["base05"], _DIM_A),
-            "TEXT_FAINT": _rgba(b["base05"], _FAINT_A),
+            "TEXT_FAINT": _rgba(faint_text(b), 1.0),
             "IDLE_TEXT": b["base04"],
             "ERROR_FG": b["base08"],
             "WARN_FG": b["base09"],
@@ -109,7 +152,7 @@ def _base16_to_palette(p: ThemePreset) -> dict:
 # SAME set so switching never leaves orphan overrides). Kept in sync with
 # _base16_to_palette by test_theme_presets.
 EMITTED_TOKENS: tuple[str, ...] = (
-    "ACCENT", "TEXT", "TEXT_DIM", "TEXT_FAINT", "IDLE_TEXT", "ERROR_FG", "WARN_FG",
+    "ACCENT", "SECOND", "TEXT", "TEXT_DIM", "TEXT_FAINT", "IDLE_TEXT", "ERROR_FG", "WARN_FG",
     "BG", "BG_PANEL", "POPUP_OPAQUE_FILL", "BG_CARD", "SELECTED_ROW",
     "SURFACE_INPUT", "SURFACE_INPUT_FOCUS", "BORDER", "BODY_COLOR",
     "MINI_BODY_COLOR", "DIALOG_BODY_COLOR", "DANGER", "DANGER_DEEP",
@@ -122,6 +165,27 @@ EMITTED_TOKENS: tuple[str, ...] = (
 # 0A yellow · 0B green · 0C cyan · 0D blue · 0E magenta/purple · 0F brown.
 
 BUILTIN_PRESETS: list[ThemePreset] = [
+    # jellytoast's own pair for the terminal look (docs/redesign/PLAN.md §2):
+    # coffee-brown ground, cream ink, rust accent, teal second. Paper is the
+    # light twin from the same session's mock-ups.
+    ThemePreset(
+        name="jellytoast Autumn", variant="dark", accent_slot="base09",
+        base16={
+            "base00": "#1f1712", "base01": "#2a2019", "base02": "#3a2d24", "base03": "#4a3a2e",
+            "base04": "#b89e82", "base05": "#e8d6bd", "base06": "#f0e2cc", "base07": "#f8ecd8",
+            "base08": "#d47a66", "base09": "#d9683a", "base0A": "#e0a458", "base0B": "#9fb88a",
+            "base0C": "#7aa39a", "base0D": "#8fb0d8", "base0E": "#b8a0e0", "base0F": "#c98a7a",
+        },
+    ),
+    ThemePreset(
+        name="jellytoast Paper", variant="light", accent_slot="base09",
+        base16={
+            "base00": "#e9e1d1", "base01": "#f3ede1", "base02": "#e2d8c3", "base03": "#c9bca5",
+            "base04": "#6a5f50", "base05": "#2b2622", "base06": "#1f1b18", "base07": "#141210",
+            "base08": "#a8402a", "base09": "#b5542f", "base0A": "#8a6a1e", "base0B": "#5c7a3e",
+            "base0C": "#4f7f74", "base0D": "#3d6a8a", "base0E": "#7a6aa8", "base0F": "#8f5a44",
+        },
+    ),
     ThemePreset(
         name="Catppuccin Mocha", variant="dark", accent_slot="base0E",
         base16={
@@ -312,6 +376,7 @@ def _fam(key: str, label: str, dark_name: str, light_name: str | None = None) ->
 
 
 THEME_FAMILIES: dict[str, ThemeFamily] = {
+    "autumn": _fam("autumn", "Autumn", "jellytoast Autumn", "jellytoast Paper"),
     "catppuccin": _fam("catppuccin", "Catppuccin", "Catppuccin Mocha", "Catppuccin Latte"),
     "catppuccin-frappe": _fam("catppuccin-frappe", "Catppuccin Frappé", "Catppuccin Frappé"),
     "catppuccin-macchiato": _fam(
@@ -330,6 +395,7 @@ THEME_FAMILIES: dict[str, ThemeFamily] = {
 # Dropdown order for the preset families (the UI prepends the "jellytoast"
 # sentinel first). Keeps the Catppuccin flavours adjacent.
 FAMILY_ORDER: list[str] = [
+    "autumn",
     "catppuccin",
     "catppuccin-frappe",
     "catppuccin-macchiato",

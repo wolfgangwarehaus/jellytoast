@@ -239,6 +239,16 @@ if sys.platform == "darwin":
             f"merge symmetry: {sorted(b[0] for b in _mac_drop)}"
         )
 
+# --- macOS: libmpv keeps its own FFmpeg, not Qt's of the same name ----------
+if sys.platform == "darwin" and _dylibs:
+    from PyInstaller.depend.bindepend import get_imports
+
+    sys.path.insert(0, SPECPATH)
+    from mac_libs import keep_libmpv_libs
+
+    a.binaries, a.datas, _own = keep_libmpv_libs(a.binaries, a.datas, _dylibs, get_imports)
+    print(f"jellytoast.spec: libmpv's own copy instead of Qt's: {_own or 'no name clash'}")
+
 # --- Prune Qt payload PyInstaller collects but jellytoast never uses -------
 # The `excludes=` list above is a PYTHON-import filter: it stops
 # `import PySide6.QtQuick` from pulling the module in, but it cannot stop

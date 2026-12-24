@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from jellytoast import look
 from jellytoast.design_tokens import (
     TYPE_BODY,
     TYPE_CAPTION,
@@ -32,6 +33,7 @@ from jellytoast.player_state import PlayerBus
 from jellytoast.selector import (
     Selector as _Selector,  # noqa: E402  (deliberate post-class import for layout)
 )
+from jellytoast.settings_terminal import notice_qss
 from jellytoast.settings_widgets import (
     _THEME_MODE_CHOICES,
     LYRICS_FONT_SIZES,
@@ -74,7 +76,9 @@ class _DisplayPageMixin:
         )
         self._theme_restart_notice.setWordWrap(True)
         self._theme_restart_notice.setStyleSheet(
-            f"color: {TEXT}; "
+            notice_qss(accent=True)
+            if look.terminal()
+            else f"color: {TEXT}; "
             f"background: rgba({_ar2},{_ag2},{_ab2},0.18); "
             f"border-radius: {rad(6)}px; "
             f"padding: 10px 14px; "
@@ -83,6 +87,57 @@ class _DisplayPageMixin:
         self._theme_restart_notice.setMinimumHeight(36)
         self._theme_restart_notice.hide()
         v.addWidget(self._theme_restart_notice)
+
+        v.addWidget(self._section_header(QCoreApplication.translate("SettingsDialog", "LOOK")))
+        # Look — Classic or Terminal (docs/redesign/PLAN.md). jellytoast.look
+        # reads it at boot (the tokens depend on it), so restart-required too.
+        look_row = QHBoxLayout()
+        look_row.setContentsMargins(0, 0, 0, 0)
+        look_row.setSpacing(10)
+        look_label = self._field_label(QCoreApplication.translate("SettingsDialog", "Look:"))
+        look_row.addWidget(look_label)
+        self._look_combo = _Selector()
+        from jellytoast.look import DESKTOP_LOOKS, LOOKS
+
+        self._initial_look = self.s.look
+        # The system look is the phone UI's; listed here only when it's the
+        # saved pick (so opening Settings doesn't silently change it).
+        for key, label in LOOKS if self._initial_look == "system" else DESKTOP_LOOKS:
+            self._look_combo.addItem(QCoreApplication.translate("SettingsDialog", label), key)
+        self._select_combo_by_data(self._look_combo, self._initial_look)
+        self._look_combo.currentIndexChanged.connect(lambda _=0: self._on_look_changed())
+        self._look_combo.setFixedWidth(max(120, self._THEME_COMBO_W - look_label.sizeHint().width() - 10))
+        look_row.addWidget(self._look_combo)
+        look_hint = self._restart_mark()
+        look_hint.setStyleSheet(f"color: {TEXT_FAINT}; {type_qss(TYPE_CAPTION)}")
+        look_row.addWidget(look_hint)
+        look_row.addStretch(1)
+
+        # Album art — the real covers, or drawn in characters
+        # (jellytoast.ascii_art). Every tile and pane holds its pixmap, so
+        # like the look it applies on the next start.
+        art_row = QHBoxLayout()
+        art_row.setContentsMargins(0, 0, 0, 0)
+        art_row.setSpacing(10)
+        art_label = self._field_label(QCoreApplication.translate("SettingsDialog", "Album art:"))
+        art_row.addWidget(art_label)
+        self._ascii_combo = _Selector()
+        from jellytoast.ascii_art import STYLES as _ASCII_STYLES
+
+        self._ascii_combo.addItem(QCoreApplication.translate("SettingsDialog", "Real covers"), "")
+        for style in _ASCII_STYLES:
+            self._ascii_combo.addItem(style, style)
+        self._initial_ascii_art = self.s.ascii_art
+        self._select_combo_by_data(self._ascii_combo, self._initial_ascii_art)
+        self._ascii_combo.currentIndexChanged.connect(lambda _=0: self._on_ascii_art_changed())
+        self._ascii_combo.setFixedWidth(max(120, self._THEME_COMBO_W - art_label.sizeHint().width() - 10))
+        art_row.addWidget(self._ascii_combo)
+        art_hint = self._restart_mark()
+        art_hint.setStyleSheet(f"color: {TEXT_FAINT}; {type_qss(TYPE_CAPTION)}")
+        art_row.addWidget(art_hint)
+        art_row.addStretch(1)
+        v.addLayout(look_row)
+        v.addLayout(art_row)
 
         # ── Theme ──────────────────────────────────────────────────────
         # One dropdown of theme families (jellytoast + the preset brands) + an
@@ -103,7 +158,9 @@ class _DisplayPageMixin:
         self._blur_hint = QLabel()
         self._blur_hint.setWordWrap(True)
         self._blur_hint.setStyleSheet(
-            f"color: {TEXT_DIM}; "
+            notice_qss()
+            if look.terminal()
+            else f"color: {TEXT_DIM}; "
             f"background: {ink_alpha(0.05)}; "
             f"border-radius: {rad(6)}px; "
             f"padding: 8px 12px; "
@@ -200,18 +257,6 @@ class _DisplayPageMixin:
             _left(self._font_family_combo),
         )
 
-        # Lyrics font size — wires live to PlayerBus, no restart needed.
-        self._lyrics_size_combo = _Selector()
-        for label, key in LYRICS_FONT_SIZES:
-            self._lyrics_size_combo.addItem(label, key)
-        self._select_combo_by_data(self._lyrics_size_combo, self.s.lyrics_font_size)
-        self._lyrics_size_combo.currentIndexChanged.connect(self._on_lyrics_size_changed)
-        self._lyrics_size_combo.setMinimumWidth(185)  # 281 left → 466 (eyedropper right)
-        scaling_form.addRow(
-            self._field_label(QCoreApplication.translate("SettingsDialog", "Lyrics font size:")),
-            _left(self._lyrics_size_combo),
-        )
-
         v.addLayout(scaling_form)
 
         # ── Now-playing info ────────────────────────────────────────────
@@ -279,6 +324,26 @@ class _DisplayPageMixin:
         _np_cols.addStretch(1)  # keep both columns left-packed
         v.addLayout(_np_cols)
 
+        _lyr_form = QFormLayout()
+        _lyr_form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft)
+        _lyr_form.setFormAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        _lyr_form.setHorizontalSpacing(16)
+        _lyr_form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.FieldsStayAtSizeHint)
+        if getattr(self, "_compact", False):
+            _lyr_form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
+        # Lyrics font size — wires live to PlayerBus, no restart needed.
+        self._lyrics_size_combo = _Selector()
+        for label, key in LYRICS_FONT_SIZES:
+            self._lyrics_size_combo.addItem(label, key)
+        self._select_combo_by_data(self._lyrics_size_combo, self.s.lyrics_font_size)
+        self._lyrics_size_combo.currentIndexChanged.connect(self._on_lyrics_size_changed)
+        self._lyrics_size_combo.setMinimumWidth(185)  # 281 left → 466 (eyedropper right)
+        _lyr_form.addRow(
+            self._field_label(QCoreApplication.translate("SettingsDialog", "Lyrics font size:")),
+            _left(self._lyrics_size_combo),
+        )
+        v.addLayout(_lyr_form)
+
         # ── Interface ──────────────────────────────────────────────────
         v.addSpacing(4)
         v.addWidget(self._section_header(QCoreApplication.translate("SettingsDialog", "Interface")))
@@ -308,7 +373,7 @@ class _DisplayPageMixin:
             self._field_label(QCoreApplication.translate("SettingsDialog", "Language:"))
         )
         lang_row.addWidget(self._language_combo)
-        lang_hint = QLabel(QCoreApplication.translate("SettingsDialog", "(needs restart)"))
+        lang_hint = self._restart_mark()
         lang_hint.setStyleSheet(f"color: {TEXT_FAINT}; {type_qss(TYPE_CAPTION)}")
         lang_hint.setWordWrap(bool(getattr(self, "_compact", False)))  # narrow only
         from jellytoast import quick as _quick
@@ -381,18 +446,13 @@ class _DisplayPageMixin:
                 lambda val: setattr(self.s, "native_window_border", val)
             )
             nb_row.addWidget(self._native_border_check)
-            nb_hint = QLabel(QCoreApplication.translate("SettingsDialog", "(needs restart)"))
+            nb_hint = self._restart_mark()
             nb_hint.setStyleSheet(f"color: {TEXT_FAINT}; {type_qss(TYPE_CAPTION)}")
             nb_hint.setWordWrap(bool(getattr(self, "_compact", False)))  # narrow only
             nb_row.addWidget(nb_hint)
             nb_row.addStretch(1)
             v.addLayout(nb_row)
 
-        # Square corners — zero every rounded corner in the UI (windows, album
-        # art, tiles, dialogs, players, buttons, popups); genuinely circular
-        # controls (round icon buttons, the slider handle) stay round.
-        # design_tokens bakes the radii at module import, so this is restart-
-        # required; the toggle persists the intent and shows the notice.
         sc_row = QHBoxLayout()
         sc_row.setContentsMargins(0, 0, 0, 0)
         sc_row.setSpacing(10)
@@ -403,12 +463,20 @@ class _DisplayPageMixin:
         self._square_corners_check.setChecked(self._initial_square_corners)
         self._square_corners_check.toggled.connect(self._on_square_corners_changed)
         sc_row.addWidget(self._square_corners_check)
-        sc_hint = QLabel(QCoreApplication.translate("SettingsDialog", "(needs restart)"))
+        sc_hint = self._restart_mark()
         sc_hint.setStyleSheet(f"color: {TEXT_FAINT}; {type_qss(TYPE_CAPTION)}")
         sc_hint.setWordWrap(bool(getattr(self, "_compact", False)))  # narrow only
         sc_row.addWidget(sc_hint)
         sc_row.addStretch(1)
         v.addLayout(sc_row)
+        if look.terminal():
+            # The terminal look is square already; the toggle only matters
+            # for Classic, where it stays.
+            self._square_corners_check.hide()
+            sc_hint.hide()
+
+        # No footnote: each restart mark says "restart" itself, so the
+        # Look row at the top doesn't send you to the bottom to decode a "*".
 
         # NB: no "Opaque background" toggle. A frosted theme that can't get
         # real compositor blur already falls back to a near-opaque body
@@ -426,6 +494,14 @@ class _DisplayPageMixin:
         v.addSpacing(8)
         v.addStretch(1)
         return page
+
+    def _restart_mark(self) -> QLabel:
+        """The quiet "* restart" after a setting that applies after a
+        restart; hovering says it in full."""
+        mark = QLabel("* " + QCoreApplication.translate("SettingsDialog", "restart"))
+        mark.setStyleSheet(f"color: {TEXT_FAINT}; {type_qss(TYPE_CAPTION)}")
+        mark.setToolTip(QCoreApplication.translate("SettingsDialog", "Applies after a restart"))
+        return mark
 
     def _on_lyrics_size_changed(self):
         key = self._lyrics_size_combo.currentData() or "default"
@@ -500,6 +576,16 @@ class _DisplayPageMixin:
         set_square_corners(bool(on))
         self._refresh_restart_notice_visibility()
 
+    def _on_look_changed(self):
+        # Persist; the look is read once at boot (tokens, chrome), so the
+        # restart notice does the rest.
+        self.s.look = self._look_combo.currentData() or "terminal"
+        self._refresh_restart_notice_visibility()
+
+    def _on_ascii_art_changed(self):
+        self.s.ascii_art = self._ascii_combo.currentData() or ""
+        self._refresh_restart_notice_visibility()
+
     def _on_language_changed(self):
         # Persist the pick; translators only install at boot (main() runs
         # i18n.install before any widget exists), so show the restart notice.
@@ -517,9 +603,12 @@ class _DisplayPageMixin:
         at runtime), and theme mode / accent live-apply via
         ``refresh_theme()`` + ``PlayerBus.theme_changed`` — so none of those are
         part of the dirty check."""
-        dirty = self.s.square_corners != getattr(
-            self, "_initial_square_corners", self.s.square_corners
-        ) or self.s.language != getattr(self, "_initial_language", self.s.language)
+        dirty = (
+            self.s.square_corners != getattr(self, "_initial_square_corners", self.s.square_corners)
+            or self.s.language != getattr(self, "_initial_language", self.s.language)
+            or self.s.look != getattr(self, "_initial_look", self.s.look)
+            or self.s.ascii_art != getattr(self, "_initial_ascii_art", self.s.ascii_art)
+        )
         self._theme_restart_notice.setVisible(dirty)
 
     def _update_blur_hint(self):
@@ -544,10 +633,16 @@ class _DisplayPageMixin:
             and not IS_MACOS
             and blur.status() is not blur.BlurStatus.ACTIVE
         ):
+            # The backends' reasons end in "— using a near-opaque body"
+            # (log wording); here the fallback is said in plain words.
+            why = blur.reason()
+            for tail in ("; using a near-opaque body", " — using a near-opaque body"):
+                if why.endswith(tail):
+                    why = why[: -len(tail)]
             hint.setText(
                 QCoreApplication.translate(
-                    "SettingsDialog", "Frosted glass needs compositor blur — {0}."
-                ).format(blur.reason())
+                    "SettingsDialog", "Panels stay solid: {0}."
+                ).format(why)
             )
             hint.show()
         else:

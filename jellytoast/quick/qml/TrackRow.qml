@@ -16,6 +16,7 @@ SwipeDelegate {
     // The placeholder glyph while the art is missing ("user" for an artist).
     property string coverGlyph: "music_note"
     property bool roundCover: false  // artists, as everywhere else
+    property bool opened: false  // its page lies beside the list (sideways)
     readonly property bool current: trackId !== "" && trackId === player.itemId
     signal queued()
     signal menuRequested(real x, real y)
@@ -24,15 +25,17 @@ SwipeDelegate {
     focusPolicy: Qt.NoFocus
     hoverEnabled: false
     padding: 0
-    leftPadding: 12
-    rightPadding: 16
+    leftPadding: theme.phone ? theme.listInset : 12
+    rightPadding: theme.phone ? theme.listInset : 16
 
     background: Rectangle {
+        // The page's ground (opaque: it covers the swipe-to-queue strip).
+        // Under the look blocks have no fill, so neither do their rows.
         color: theme.background
         Rectangle {
             anchors.fill: parent
-            color: theme.text
-            opacity: row.pressed ? 0.08 : 0
+            color: theme.phone ? theme.raised : theme.text
+            opacity: row.pressed || row.opened ? (theme.phone ? 1 : 0.08) : 0
         }
     }
 
@@ -46,7 +49,7 @@ SwipeDelegate {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 8
             Icon { name: "queue"; tint: theme.onAccent; size: 20; anchors.verticalCenter: parent.verticalCenter }
-            Label { text: qsTr("Add to queue"); color: theme.onAccent; font.pixelSize: 14; font.weight: Font.DemiBold }
+            Label { text: qsTr("Add to queue"); color: theme.onAccent; font.pixelSize: theme.px(14); font.weight: theme.phone ? Font.Normal : Font.DemiBold; font.capitalization: theme.phone ? Font.AllLowercase : Font.MixedCase }
         }
     }
     swipe.onCompleted: {
@@ -55,6 +58,8 @@ SwipeDelegate {
     }
 
     onPressAndHold: row.menuRequested(width / 2, height / 2)
+
+    RowRule {}
 
     contentItem: RowLayout {
         spacing: 12
@@ -70,17 +75,20 @@ SwipeDelegate {
                 source: row.cover
             }
             Label {
-                anchors.centerIn: parent
+                anchors.centerIn: theme.phone ? undefined : parent
+                anchors.verticalCenter: parent.verticalCenter  // the phone: from the words' edge
                 visible: !row.showCover && !row.current
-                text: row.number > 0 ? row.number : ""
+                // Zero-padded under the look: `01` lines up like a tracker.
+                text: row.number > 0 ? (theme.terminal ? ("0" + row.number).slice(-2) : row.number) : ""
                 color: theme.textDim
-                font.pixelSize: 13
+                font.pixelSize: theme.px(13)
                 font.features: { "tnum": 1 }
             }
             Icon {
                 anchors.centerIn: parent
                 visible: !row.showCover && row.current
                 name: player.playing ? "volume" : "pause"
+                chars: player.playing ? ">" : ""  // terminal: "vol" read as volume
                 tint: theme.accent
                 size: 18
             }
@@ -93,7 +101,7 @@ SwipeDelegate {
                 text: row.title
                 color: row.current ? theme.accent : theme.text
                 elide: Text.ElideRight
-                font.pixelSize: 15
+                font.pixelSize: theme.px(15)
             }
             Label {
                 Layout.fillWidth: true
@@ -101,14 +109,14 @@ SwipeDelegate {
                 text: row.subtitle
                 color: theme.textDim
                 elide: Text.ElideRight
-                font.pixelSize: 12
+                font.pixelSize: theme.px(12)
             }
         }
         Label {
             visible: row.length !== ""
             text: row.length
             color: theme.textDim
-            font.pixelSize: 13
+            font.pixelSize: theme.px(13)
             font.features: { "tnum": 1 }
         }
     }

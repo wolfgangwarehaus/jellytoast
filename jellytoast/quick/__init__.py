@@ -14,7 +14,7 @@ import logging
 import os
 from pathlib import Path
 
-from PySide6.QtCore import QObject, Qt, Signal, Slot
+from PySide6.QtCore import QEvent, QObject, Qt, Signal, Slot
 
 logger = logging.getLogger(__name__)
 
@@ -145,16 +145,51 @@ def _start_services(app, core: dict, *, scrobble: bool = True) -> None:
 
 
 def _apply_font(app) -> None:
-    """Settings → Display → Font, else the desktop app's built-in stack
-    (Inter → Noto Sans → sans-serif; the Widgets UI gets it from QSS)."""
+    """Settings → Display → Font, else the phone theme's font while
+    jellytoast follows it (jellytoast.look_follow), else the look's built-in
+    stack (Inter → Noto Sans → sans-serif; the Widgets UI gets it from QSS).
+    Run again on every theme change: the phone's theme can bring a font."""
     from PySide6.QtGui import QFont
 
+    from jellytoast import look, look_follow
     from jellytoast.settings import get_settings
 
     fam = (get_settings().font_family or "").strip()
+    if not fam and look.system():
+        return  # the system look keeps the platform's font
+    families = [fam] if fam else look_follow.font_families(look.terminal()) + list(look.font_families())
+    if app.font().families() == families:
+        return
     f = QFont(app.font())
-    f.setFamilies([fam] if fam else ["Inter", "Segoe UI", "Noto Sans", "sans-serif"])
+    f.setFamilies(families)
     app.setFont(f)
+
+
+def _controls_style() -> str:
+    """The Qt Quick Controls style to force: Basic — except under the system
+    look when ``QT_QUICK_CONTROLS_STYLE`` names a style this Qt can load;
+    then "" (leave it to the environment)."""
+    from jellytoast import look
+
+    wanted = os.environ.get("QT_QUICK_CONTROLS_STYLE", "").strip()
+    if look.system() and wanted and _style_available(wanted):
+        return ""
+    return "Basic"
+
+
+def _style_available(style: str) -> bool:
+    """Whether a Controls style can be imported: built in, or a module on
+    the QML import path (pip's PySide6 has no org.kde.breeze — forcing it
+    fails the whole QML load)."""
+    from PySide6.QtCore import QLibraryInfo
+
+    if style in ("Basic", "Fusion", "Material", "Universal", "Imagine"):
+        return True
+    roots = [QLibraryInfo.path(QLibraryInfo.LibraryPath.QmlImportsPath)]
+    for var in ("QML_IMPORT_PATH", "QML2_IMPORT_PATH"):
+        roots += [p for p in os.environ.get(var, "").split(os.pathsep) if p]
+    rel = style.replace(".", os.sep)
+    return any(os.path.isfile(os.path.join(r, rel, "qmldir")) for r in roots)
 
 
 def _start_core(app, core: dict) -> None:
@@ -213,14 +248,20 @@ def build_engine(app, *, start_core: bool = True):
     from jellytoast.quick.scrobbling import Scrobbling
     from jellytoast.quick.session import Session
     from jellytoast.quick.theme import Theme
+    from jellytoast.quick.visualizer import Visualizer
 
     # Our own components + theme; never the platform style — Plasma exports
     # QT_QUICK_CONTROLS_STYLE=org.kde.breeze, which pip's PySide6 can't load.
     # JT_QUICK_STYLE overrides for experiments.
-    style = os.environ.get("JT_QUICK_STYLE") or "Basic"
-    if QQuickStyle.name() != style:  # once per process (a 2nd engine can't change it)
+    # The system look is the exception: it keeps the platform's style when
+    # the environment names one this Qt can load (else Basic, as ever).
+    style = os.environ.get("JT_QUICK_STYLE") or _controls_style()
+    if style and QQuickStyle.name() != style:  # once per process (a 2nd engine can't change it)
         QQuickStyle.setStyle(style)
-    _apply_font(app)
+    _apply_font(app)  # and again on every theme change (Theme._refont)
+    from jellytoast import look_follow
+
+    look_follow.watcher()  # the phone's theme, live (where fajita-look is)
     signed_in = bool(get_provider().is_authenticated)
 
     qmlRegisterType(TracksModel, "Jellytoast", 1, 0, "TracksModel")
@@ -243,7 +284,13 @@ def build_engine(app, *, start_core: bool = True):
         "player": PlayerController(engine),
         "theme": Theme(engine),
         "covers": Covers(engine),
+        "visualizer": Visualizer(engine),
     }
+    # Stop its FFT thread before Qt deletes it: on quit, and when an engine
+    # goes away without one (the tests' per-test engines).
+    _vis = bridge["visualizer"]
+    app.aboutToQuit.connect(_vis.shutdown)
+    engine.destroyed.connect(lambda *_: _vis.shutdown())
     engine.addImageProvider("icon", IconProvider())
     engine.addImageProvider("coverpx", CoverPixmapProvider(bridge["covers"]))
     ctx = engine.rootContext()
@@ -254,15 +301,34 @@ def build_engine(app, *, start_core: bool = True):
     from jellytoast.boot_timing import mark as _mark
 
     _mark("quick: bridge objects built")
-    engine.load(str(QML_DIR / "Main.qml"))
+    # JT_GALLERY=1: the component gallery (every kit part in the live theme)
+    # instead of the app — the redesign's screenshot target.
+    root_qml = "Gallery.qml" if os.environ.get("JT_GALLERY") == "1" else "Main.qml"
+    engine.load(str(QML_DIR / root_qml))
     _mark("quick: QML loaded")
     # Only once the UI is up: start the player core. A failed load starts
     # nothing, so the caller can fall back to the classic window cleanly.
     if start_core and engine.rootObjects():
         _start_core_and_attach(app, engine)
+        _schedule_idle_work(engine)
         if signed_in:
             bridge["albums"].reload()
     return engine
+
+
+def _schedule_idle_work(engine) -> None:
+    """Background jobs once the UI is up and the core is running (both
+    start paths: build_engine(start_core=True) and run()'s first frame)."""
+    from PySide6.QtCore import QTimer
+
+    from jellytoast import image_cache
+
+    # Warm the visualizer's QtMultimedia once the UI has settled, so the
+    # first Now Playing doesn't pay ~1 s (more on a phone) for it.
+    QTimer.singleShot(4000, engine._jt_keep[1]["visualizer"].prewarm)
+    # Old covers cached as PNG become JPEG, once, in the background
+    # (cheaper to read back while scrolling — jellytoast.image_cache).
+    QTimer.singleShot(20000, image_cache.convert_pngs_to_jpeg)
 
 
 def _start_core_and_attach(app, engine) -> None:
@@ -275,6 +341,7 @@ def _start_core_and_attach(app, engine) -> None:
     bridge["player"].attach_queue(core.get("queue"))
     bridge["queue"].attach(core.get("queue"))
     bridge["cast"].attach(core.get("cast"))
+    bridge["visualizer"].attach_queue(core.get("queue"))
     _mark("quick: core started")
 
 
@@ -302,10 +369,13 @@ def _start_bridge(app, engine) -> None:
             "get_provider": get_provider,
             "get_settings": get_settings,
             "qm": core.get("queue"),
+            # JT_QML_RELOAD=1: rebuild the window from the QML on disk.
+            "reload": lambda: app._jt_live_reload.reload() if getattr(app, "_jt_live_reload", None) else False,
             "mpv": core.get("mpv"),
             **bridge,
         }
 
+    app._jt_rig = rig  # live reload points it at the new window
     app._test_bridge = TestBridge(app, namespace)
     app._test_bridge.start()
 
@@ -343,10 +413,36 @@ def run(app) -> "int | None":
 
     def _after_first_frame():
         _mark("quick: first frame rendered")
+        from jellytoast import boot_env
+
+        boot_env.render_started()
+        try:
+            api = win.rendererInterface().graphicsApi()
+            logger.warning("renderer in use: %s", getattr(api, "name", api))
+        except Exception:
+            pass
         _start_core_and_attach(app, engine)
+        _schedule_idle_work(engine)
 
     _FirstFrameRelay(win, _after_first_frame)
+    if os.environ.get("JT_QML_RELOAD") == "1":
+        _start_live_reload(app, engine)
     return app.exec()
+
+
+def _start_live_reload(app, engine) -> None:
+    """Dev only (JT_QML_RELOAD=1): rebuild the window whenever a QML file
+    changes — see jellytoast/quick/live_reload.py."""
+    from jellytoast.quick.live_reload import QmlLiveReload
+
+    def _adopt(new_win):
+        _keep_running_in_background(app, new_win)
+        rig = getattr(app, "_jt_rig", None)
+        if rig is not None:
+            rig._window = None
+
+    root_qml = "Gallery.qml" if os.environ.get("JT_GALLERY") == "1" else "Main.qml"
+    app._jt_live_reload = QmlLiveReload(app, engine, QML_DIR, QML_DIR / root_qml, _adopt)
 
 
 class _FirstFrameRelay(QObject):
@@ -393,6 +489,8 @@ def main() -> None:
     arm_stall_tracebacks()
     boot._enable_faulthandler()
     boot._setup_hidpi()
+    render = boot._apply_render_backend()
+    logger.warning("renderer: %s (auto unless JT_RENDER / QSG_RHI_BACKEND / QT_QUICK_BACKEND)", render)
     from jellytoast.settings import warm_keyring_async
 
     warm_keyring_async()
@@ -401,6 +499,10 @@ def main() -> None:
 
     app = QApplication(sys.argv)
     mark("QApplication constructed")
+    from jellytoast import look
+
+    if look.terminal():
+        boot.register_bundled_fonts()
     from jellytoast.platform_compat import desktop_entry_id, is_mobile_shell
     from jellytoast.version import __version__
 
@@ -421,11 +523,16 @@ def main() -> None:
 
     app.setWindowIcon(QIcon(make_app_icon(64)))
     set_boot_default_font(app.font())
+    if look.system():  # the system look keeps the platform's palette
+        from jellytoast import ui_helpers as _uih
+
+        _uih.KEEP_PLATFORM_PALETTE = True
     apply_app_palette()
     boot.install_signal_handlers(app)
     from jellytoast.color_tokens import load_persisted_overrides
 
     load_persisted_overrides()
+    _apply_phone_frost_default()
     try:
         from jellytoast.settings import get_settings
         from jellytoast.theme_presets import apply_theme_family, family_has_both
@@ -439,9 +546,16 @@ def main() -> None:
             apply_theme_family(s.theme_family, "auto", s.frosted)
     except Exception:
         pass
-    from jellytoast import touch
+    # On the phone: take the system theme (fajita-look) if it changed.
+    from jellytoast import look_follow
 
-    touch.install(app)
+    look_follow.sync_at_boot()
+    # No jellytoast.touch filter here: it's the classic widget UI's (flick
+    # scrolling, tap-on-release, long-press for QWidgets); Qt Quick handles
+    # touch itself. Installed on the app, it ran Python for EVERY event in
+    # the window — the profiler put ~40% of the 6T's UI thread in PySide
+    # wrapping those events (2026-11-11). The classic fallback below is a
+    # fresh process that installs its own.
     from jellytoast.single_instance import SingleInstance
 
     app._single_instance = SingleInstance(os.environ.get("JT_INSTANCE_KEY", "jellytoast"), app)
@@ -451,6 +565,8 @@ def main() -> None:
     from jellytoast import radio_state
 
     radio_state.init()
+    _apply_phone_budgets()
+    boot.mark_render_attempt()  # cleared on the first frame (render fallback)
     mark("boot done, loading the UI")
     rc = run(app)
     if rc is None:
@@ -460,6 +576,51 @@ def main() -> None:
         os.environ["JT_UI"] = "widgets"
         os.execv(sys.executable, [sys.executable, "-m", "jellytoast"])
     sys.exit(rc)
+
+
+def _apply_phone_frost_default() -> None:
+    """Frosted glass starts OFF on a phone (a choice already made stays):
+    its live blur and full-screen layer re-render every frame while
+    scrolling — heavy on a phone GPU. Settings → Frosted glass turns it on.
+    Before the theme is applied (it reads the setting)."""
+    try:
+        from jellytoast.settings import get_settings
+
+        st = get_settings()
+        if not st._s.contains("ui/frosted"):
+            st.frosted = False
+    except Exception:
+        logger.debug("couldn't set the phone's frosted default", exc_info=True)
+
+
+def _apply_phone_budgets() -> None:
+    """Smaller memory budgets for the phone UI (its own entry only; the
+    desktop and the tests keep theirs). Measured 2026-11-11 on the 6T:
+    ~410 MB private while playing, of which the raw cover tier sat at its
+    48 MB cap and mpv held the whole FLAC ahead plus up to 50 MiB behind.
+      - raw (full-size) covers: 48 → 16 MB. It only saves re-fetching a
+        cover at a NEW size; the phone shows few sizes.
+      - mpv's stream cache: 100 → 32 MiB ahead (minutes of FLAC), 50 → 8 MiB
+        behind (a seek back past that re-reads from the server).
+      - the visualizer's downloaded songs (current + next, ~54 MB of FLAC)
+        go to files in the cache folder, not RAM."""
+    from pathlib import Path
+
+    from PySide6.QtCore import QStandardPaths
+
+    from jellytoast import ui_helpers
+    from jellytoast.player_backend import MpvController
+    from jellytoast.visualizer import QtDecodeTap
+
+    ui_helpers._RAW_CACHE_BUDGET_BYTES = 16 * 1024 * 1024
+    MpvController.DEMUXER_MAX_BYTES = "32MiB"
+    MpvController.DEMUXER_MAX_BACK_BYTES = "8MiB"
+    cache = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.CacheLocation)
+    if cache:
+        QtDecodeTap.SPOOL_DIR = str(Path(cache) / "visualizer")
+
+
+_CLOSE = QEvent.Type.Close
 
 
 class _CloseToBackground(QObject):
@@ -482,11 +643,11 @@ class _CloseToBackground(QObject):
         return bool(np.item_id) and not np.is_paused
 
     def eventFilter(self, obj, event):  # noqa: N802
-        from PySide6.QtCore import QEvent
-
+        # Runs for every event the window gets (every frame's update too):
+        # cheapest test first, no imports here (PySide hooks each import).
         if (
-            obj is self._window
-            and event.type() == QEvent.Type.Close
+            event.type() == _CLOSE
+            and obj is self._window
             and event.spontaneous()
             and self.should_hide()
         ):

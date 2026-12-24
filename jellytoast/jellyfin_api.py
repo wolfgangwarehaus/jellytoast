@@ -7,18 +7,20 @@ direct audio streams (bit-perfect), HLS video, lyrics, and playback reporting.
 import copy
 import logging
 import re
+import threading
 from collections import OrderedDict
 from typing import Any, Dict, List, Optional, Tuple
 
 import requests
 
 from jellytoast.settings import get_settings
+from jellytoast.version import __version__
 
 logger = logging.getLogger(__name__)
 
 
 CLIENT_NAME = "jellytoast"
-CLIENT_VERSION = "1.0.0"
+CLIENT_VERSION = __version__  # shown in the server's dashboard, next to the device
 DEVICE_NAME = "jellytoast Desktop"
 
 _accept_language_cache: Optional[str] = None
@@ -98,6 +100,11 @@ class JellyfinAPI:
         )
         # Latched when /Artists/AlbumArtists stops existing (see get_artists).
         self._album_artists_gone = False
+        # Favorites changed while their song plays: Jellyfin drops them at the
+        # next playback report, so they are sent again (_keep_favorite).
+        self._playing_id = ""
+        self._playing_favorites: Dict[str, bool] = {}
+        self._favorite_lock = threading.Lock()
 
     @property
     def device_id(self) -> str:
@@ -389,6 +396,8 @@ class JellyfinAPI:
         self.server_version = None
         self._album_artists_gone = False
         self._meta_cache.clear()
+        self._playing_id = ""
+        self._playing_favorites.clear()
 
     def invalidate_meta_cache(self, item_id: str = ""):
         """Drop a single item's cached metadata, or the whole cache when
@@ -571,6 +580,11 @@ class JellyfinAPI:
         years: str = "",
         timeout: int = 15,
     ) -> Dict:
+        if item_type == "Audio" and sort_by == "SortName":
+            # A song's SortName on Jellyfin is "0001 - 0004 - Title" (disc,
+            # track): the Songs page then lists every track 1 first. Album
+            # keeps songs of the same name in one order across pages.
+            sort_by = "Name,Album"
         params = {
             "Limit": limit,
             "StartIndex": start_index,
@@ -887,6 +901,7 @@ class JellyfinAPI:
         play_method: str = "DirectStream",
         media_source_id: str = "",
     ):
+        self._playing_id = item_id
         self._post(
             "/Sessions/Playing",
             {
@@ -921,7 +936,10 @@ class JellyfinAPI:
         # admin tools key UI updates off this string.
         if event_name:
             payload["EventName"] = event_name
+        # No start seen (signed in again mid-song): this is the one playing.
+        self._playing_id = self._playing_id or item_id
         self._post("/Sessions/Playing/Progress", payload)
+        self._keep_favorite(item_id)
 
     def report_playback_stopped(
         self,
@@ -941,6 +959,21 @@ class JellyfinAPI:
                 "PositionTicks": position_ticks,
             },
         )
+        self._keep_favorite(item_id, stopped=True)
+
+    def _keep_favorite(self, item_id: str, stopped: bool = False) -> None:
+        """Send a favorite changed during playback once more. Jellyfin saves
+        each playback report over the song's user data as it was when the
+        song started, which undoes the change (jellyfin/jellyfin#14981, up to
+        12.4 at least). Best effort: the next report tries again."""
+        with self._favorite_lock:
+            favorite = self._playing_favorites.get(item_id)
+            if stopped:
+                self._playing_favorites.pop(item_id, None)
+                if self._playing_id == item_id:
+                    self._playing_id = ""
+            if favorite is not None:
+                self._send_favorite(item_id, favorite)
 
     def mark_played(self, item_id: str):
         self._post(f"/UserPlayedItems/{item_id}")
@@ -993,14 +1026,25 @@ class JellyfinAPI:
         # propagate so it can roll back (audit #234 finding 8) — the
         # default no-throw contract would leave the heart silently
         # diverged from the server.
+        with self._favorite_lock:
+            before = self._playing_favorites.get(item_id)
+            if item_id == self._playing_id:
+                # Noted before it is sent: a report may land in between.
+                self._playing_favorites[item_id] = favorite
+            try:
+                self._send_favorite(item_id, favorite, strict=True)
+            except Exception:
+                if before is None:
+                    self._playing_favorites.pop(item_id, None)
+                else:
+                    self._playing_favorites[item_id] = before
+                raise
+
+    def _send_favorite(self, item_id: str, favorite: bool, *, strict: bool = False) -> None:
         if favorite:
-            self._post(f"/UserFavoriteItems/{item_id}", strict=True)
+            self._post(f"/UserFavoriteItems/{item_id}", strict=strict)
         else:
-            self._delete(
-                f"/UserFavoriteItems/{item_id}",
-                "unfavorite",
-                strict=True,
-            )
+            self._delete(f"/UserFavoriteItems/{item_id}", "unfavorite", strict=strict)
         # The cached `get_item` snapshot for this id carries a stale
         # `UserData.IsFavorite` until we drop it.
         self.invalidate_meta_cache(item_id)

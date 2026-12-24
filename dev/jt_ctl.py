@@ -33,7 +33,9 @@ _IO_MS = 10000
 
 
 def call(op: str, code: str = "") -> dict:
-    QCoreApplication(sys.argv)
+    # One per process: callers that loop (dev/qshots.py) call this many times.
+    if QCoreApplication.instance() is None:
+        QCoreApplication(sys.argv)
     sock = QLocalSocket()
     sock.connectToServer(socket_name())
     if not sock.waitForConnected(_CONNECT_MS):

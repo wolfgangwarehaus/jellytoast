@@ -34,6 +34,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from jellytoast import look
 from jellytoast.async_io import run_async
 from jellytoast.design_tokens import (
     RADIUS_LG,
@@ -61,11 +62,22 @@ from jellytoast.ui_helpers import (
     TEXT_DIM,
     TEXT_FAINT,
     ElidedLabel,
+    flat_buttons,
     install_autofade_scrollbars,
 )
 
 # ── Add / Edit dialog ───────────────────────────────────────────────────────
 
+
+def _terminal_brackets(*buttons) -> None:
+    """``[ edit ]`` — the terminal look's text buttons (settings_terminal)."""
+    from jellytoast import look
+
+    if look.terminal():
+        from jellytoast.settings_terminal import bracket
+
+        for b in buttons:
+            bracket(b)
 
 class _StationFormDialog(FrostedDialog):
     """Modal form for creating or editing a station. Name + Stream URL
@@ -194,12 +206,12 @@ class _PopularStationRow(QFrame):
         row.addLayout(text_col, 1)
 
         _ghost_btn_qss = (
-            f"QPushButton {{ {type_qss(TYPE_CAPTION)} color: {TEXT_DIM}; "
+            flat_buttons(f"QPushButton {{ {type_qss(TYPE_CAPTION)} color: {TEXT_DIM}; "
             f"background: transparent; border: 1px solid {TEXT_FAINT}; "
             f"border-radius: {RADIUS_LG}px; padding: 4px 14px; }} "
             f"QPushButton:hover {{ color: {TEXT}; border-color: {TEXT_DIM}; }} "
             f"QPushButton:disabled {{ color: {TEXT_FAINT}; "
-            f"border-color: {TEXT_FAINT}; }}"
+            f"border-color: {TEXT_FAINT}; }}")
         )
         self._add_btn = QPushButton(
             self.tr("Added") if already_added else self.tr("Add")
@@ -209,6 +221,7 @@ class _PopularStationRow(QFrame):
         self._add_btn.setEnabled(not already_added)
         self._add_btn.clicked.connect(lambda: self.add_requested.emit(self._preset))
         row.addWidget(self._add_btn, 0, Qt.AlignmentFlag.AlignVCenter)
+        _terminal_brackets(self._add_btn)
 
     def mark_added(self) -> None:
         """Flip the button to its added/disabled state — called after
@@ -293,7 +306,9 @@ class _PopularPickerDialog(FrostedDialog):
                 seen_order.append(cat)
 
         for cat in seen_order:
-            header = QLabel(cat.upper())
+            from jellytoast.kit import chrome_case
+
+            header = QLabel(chrome_case(cat.upper()))
             header.setStyleSheet(
                 f"{type_qss(TYPE_CAPTION)} color: {_u.TEXT_FAINT}; "
                 "letter-spacing: 1px; padding-top: 6px; background: transparent;"
@@ -374,8 +389,23 @@ class _StationRow(QFrame):
         self._remove_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._remove_btn.clicked.connect(self._on_remove)
         row.addWidget(self._remove_btn, 0, Qt.AlignmentFlag.AlignVCenter)
+        _terminal_brackets(self._edit_btn, self._remove_btn)
 
         self._apply_styling()
+
+    def _restyle_name(self, hovered: bool) -> None:
+        from jellytoast import ui_helpers as _u
+
+        color = _u.ACCENT if hovered and look.terminal() else _u.TEXT
+        self._name.setStyleSheet(f"{type_qss(TYPE_BODY)} color: {color};")
+
+    def enterEvent(self, event) -> None:  # noqa: N802
+        super().enterEvent(event)
+        self._restyle_name(True)
+
+    def leaveEvent(self, event) -> None:  # noqa: N802
+        super().leaveEvent(event)
+        self._restyle_name(False)
 
     def _apply_styling(self) -> None:
         """(Re-)stamp the row's stylesheet using the current theme
@@ -402,15 +432,15 @@ class _StationRow(QFrame):
 
         self.setStyleSheet(
             f"#jtStationRow {{ background: {_BG_CARD}; border-radius: {RADIUS_LG}px; }}"
-            f"#jtStationRow:hover {{ background: {_ink_alpha(0.08)}; }}"
+            + ("" if look.terminal() else f"#jtStationRow:hover {{ background: {_ink_alpha(0.08)}; }}")
         )
-        self._name.setStyleSheet(f"{type_qss(TYPE_BODY)} color: {_TEXT};")
+        self._restyle_name(self.underMouse())
         self._sub.setStyleSheet(f"{type_qss(TYPE_CAPTION)} color: {_TEXT_DIM};")
         ghost_qss = (
-            f"QPushButton {{ {type_qss(TYPE_CAPTION)} color: {_TEXT_DIM}; "
+            flat_buttons(f"QPushButton {{ {type_qss(TYPE_CAPTION)} color: {_TEXT_DIM}; "
             f"background: transparent; border: 1px solid {_TEXT_FAINT}; "
             f"border-radius: {RADIUS_LG}px; padding: 4px 12px; }} "
-            f"QPushButton:hover {{ color: {_TEXT}; border-color: {_TEXT_DIM}; }} "
+            f"QPushButton:hover {{ color: {_TEXT}; border-color: {_TEXT_DIM}; }} ")
         )
         self._edit_btn.setStyleSheet(ghost_qss)
         self._remove_btn.setStyleSheet(ghost_qss)
@@ -492,6 +522,7 @@ class RadioView(QWidget):
         self._add_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._add_btn.clicked.connect(self._on_add)
         header.addWidget(self._add_btn)
+        _terminal_brackets(self._browse_btn, self._add_btn)
         page.addWidget(self._header_row)
 
         # Scroll surface — same shape the downloads library view uses.
@@ -588,16 +619,16 @@ class RadioView(QWidget):
         # Page actions take the standard (body) button size; the rows'
         # Edit / Remove keep the small caption size for in-row actions.
         self._browse_btn.setStyleSheet(
-            f"QPushButton {{ {type_qss(TYPE_BODY)} color: {_TEXT_DIM}; "
+            flat_buttons(f"QPushButton {{ {type_qss(TYPE_BODY)} color: {_TEXT_DIM}; "
             f"background: transparent; border: 1px solid {_TEXT_FAINT}; "
             f"border-radius: {RADIUS_LG}px; padding: 6px 14px; }} "
-            f"QPushButton:hover {{ color: {_TEXT}; border-color: {_TEXT_DIM}; }} "
+            f"QPushButton:hover {{ color: {_TEXT}; border-color: {_TEXT_DIM}; }} ")
         )
         self._add_btn.setStyleSheet(
-            f"QPushButton {{ {type_qss(TYPE_BODY)} color: {_TEXT}; "
+            flat_buttons(f"QPushButton {{ {type_qss(TYPE_BODY)} color: {_TEXT}; "
             f"background: {_ACCENT}; border: 1px solid {_ACCENT}; border-radius: "
             f"{RADIUS_LG}px; padding: 6px 14px; }} "
-            f"QPushButton:hover {{ background: {_ACCENT}; }} "
+            f"QPushButton:hover {{ background: {_ACCENT}; }} ")
         )
         self._empty.setStyleSheet(
             f"{type_qss(TYPE_BODY)} color: {_TEXT_FAINT}; padding: {SPACE_XL}px;"

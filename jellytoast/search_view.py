@@ -139,6 +139,14 @@ class _SongsSection(QWidget):
         self._view.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._view.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._view.setViewportMargins(SPACE_LG, 0, SPACE_LG, 0)
+        from jellytoast import look
+
+        self._col_header = None
+        if look.terminal():
+            from jellytoast.songs_view import SongsHeader
+
+            self._col_header = SongsHeader(self._view, self._delegate, self)
+            outer.addWidget(self._col_header)
         outer.addWidget(self._view)
 
         self._view.clicked.connect(self._on_view_clicked)
@@ -471,8 +479,7 @@ class SearchView(QWidget):
                 {type_qss(TYPE_SUBHEAD)}
             }}
             QPushButton:hover {{
-                background: {_u.ink_alpha(0.08)};
-                color: {_u.TEXT};
+                {_u.hover_css(_u.ink_alpha(0.08), _u.TEXT)}
             }}
             QPushButton:pressed {{ background: {_u.ink_alpha(0.14)}; }}
         """

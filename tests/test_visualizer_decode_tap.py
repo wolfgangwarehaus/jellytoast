@@ -424,3 +424,404 @@ def test_engine_skips_tap_push_while_casting_and_rearms_on_uncast(
 
     engine._on_cast_stopped()
     assert pushes == [np_obj]  # re-armed from the held track
+
+
+def test_engine_natural_track_end_keeps_next_tracks_source(
+    qapp, isolated_settings, monkeypatch
+):
+    """A natural track end: the queue manager's playback_ended slot (connected
+    first) advances and emits playback_started for the NEXT track before the
+    engine sees playback_ended. That ended must not clear the new source, or
+    the bars go flat after every gapless advance."""
+    import jellytoast.visualizer as vis
+    from jellytoast.player_state import PlayerBus
+
+    monkeypatch.setattr(vis.QtDecodeTap, "_begin_decode", lambda self, ms: None)
+    monkeypatch.setattr(vis, "get_now_playing", lambda: None)
+    engine = vis.VisualizerEngine()
+    try:
+        engine.start()
+        nxt = _fake_np(url="http://srv/next.flac", pos=0)
+        bus = PlayerBus.get()
+        bus.playback_started.emit(nxt)
+        bus.playback_ended.emit()
+        assert engine._parallel_tap._source == nxt.stream_url
+        bus.playback_stopped.emit()  # a real stop still silences it
+        assert engine._parallel_tap._source == ""
+    finally:
+        engine.stop(fast=True)
+
+
+def test_engine_watchdog_resyncs_to_playing_track(qapp, isolated_settings, monkeypatch):
+    """Position ticks arriving for a track the tap doesn't know about (a
+    missed signal) → the watchdog points the tap at it."""
+    import jellytoast.visualizer as vis
+
+    playing = _fake_np(url="http://srv/playing.flac")
+    monkeypatch.setattr(vis.QtDecodeTap, "_begin_decode", lambda self, ms: None)
+    monkeypatch.setattr(vis, "get_now_playing", lambda: None)
+    engine = vis.VisualizerEngine()
+    try:
+        engine.start()
+        assert engine._parallel_tap._source == ""
+        monkeypatch.setattr(vis, "get_now_playing", lambda: playing)
+        engine._on_vis_position(50_000)
+        engine._on_watchdog()
+        assert engine._parallel_tap._source == playing.stream_url
+    finally:
+        engine.stop(fast=True)
+
+
+def test_engine_watchdog_heals_a_stalled_tap_only_while_playing(
+    qapp, isolated_settings, monkeypatch
+):
+    import jellytoast.visualizer as vis
+
+    playing = _fake_np()
+    monkeypatch.setattr(vis.QtDecodeTap, "_begin_decode", lambda self, ms: None)
+    monkeypatch.setattr(vis, "get_now_playing", lambda: playing)
+    heals = []
+    monkeypatch.setattr(vis.QtDecodeTap, "heal", lambda self: heals.append(1))
+    engine = vis.VisualizerEngine()
+    try:
+        engine.start()
+        tap = engine._parallel_tap
+        tap._last_progress_s = tap._now() - 10.0  # quiet for 10 s
+        engine._on_watchdog()
+        assert heals == []  # no position ticks → not playing → leave it
+        engine._on_vis_position(50_000)
+        engine._on_watchdog()
+        assert heals == [1]
+        engine._on_watchdog()
+        assert heals == [1]  # cooldown
+    finally:
+        engine.stop(fast=True)
+
+
+def test_qt_tap_stop_keeps_body_for_a_quick_return(qapp):
+    """Hiding the visualizer drops the decoder but keeps the downloaded body,
+    so coming back decodes from RAM instead of re-fetching the file."""
+    from PySide6.QtCore import QByteArray
+
+    t = _qtap(qapp)
+    t._body = QByteArray(b"flac")
+    t.stop()
+    assert t._body is not None and not t._started
+    t.set_source("http://srv/other")  # a new track while hidden drops it
+    assert t._body is None
+
+
+# ── next-track body (fetched ahead so a track change decodes from RAM) ──
+
+
+class _Sig:
+    def __init__(self):
+        self.slots = []
+
+    def connect(self, f, *a, **k):
+        self.slots.append(f)
+
+    def fire(self):
+        for f in list(self.slots):
+            f()
+
+
+class _Reply:
+    def __init__(self, url):
+        from PySide6.QtNetwork import QNetworkReply
+
+        self.url = url
+        self.readyRead = _Sig()
+        self.finished = _Sig()
+        self.data = b""
+        self.aborted = False
+        self._err = QNetworkReply.NetworkError.NoError
+
+    def readAll(self):
+        d, self.data = self.data, b""
+        return d
+
+    def error(self):
+        return self._err
+
+    def errorString(self):
+        return ""
+
+    def abort(self):
+        from PySide6.QtNetwork import QNetworkReply
+
+        self.aborted = True
+        self._err = QNetworkReply.NetworkError.OperationCanceledError
+
+    def deleteLater(self):
+        pass
+
+    def finish(self, body=b"FLACDATA"):
+        self.data = body
+        self.finished.fire()
+
+
+@pytest.fixture
+def fake_net(monkeypatch):
+    import jellytoast.async_io as aio
+
+    replies = []
+
+    class _QNAM:
+        def get(self, req):
+            r = _Reply(req.url().toString())
+            replies.append(r)
+            return r
+
+    monkeypatch.setattr(aio, "get_qnam", lambda: _QNAM())
+    return replies
+
+
+def _tap_with_body(qapp, monkeypatch, url="http://srv/a.flac"):
+    from PySide6.QtCore import QByteArray
+
+    t = QtDecodeTap()
+    starts = []
+    monkeypatch.setattr(t, "_start_decoder", lambda ms: starts.append((t._source, ms)))
+    t._started = True
+    t._source = url
+    t._body = QByteArray(b"CURRENT")
+    return t, starts
+
+
+def test_next_body_is_fetched_ahead_and_adopted_on_change(qapp, monkeypatch, fake_net):
+    t, starts = _tap_with_body(qapp, monkeypatch)
+    t.prefetch_next("http://srv/b.flac")
+    assert [r.url for r in fake_net] == ["http://srv/b.flac"]  # link free: fetch now
+    fake_net[0].finish(b"NEXT")
+    assert t._next_body is not None
+    t.set_source("http://srv/b.flac", start_ms=0)
+    # No new download: the held body decodes straight away.
+    assert len(fake_net) == 1
+    assert bytes(t._body.data()) == b"NEXT"
+    assert starts == [("http://srv/b.flac", 0)]
+    assert t._next_url == "" and t._next_body is None
+
+
+def test_next_body_in_flight_hands_over_when_it_lands(qapp, monkeypatch, fake_net):
+    t, starts = _tap_with_body(qapp, monkeypatch)
+    t.prefetch_next("http://srv/b.flac")
+    t.set_source("http://srv/b.flac", start_ms=0)
+    assert len(fake_net) == 1 and starts == []  # waits for the fetch already going
+    # The queue announces the track after next straight away: that must
+    # not cancel the fetch the playing track is waiting on (it did: no
+    # bars after a change made mid-fetch).
+    t.prefetch_next("http://srv/c.flac")
+    assert not fake_net[0].aborted
+    # The duplicate playback_started (same np) mustn't restart anything.
+    t.set_source("http://srv/b.flac", start_ms=0)
+    assert not fake_net[0].aborted and len(fake_net) == 1
+    t.set_target_ms(3000)
+    fake_net[0].finish(b"NEXT")
+    assert bytes(t._body.data()) == b"NEXT"
+    assert starts == [("http://srv/b.flac", 3000)]  # decodes at the live spot
+    # …and then the link is free for c.
+    assert [r.url for r in fake_net] == ["http://srv/b.flac", "http://srv/c.flac"]
+
+
+def test_promoted_fetch_failing_falls_back_to_a_normal_fetch(qapp, monkeypatch, fake_net):
+    t, starts = _tap_with_body(qapp, monkeypatch)
+    t.prefetch_next("http://srv/b.flac")
+    t.set_source("http://srv/b.flac", start_ms=0)
+    fake_net[0].abort()
+    fake_net[0].finish(b"")
+    assert [r.url for r in fake_net] == ["http://srv/b.flac", "http://srv/b.flac"]
+
+
+def test_skipping_elsewhere_drops_the_next_fetch(qapp, monkeypatch, fake_net):
+    t, starts = _tap_with_body(qapp, monkeypatch)
+    t.prefetch_next("http://srv/b.flac")
+    t.set_source("http://srv/c.flac", start_ms=0)
+    assert fake_net[0].aborted
+    assert t._next_url == ""
+    assert [r.url for r in fake_net] == ["http://srv/b.flac", "http://srv/c.flac"]
+
+
+def test_next_fetch_waits_for_the_current_body(qapp, monkeypatch, fake_net):
+    t, _starts = _tap_with_body(qapp, monkeypatch)
+    t._body = None
+    t._reply = object()  # the current body is still downloading
+    t.prefetch_next("http://srv/b.flac")
+    assert fake_net == []  # doesn't compete with the current track's download
+
+
+def test_next_body_matches_by_track_id_not_url(qapp, monkeypatch, fake_net):
+    """Each built Subsonic stream URL carries a fresh salt/token, so the URL
+    announced as next never equals the one that then plays: match by id."""
+    t, starts = _tap_with_body(qapp, monkeypatch)
+    t.prefetch_next("http://srv/stream?id=b&s=salt1", key="b")
+    t.prefetch_next("http://srv/stream?id=b&s=salt2", key="b")  # re-announced
+    assert len(fake_net) == 1  # same track: no second fetch
+    fake_net[0].finish(b"NEXT")
+    t.set_source("http://srv/stream?id=b&s=salt3", start_ms=0, key="b")
+    assert len(fake_net) == 1
+    assert bytes(t._body.data()) == b"NEXT"
+    assert starts == [("http://srv/stream?id=b&s=salt3", 0)]
+
+
+@pytest.mark.parametrize("hz", [30, 50, 60])
+def test_qt_tap_keeps_pace_with_the_clock_at_any_tick_rate(qapp, hz):
+    """Every tick analyses the audio at the play position: a fresh frame
+    each time (no held repeats from racing ahead) and no drift — the old
+    one-window-per-tick consumed 1.4x realtime at 30 Hz and stuttered."""
+    t = _qtap(qapp, start_ms=10_000)
+    t.set_target_ms(10_000)
+    _feed(t, 44100 * 5)
+    held = 0
+    last = None
+    for i in range(hz * 3):  # three seconds of ticks
+        t._clock["t"] += 1.0 / hz
+        if i % (hz // 4) == 0:  # position ticks ~4x a second, like mpv's
+            t.set_target_ms(10_000 + int((t._clock["t"] - 100.0) * 1000))
+        out = t()
+        assert out is not None and len(out) == _FFT_WINDOW
+        held += out is last
+        last = out
+    assert held == 0
+    target = int((10_000 + 3_000) * 44.1)
+    have = t._anchor_samples + t._consumed
+    assert abs(have - (target + _FFT_WINDOW)) < 44100 * 0.05  # within 50 ms
+
+
+def test_engine_watchdog_leaves_a_fresh_pause_alone(qapp, isolated_settings, monkeypatch):
+    """The last position tick lands just after a pause: the watchdog must
+    not read that as a missed resume and un-pause the tap (bars held up
+    while paused)."""
+    import jellytoast.visualizer as vis
+
+    playing = _fake_np()
+    monkeypatch.setattr(vis.QtDecodeTap, "_begin_decode", lambda self, ms: None)
+    monkeypatch.setattr(vis, "get_now_playing", lambda: playing)
+    engine = vis.VisualizerEngine()
+    try:
+        engine.start()
+        tap = engine._parallel_tap
+        engine._on_vis_position(50_000)
+        playing.is_paused = True
+        tap.set_paused(True)
+        engine._on_vis_position(50_100)  # the straggler tick
+        engine._on_watchdog()
+        assert tap._paused is True
+    finally:
+        engine.stop(fast=True)
+
+
+def test_drain_skips_whole_buffers_without_converting_them(qapp, monkeypatch):
+    """A restart decodes from the top and discards up to the play position:
+    whole buffers before it are dropped by frame count, never converted."""
+    from PySide6.QtCore import QByteArray
+    from PySide6.QtMultimedia import QAudioBuffer, QAudioFormat
+
+    import jellytoast.visualizer as vis
+
+    fmt = QAudioFormat()
+    fmt.setSampleRate(44100)
+    fmt.setChannelCount(1)
+    fmt.setSampleFormat(QAudioFormat.SampleFormat.Float)
+
+    def buf(vals):
+        return QAudioBuffer(QByteArray(np.asarray(vals, dtype=np.float32).tobytes()), fmt)
+
+    class _Dec:
+        def __init__(self, bufs):
+            self.bufs = bufs
+
+        def bufferAvailable(self):  # noqa: N802
+            return bool(self.bufs)
+
+        def read(self):
+            return self.bufs.pop(0)
+
+    converted = []
+    real = vis._pcm_to_mono_float
+    monkeypatch.setattr(vis, "_pcm_to_mono_float", lambda *a: converted.append(1) or real(*a))
+    t = _qtap(qapp)
+    t._dec = _Dec([buf([0] * 8), buf([0] * 8), buf([1, 2, 3, 4, 5, 6, 7, 8])])
+    t._skip_remaining = 19  # two whole buffers, then 3 samples into the third
+    t._drain()
+    assert len(converted) == 1  # only the buffer holding the play position
+    assert t._skip_remaining == 0
+    assert t._buffered == 5
+    assert list(t._chunks[0]) == [4, 5, 6, 7, 8]
+
+
+def test_bodies_can_live_in_files_not_ram(qapp, monkeypatch, fake_net, tmp_path):
+    """The phone UI holds downloaded bodies in files (SPOOL_DIR): the next
+    track's lands in a file, is adopted on the change, the decoder reads it
+    from disk, and the file goes when the body is dropped."""
+    import gc
+
+    import jellytoast.visualizer as vis
+
+    monkeypatch.setattr(vis.QtDecodeTap, "SPOOL_DIR", str(tmp_path))
+    t, starts = _tap_with_body(qapp, monkeypatch)
+    t.prefetch_next("http://srv/b.flac")
+    fake_net[0].finish(b"NEXT-AUDIO")
+    body = t._next_body
+    assert isinstance(body, vis._FileBody) and body.size() == 10
+    assert open(body.path, "rb").read() == b"NEXT-AUDIO"
+    path = body.path
+    del body
+    t.set_source("http://srv/b.flac", start_ms=0)
+    assert isinstance(t._body, vis._FileBody) and t._body.path == path
+    assert starts == [("http://srv/b.flac", 0)]
+    t.set_source("http://srv/c.flac", start_ms=0)  # moves on: body dropped
+    gc.collect()
+    assert not (tmp_path / path.split("/")[-1]).exists()
+
+
+def test_decoder_reads_a_file_body_from_disk(qapp, monkeypatch, tmp_path):
+    import jellytoast.visualizer as vis
+
+    f = tmp_path / "vis-x.audio"
+    f.write_bytes(b"x" * 16)
+    # Not real audio: the decoder errors at once — keep it around to inspect.
+    monkeypatch.setattr(vis.QtDecodeTap, "_on_decode_error", lambda self, *a: None)
+    t = _qtap(qapp)
+    t._body = vis._FileBody(str(f), 16)
+    t._start_decoder(0)
+    try:
+        assert t._dec.source().toLocalFile() == str(f)
+        assert t._srcbuf is None
+    finally:
+        t._teardown_decoder()
+        t._body = None
+
+
+def test_spool_clears_leftovers_and_cleans_up_failed_downloads(tmp_path):
+    import jellytoast.visualizer as vis
+
+    (tmp_path / "vis-old.audio").write_bytes(b"stale")
+    vis._Spool._cleaned.discard(str(tmp_path))
+    sp = vis._Spool(str(tmp_path))
+    assert not (tmp_path / "vis-old.audio").exists()  # a crashed run's file
+    sp.extend(b"part")
+    path = sp.path
+    sp.discard()  # a failed download
+    import os
+
+    assert not os.path.exists(path)
+
+
+def test_fetch_ahead_limit_is_larger_for_file_bodies(qapp, monkeypatch, fake_net, tmp_path):
+    """In RAM a body fetched ahead stops at 48 MB; held in files (the phone)
+    a hi-res track still gets fetched ahead."""
+    import jellytoast.visualizer as vis
+
+    monkeypatch.setattr(vis, "_PREFETCH_MAX_BYTES", 10)
+    monkeypatch.setattr(vis, "_PREFETCH_MAX_FILE_BYTES", 100)
+    t, _starts = _tap_with_body(qapp, monkeypatch)
+    t.prefetch_next("http://srv/b.flac")
+    fake_net[0].finish(b"x" * 50)  # over the RAM cap
+    assert t._next_body is None
+
+    monkeypatch.setattr(vis.QtDecodeTap, "SPOOL_DIR", str(tmp_path))
+    t2, _ = _tap_with_body(qapp, monkeypatch)
+    t2.prefetch_next("http://srv/c.flac")
+    fake_net[-1].finish(b"x" * 50)  # under the file cap
+    assert isinstance(t2._next_body, vis._FileBody) and t2._next_body.size() == 50

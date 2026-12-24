@@ -17,14 +17,17 @@ no rounded-corner painting on read). Typical cover ~50-150KB at
 """
 
 import hashlib
+import logging
 import os
 import threading
 import time
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import QStandardPaths
+from PySide6.QtCore import QStandardPaths, QThreadPool
 from PySide6.QtGui import QImage, QPixmap
+
+logger = logging.getLogger(__name__)
 
 # Bound the disk cache. The old 200MB held only ~1500-4000 covers — fine
 # for a small library, but a real one (a first external user reported
@@ -73,7 +76,25 @@ def _raw_filename(sem_key: str) -> Path:
     the two namespaces visually distinguishable on disk and ensures
     they never collide at the SHA1 layer."""
     h = hashlib.sha1(("raw|" + sem_key).encode("utf-8")).hexdigest()
-    return _cache_dir() / f"raw_{h}.png"
+    return _cache_dir() / f"raw_{h}.jpg"
+
+
+def _raw_filenames(sem_key: str) -> "tuple[Path, ...]":
+    """Where a raw source may be: JPEG (written since 2026-11-11), a PNG
+    when it has transparency, and a PNG from older caches."""
+    jpg = _raw_filename(sem_key)
+    return (jpg, jpg.with_suffix(".png"))
+
+
+def _sized_paths(cache_key: str) -> "tuple[Path, ...]":
+    """Where a sized copy may be: JPEG when it's opaque (square covers —
+    the terminal look), PNG when its corners are see-through (rounded)."""
+    png = _filename(cache_key)
+    return (png.with_suffix(".jpg"), png)
+
+
+def _first_existing(paths) -> Optional[Path]:
+    return next((p for p in paths if p.exists()), None)
 
 
 def get(cache_key: str) -> Optional[QPixmap]:
@@ -81,12 +102,12 @@ def get(cache_key: str) -> Optional[QPixmap]:
     Touches the file's mtime on hit so LRU eviction sees recent
     reads as warm. Decode failures fall through as a miss; the
     network refetch will overwrite the corrupt entry."""
-    path = _filename(cache_key)
-    if not path.exists():
+    path = _first_existing(_sized_paths(cache_key))
+    if path is None:
         return None
     try:
         pix = QPixmap()
-        if not pix.load(str(path), "PNG") or pix.isNull():
+        if not pix.load(str(path)) or pix.isNull():
             return None
         try:
             os.utime(path, None)
@@ -102,12 +123,12 @@ def get_image(cache_key: str) -> Optional[QImage]:
     (QPixmap is GUI-thread-only). The pooled disk lookup in
     ``ui_helpers.load_image_async`` reads through this; the caller
     converts to QPixmap back on the GUI thread."""
-    path = _filename(cache_key)
-    if not path.exists():
+    path = _first_existing(_sized_paths(cache_key))
+    if path is None:
         return None
     try:
         img = QImage()
-        if not img.load(str(path), "PNG") or img.isNull():
+        if not img.load(str(path)) or img.isNull():
             return None
         try:
             os.utime(path, None)
@@ -138,19 +159,59 @@ def flush_pending_writes(timeout_s: float = 5.0) -> bool:
     return False
 
 
-def _write_image_async(path: Path, img: QImage) -> None:
-    """Encode + atomically write ``img`` on the shared pool. QImage is
-    implicitly shared and nobody mutates after handing it over, so the
-    cross-thread move is safe. Unique tmp name — concurrent writes to
-    the same slot must not clobber each other's tmp."""
-    global _pending_writes
-    tmp = path.with_suffix(f".{os.getpid()}.{threading.get_ident()}.tmp")
+# Encoding settings. PNG's "quality" is Qt's compression knob: 50 writes in
+# about two thirds of the default's time at the same size. Raw sources are
+# JPEG (see put_raw).
+_PNG_QUALITY = 50
+_JPEG_QUALITY = 92
+
+# Writes get ONE background thread of their own. On the shared pool (8
+# threads) every new cover's two PNG encodes ran side by side: on a phone,
+# scrolling the album grid spent ~75% of the app's CPU — two cores — in
+# zlib (perf on a OnePlus 6T, 2026-11-11). One writer keeps a core for the
+# UI and the decodes; the in-memory tiers serve the session meanwhile.
+_write_pool: "Optional[QThreadPool]" = None
+_write_seq = 0
+
+
+def _writer() -> "QThreadPool":
+    global _write_pool
+    if _write_pool is None:
+        _write_pool = QThreadPool()
+        _write_pool.setMaxThreadCount(1)
+    return _write_pool
+
+
+def _nice_this_thread() -> None:
+    """Background priority for the writer thread (Linux: per-thread nice;
+    elsewhere a no-op). Cache writes and the PNG→JPEG conversion must
+    never compete with the UI for a core."""
+    try:
+        os.setpriority(os.PRIO_PROCESS, threading.get_native_id(), _WRITER_NICE)
+    except (AttributeError, OSError):
+        pass
+
+
+_WRITER_NICE = 10
+
+
+def _write_image_async(path: Path, img: QImage, fmt: str = "PNG", quality: int = _PNG_QUALITY) -> None:
+    """Encode + atomically write ``img`` on the cache's writer thread.
+    QImage is implicitly shared and nobody mutates after handing it over,
+    so the cross-thread move is safe. Unique tmp name — two writes to the
+    same slot must not clobber each other's tmp."""
+    global _pending_writes, _write_seq
+    _write_seq += 1
+    tmp = path.with_suffix(f".{os.getpid()}.{_write_seq}.tmp")
+    if fmt == "JPEG" and img.hasAlphaChannel():
+        img = img.convertToFormat(QImage.Format.Format_RGB32)
 
     def _write():
         global _pending_writes
+        _nice_this_thread()
         try:
             try:
-                if not img.save(str(tmp), "PNG"):
+                if not img.save(str(tmp), fmt, quality):
                     tmp.unlink(missing_ok=True)
                     return
                 tmp.replace(path)
@@ -166,23 +227,40 @@ def _write_image_async(path: Path, img: QImage) -> None:
     with _writes_lock:
         _pending_writes += 1
     try:
-        from jellytoast.async_io import run_async
-
-        run_async(_write, on_error=lambda _e: None)
+        _writer().start(_write)
     except Exception:
         _write()
+
+
+def _opaque_corners(img: QImage) -> bool:
+    """No rounded corners: all four corner pixels fully opaque (a cheap
+    stand-in for "nothing see-through" — rounding is the only alpha a
+    cover copy gets)."""
+    if not img.hasAlphaChannel():
+        return True
+    w, h = img.width() - 1, img.height() - 1
+    if w < 0 or h < 0:
+        return False
+    return all(img.pixelColor(x, y).alpha() == 255 for x, y in ((0, 0), (w, 0), (0, h), (w, h)))
 
 
 def put(cache_key: str, pix: QPixmap) -> None:
     """Persist ``pix`` under ``cache_key``. Best-effort and
     ASYNCHRONOUS: the QPixmap→QImage copy happens here (GUI thread —
     QPixmap isn't thread-safe), the PNG encode + atomic write land on
-    the shared pool. A write failure is silent because the in-memory
-    tier is still serving this session."""
+    the cache's writer thread. A write failure is silent because the
+    in-memory tier is still serving this session."""
     global _puts_since_eviction
     if pix.isNull():
         return
-    _write_image_async(_filename(cache_key), pix.toImage())
+    img = pix.toImage()
+    if _opaque_corners(img):
+        # Square (the terminal look): nothing see-through, so JPEG — on a
+        # phone the sized copies were most of the cache's zlib time while
+        # scrolling (2026-11-11).
+        _write_image_async(_filename(cache_key).with_suffix(".jpg"), img, "JPEG", _JPEG_QUALITY)
+    else:
+        _write_image_async(_filename(cache_key), img, "PNG", _PNG_QUALITY)
     _puts_since_eviction += 1
     if _puts_since_eviction >= _EVICTION_INTERVAL:
         _puts_since_eviction = 0
@@ -233,7 +311,7 @@ def _evict_if_over_cap() -> None:
         entries = []
         total = 0
         for entry in _cache_dir().iterdir():
-            if not entry.is_file() or entry.suffix != ".png":
+            if not entry.is_file() or entry.suffix not in (".png", ".jpg"):
                 continue
             try:
                 st = entry.stat()
@@ -262,12 +340,12 @@ def get_raw(sem_key: str) -> Optional[QImage]:
     cache: when the album-grid tile loaded an image last session, its
     raw source survives on disk under this key so the next session's
     bar / mini / np-page can derive locally instead of refetching."""
-    path = _raw_filename(sem_key)
-    if not path.exists():
+    path = next((p for p in _raw_filenames(sem_key) if p.exists()), None)
+    if path is None:
         return None
     try:
         img = QImage()
-        if not img.load(str(path), "PNG") or img.isNull():
+        if not img.load(str(path)) or img.isNull():
             return None
         try:
             os.utime(path, None)
@@ -280,11 +358,18 @@ def get_raw(sem_key: str) -> Optional[QImage]:
 
 def put_raw(sem_key: str, img: QImage) -> None:
     """Persist the raw decoded source image under its semantic key.
-    Best-effort and asynchronous — same pooled write as ``put``."""
+    Best-effort and asynchronous — the same writer thread as ``put``."""
     global _puts_since_eviction
     if img.isNull():
         return
-    _write_image_async(_raw_filename(sem_key), img)
+    jpg = _raw_filename(sem_key)
+    if img.hasAlphaChannel():
+        # Transparency doesn't survive JPEG: a fast PNG instead.
+        _write_image_async(jpg.with_suffix(".png"), img, "PNG", _PNG_QUALITY)
+    else:
+        # Covers are photos: JPEG is ~4x faster to write than PNG and the
+        # file ~5x smaller, at a quality that reads as lossless.
+        _write_image_async(jpg, img, "JPEG", _JPEG_QUALITY)
     _puts_since_eviction += 1
     if _puts_since_eviction >= _EVICTION_INTERVAL:
         _puts_since_eviction = 0
@@ -302,6 +387,8 @@ def clear() -> None:
     isolation this wipe exists to enforce. The GUI thread runs ``clear``
     synchronously, so no fresh write can be enqueued mid-sweep once the
     drain returns."""
+    global _conversion_stop
+    _conversion_stop = True  # a PNG → JPEG conversion stops at the next file
     flush_pending_writes()
     try:
         for entry in _cache_dir().iterdir():
@@ -309,5 +396,98 @@ def clear() -> None:
                 entry.unlink()
             except OSError:
                 continue
+    except OSError:
+        pass
+
+
+# ── one-time PNG → JPEG conversion ──────────────────────────────────────────
+# Caches written before 2026-11-11 hold every cover as PNG. Reading those
+# back was the top cost of scrolling on a phone once writing was fixed
+# (zlib inflate). Each opaque PNG is rewritten as a JPEG — on the writer
+# thread, in batches (new cover writes slot in between), once: a marker
+# file stops later launches from rescanning.
+
+_MIGRATED_MARKER = ".jpeg-migrated"
+_MIGRATE_BATCH = 10  # small: quitting waits for the batch in hand
+_conversion_stop = False  # clear() sets it: stop at the next file
+
+
+def convert_pngs_to_jpeg() -> None:
+    """Start the background conversion if it hasn't run in this cache."""
+    try:
+        if (_cache_dir() / _MIGRATED_MARKER).exists():
+            return
+        pending = sorted(p for p in _cache_dir().iterdir() if p.suffix == ".png")
+    except OSError:
+        return
+    if not pending:
+        _mark_migrated()
+        return
+    global _conversion_stop
+    _conversion_stop = False
+    logger.info("cover cache: converting %d PNGs to JPEG in the background", len(pending))
+    _queue_conversion_batch(pending)
+
+
+def _queue_conversion_batch(pending: "list[Path]") -> None:
+    global _pending_writes
+    batch, rest = pending[:_MIGRATE_BATCH], pending[_MIGRATE_BATCH:]
+
+    def _run():
+        global _pending_writes
+        _nice_this_thread()
+        try:
+            for png in batch:
+                if _conversion_stop:
+                    return
+                _convert_one(png)
+            if _conversion_stop:
+                return
+            if rest:
+                _queue_conversion_batch(rest)  # behind any writes queued meanwhile
+            else:
+                _mark_migrated()
+                logger.info("cover cache: PNG → JPEG conversion done")
+        finally:
+            with _writes_lock:
+                _pending_writes -= 1
+
+    # Counted like a write, so clear() (sign-out) waits for the batch in
+    # hand instead of a conversion landing after the wipe.
+    with _writes_lock:
+        _pending_writes += 1
+    try:
+        _writer().start(_run)
+    except Exception:
+        with _writes_lock:
+            _pending_writes -= 1
+        logger.debug("cover cache conversion couldn't start", exc_info=True)
+
+
+def _convert_one(png: Path) -> bool:
+    """Rewrite one cached PNG as a JPEG next to it, then drop the PNG.
+    Kept as PNG when it has see-through corners (a rounded copy). Errors
+    leave the PNG in place — it still reads."""
+    try:
+        if not png.exists():
+            return False
+        img = QImage()
+        if not img.load(str(png), "PNG") or img.isNull() or not _opaque_corners(img):
+            return False
+        jpg = png.with_suffix(".jpg")
+        tmp = png.with_suffix(f".{os.getpid()}.conv.tmp")
+        if not img.convertToFormat(QImage.Format.Format_RGB32).save(str(tmp), "JPEG", _JPEG_QUALITY):
+            tmp.unlink(missing_ok=True)
+            return False
+        tmp.replace(jpg)
+        png.unlink(missing_ok=True)
+        return True
+    except OSError:
+        return False
+
+
+def _mark_migrated() -> None:
+    try:
+        (_cache_dir() / _MIGRATED_MARKER).touch()
     except OSError:
         pass

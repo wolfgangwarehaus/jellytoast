@@ -32,6 +32,7 @@ signal back to the engine on the GUI thread. Throttled to ~50 Hz
 
 from __future__ import annotations
 
+import functools
 import logging
 import os
 import time
@@ -121,11 +122,35 @@ def _numpy_available() -> bool:
 # ── FFT math (pure, dependency-free except numpy) ───────────────────────────
 
 
+@functools.lru_cache(maxsize=4)
 def _hann_window(n: int) -> NDArray:
     """Standard Hann window — reduces spectral leakage. No tuning."""
     import numpy as np
 
-    return np.hanning(n).astype(np.float32)
+    w = np.hanning(n).astype(np.float32)
+    w.flags.writeable = False
+    return w
+
+
+@functools.lru_cache(maxsize=8)
+def _band_matrix(sample_rate: int, band_count: int) -> NDArray:
+    """(band_count × FFT bins) averaging matrix for ``compute_bands``."""
+    import numpy as np
+
+    bin_freqs = np.fft.rfftfreq(_FFT_WINDOW, d=1.0 / sample_rate)
+    edges = _band_edges(sample_rate, band_count)
+    m = np.zeros((band_count, bin_freqs.size), dtype=np.float32)
+    for i in range(band_count):
+        lo, hi = edges[i], edges[i + 1]
+        if i == band_count - 1:
+            mask = (bin_freqs >= lo) & (bin_freqs <= hi)
+        else:
+            mask = (bin_freqs >= lo) & (bin_freqs < hi)
+        n = int(mask.sum())
+        if n:
+            m[i, mask] = 1.0 / n
+    m.flags.writeable = False
+    return m
 
 
 def _band_edges(sample_rate: int, band_count: int) -> NDArray:
@@ -160,7 +185,7 @@ def compute_bands(
     mapped to 1, then a mild gamma lift (``_MAGNITUDE_GAMMA``) raises the
     mids, so a saturated band reads ~1.0 and silence reads ~0.0.
     """
-    import numpy as np
+    np = _np()
 
     if band_count <= 0:
         return []
@@ -190,28 +215,14 @@ def compute_bands(
     windowed = samples * _hann_window(_FFT_WINDOW)
     spectrum = np.abs(np.fft.rfft(windowed))
 
-    # Frequency for each FFT bin. ``rfftfreq`` matches ``rfft``'s
-    # output length exactly.
-    bin_freqs = np.fft.rfftfreq(_FFT_WINDOW, d=1.0 / sample_rate)
-
-    edges = _band_edges(sample_rate, band_count)
-    bands = np.zeros(band_count, dtype=np.float32)
-    for i in range(band_count):
-        lo, hi = edges[i], edges[i + 1]
-        # Half-open [lo, hi) — last band uses closed top so the highest
-        # bin doesn't get dropped on the boundary.
-        if i == band_count - 1:
-            mask = (bin_freqs >= lo) & (bin_freqs <= hi)
-        else:
-            mask = (bin_freqs >= lo) & (bin_freqs < hi)
-        if np.any(mask):
-            # Mean magnitude across bins in this band. Mean (not max,
-            # not sum) gives a stable read regardless of how many bins
-            # fall in each band — log-spaced bands have wildly different
-            # bin counts.
-            bands[i] = float(spectrum[mask].mean())
-        # Empty band stays 0.0 (typical for the lowest 1-2 bands when
-        # FFT bin resolution is coarser than the band width).
+    # Mean magnitude per band: one product with a cached averaging matrix
+    # (row i = 1/count over band i's bins, half-open [lo, hi), the last
+    # band closed on top). Mean (not max, not sum) gives a stable read
+    # regardless of how many bins fall in each band — log-spaced bands
+    # have wildly different bin counts. An empty band (the lowest 1-2,
+    # where bins are coarser than the band) stays 0.0. Cached because a
+    # phone runs this ~50×/s next to the UI (2026-11-11).
+    bands = _band_matrix(sample_rate, band_count) @ spectrum
 
     # Normalise by the FFT window so amplitude is independent of window
     # size, then convert to dB. Small epsilon avoids log10(0) — at the
@@ -233,6 +244,37 @@ def compute_bands(
 PcmCallback = Callable[[], Optional[NDArray]]
 
 
+def _np():
+    """numpy, imported once. (Per-call imports aren't free under PySide: it
+    hooks every import statement — the 6T profile showed it, 2026-11-11.)"""
+    global _NP
+    if _NP is None:
+        import numpy
+
+        _NP = numpy
+    return _NP
+
+
+_NP = None
+_PCM_FORMATS = None
+
+
+def _pcm_formats() -> dict:
+    """QAudioFormat sample format → (dtype, scale, bias), built once."""
+    global _PCM_FORMATS
+    if _PCM_FORMATS is None:
+        np = _np()
+        from PySide6.QtMultimedia import QAudioFormat
+
+        sf = QAudioFormat.SampleFormat
+        _PCM_FORMATS = {
+            sf.Int16: ("<i2", 32768.0, 0.0),
+            sf.Int32: ("<i4", 2147483648.0, 0.0),
+            sf.UInt8: (np.uint8, 128.0, 128.0),
+        }
+    return _PCM_FORMATS
+
+
 def _pcm_to_mono_float(raw: bytes, sample_format, channels: int) -> NDArray:
     """Decode a raw PCM byte buffer to a 1-D mono float32 array in [-1, 1].
 
@@ -249,20 +291,13 @@ def _pcm_to_mono_float(raw: bytes, sample_format, channels: int) -> NDArray:
     whole number of samples (via ``count``) and return an empty array on any
     residual mismatch, so a malformed buffer is skipped, not fatal.
     """
-    import numpy as np
-    from PySide6.QtMultimedia import QAudioFormat
-
-    _SF = QAudioFormat.SampleFormat
+    np = _np()
     # dtype, and (scale, bias) for the integer→[-1,1] normalise. Float keeps
     # the zero-copy frombuffer view (None marks "no normalise needed").
-    _conv = {
-        _SF.Int16: ("<i2", 32768.0, 0.0),
-        _SF.Int32: ("<i4", 2147483648.0, 0.0),
-        _SF.UInt8: (np.uint8, 128.0, 128.0),
-    }
-    dtype, scale, bias = _conv.get(sample_format, (np.float32, None, None))
+    dtype, scale, bias = _pcm_formats().get(sample_format, (np.float32, None, None))
     itemsize = np.dtype(dtype).itemsize
-    usable = len(raw) - (len(raw) % itemsize)  # drop any partial trailing sample
+    nbytes = raw.nbytes if isinstance(raw, memoryview) else len(raw)
+    usable = nbytes - (nbytes % itemsize)  # drop any partial trailing sample
     if usable <= 0:
         return np.zeros(0, dtype=np.float32)
     try:
@@ -286,6 +321,143 @@ def _pcm_to_mono_float(raw: bytes, sample_format, channels: int) -> NDArray:
 # path IS the parallel decode (``QtDecodeTap``, the sole tap); Windows
 # shared-mode loopback (WASAPI loopback) remains the P4 option for a
 # monitor-style backend.
+
+
+_MM_WARM = False
+
+# Largest compressed body fetched speculatively while the visualizer is
+# hidden (typical FLAC ~25-40 MB). Bigger ones wait for the real start().
+_PREFETCH_MAX_BYTES = 48 * 1024 * 1024
+# The same cap when bodies are files (QtDecodeTap.SPOOL_DIR, the phone UI):
+# disk, not RAM, so hi-res tracks (an 84 MB FLAC was seen) get fetched
+# ahead too. Still bounded: a pathological stream mustn't fill the disk.
+_PREFETCH_MAX_FILE_BYTES = 512 * 1024 * 1024
+
+
+def prewarm_multimedia() -> None:
+    """Load the QtMultimedia plugin + ffmpeg backend (and numpy) once.
+
+    First QAudioDecoder construction costs ~1s on the GUI thread. The app
+    calls this at idle after startup when the visualizer is the saved
+    Now Playing pane, so opening Now Playing doesn't pay it; start() calls
+    it too as the fallback. Idempotent.
+    """
+    global _MM_WARM
+    if _MM_WARM:
+        return
+    _MM_WARM = True
+    try:
+        _numpy_available()
+        from PySide6.QtMultimedia import QAudioDecoder
+
+        QAudioDecoder().deleteLater()
+    except ImportError:
+        pass
+
+
+class _FileBody:
+    """A downloaded body held in a file (QtDecodeTap.SPOOL_DIR) instead of
+    RAM. The file goes when the last reference does."""
+
+    def __init__(self, path: str, size: int) -> None:
+        self.path = path
+        self._size = int(size)
+
+    def size(self) -> int:
+        return self._size
+
+    def __del__(self):
+        try:
+            os.unlink(self.path)
+        except OSError:
+            pass
+
+
+class _Spool:
+    """Where a downloading body accumulates: a bytearray, or — with a spool
+    directory (the phone UI) — a file, so neither the download nor the held
+    body sits in RAM (two FLACs were ~54 MB on the 6T, 2026-11-11)."""
+
+    _cleaned: set = set()
+
+    def __init__(self, spool_dir: Optional[str]) -> None:
+        self.n = 0
+        self._buf: Optional[bytearray] = None
+        self._f = None
+        self.path: Optional[str] = None
+        self._done = False
+        if spool_dir:
+            import tempfile
+
+            os.makedirs(spool_dir, exist_ok=True)
+            if spool_dir not in _Spool._cleaned:
+                # Leftovers from a run that didn't get to delete its files.
+                _Spool._cleaned.add(spool_dir)
+                for name in os.listdir(spool_dir):
+                    if name.startswith("vis-"):
+                        try:
+                            os.unlink(os.path.join(spool_dir, name))
+                        except OSError:
+                            pass
+            fd, self.path = tempfile.mkstemp(dir=spool_dir, prefix="vis-", suffix=".audio")
+            self._f = os.fdopen(fd, "wb")
+        else:
+            self._buf = bytearray()
+
+    def extend(self, chunk) -> None:
+        if self._f is not None:
+            data = chunk.data() if hasattr(chunk, "data") else bytes(chunk)
+            self._f.write(data)
+            self.n += len(data)
+        elif self._buf is not None:
+            # extend() consumes a QByteArray via the buffer protocol — no
+            # intermediate bytes() copy of each chunk.
+            before = len(self._buf)
+            self._buf.extend(chunk)
+            self.n += len(self._buf) - before
+
+    def __len__(self) -> int:
+        return self.n
+
+    def __bool__(self) -> bool:
+        return self.n > 0
+
+    def finish(self):
+        """The body: a QByteArray (RAM) or a _FileBody."""
+        self._done = True
+        if self._f is not None:
+            self._f.close()
+            self._f = None
+            return _FileBody(self.path, self.n)
+        from PySide6.QtCore import QByteArray
+
+        # QByteArray accepts the bytearray directly (one copy). The old
+        # QByteArray(bytes(spool)) made the ~100 MB body THREE times on the
+        # GUI thread (spool + bytes() + QByteArray).
+        body = QByteArray(self._buf)
+        self._buf.clear()
+        return body
+
+    def discard(self) -> None:
+        self._done = True
+        if self._f is not None:
+            try:
+                self._f.close()
+            except OSError:
+                pass
+            self._f = None
+        if self.path:
+            try:
+                os.unlink(self.path)
+            except OSError:
+                pass
+            self.path = None
+        if self._buf is not None:
+            self._buf.clear()
+
+    def __del__(self):
+        if not self._done:
+            self.discard()
 
 
 class QtDecodeTap(QObject):
@@ -312,6 +484,9 @@ class QtDecodeTap(QObject):
     """
 
     _restart_requested = Signal()
+    # Hold downloaded bodies in files here instead of RAM (the phone UI sets
+    # it; None = RAM). See _Spool.
+    SPOOL_DIR: Optional[str] = None
 
     # |lead| beyond this many seconds means a real seek — restart the
     # decoder at the target (a RAM-only re-run; the body is held).
@@ -358,11 +533,26 @@ class QtDecodeTap(QObject):
         self._chunks: list = []  # list[np.ndarray], FIFO
         self._buffered: int = 0  # total samples across _chunks
         self._pending: Optional[NDArray] = None  # partial window remainder
+        self._tail: Optional[NDArray] = None  # sliding window up to the clock
         self._skip_remaining: int = 0  # decode-head discard for seeks
         # GUI-side decode objects (created lazily per source).
         self._dec = None  # QAudioDecoder
         self._reply = None  # QNetworkReply
-        self._body = None  # QByteArray — the complete compressed body
+        self._body = None  # the complete compressed body: QByteArray, or _FileBody
+        # Fetch the next body while stopped (hidden) so show is instant.
+        # Set by the engine; off for standalone taps.
+        self.prefetch = False
+        self._prefetch_gave_up = False
+        # The NEXT track's body, fetched while this one plays (the queue
+        # announces it for mpv's gapless handoff) so a track change decodes
+        # from RAM at once instead of downloading the whole file first —
+        # seconds on a phone's Wi-Fi (2026-11-11). One track ahead, capped
+        # like the hidden prefetch.
+        self._next_url = ""
+        self._next_key = ""  # the track id it's for
+        self._source_key = ""  # the playing track's (set_source's key)
+        self._next_body = None  # once complete: QByteArray, or _FileBody
+        self._next_reply = None
         self._srcbuf = None  # QBuffer wrapping _body for the decoder
         self._drain_timer = None  # QTimer, created on first decode
         # One restart in flight at a time — the worker keeps detecting
@@ -373,6 +563,10 @@ class QtDecodeTap(QObject):
         # False until the current decode delivers its first window —
         # gates the seek-restart heuristic (see __call__).
         self._delivered_since_begin = False
+        # Last time the tap made real progress (fresh window out, decode
+        # (re)started, resumed). The engine's watchdog reads it to spot a
+        # tap that's gone quiet while the track is audibly playing.
+        self._last_progress_s = 0.0
         from PySide6.QtCore import Qt
 
         self._restart_requested.connect(
@@ -387,13 +581,10 @@ class QtDecodeTap(QObject):
         # construction costs ~1s once per process, which otherwise
         # lands on the first track's bars (scenario test 2026-06-12 —
         # 1.1s first track, 40ms every track after).
-        try:
-            from PySide6.QtMultimedia import QAudioDecoder
-
-            QAudioDecoder(self).deleteLater()
-        except ImportError:
-            pass
-        if self._source and self._dec is None:
+        prewarm_multimedia()
+        if self._source and self._dec is None and self._reply is None:
+            # (An in-flight prefetch decodes on completion now that we're
+            # started — don't issue a second fetch.)
             self._begin_decode(max(0, self._target_ms))
 
     def stop(self, *, fast: bool = False) -> None:
@@ -406,11 +597,18 @@ class QtDecodeTap(QObject):
         # Engine.start() calls tap.start() + re-pushes the live source, so
         # re-showing the visualizer still snaps back.
         self._started = False
-        self._teardown_decode()
+        # Keep the downloaded body (bounded to one track: a new source while
+        # stopped drops it in set_source) so coming back to Now Playing
+        # decodes straight from RAM instead of re-fetching the whole file
+        # before the bars can move. The decoder and any in-flight fetch go.
+        self._teardown_decoder()
+        if not self.prefetch:
+            self._abort_fetch()
 
     def clear(self) -> None:
         """Playback stopped — drop the source so the tap goes silent."""
         self._teardown_decode()
+        self._drop_next()
         self._source = ""
         self._target_ms = -1
         self._target_set_s = 0.0
@@ -419,7 +617,11 @@ class QtDecodeTap(QObject):
 
     # ── engine-facing state pushes (GUI thread; reads on worker) ────
 
-    def set_source(self, source: str, *, start_ms: int = 0, live: bool = False) -> None:
+    def set_source(
+        self, source: str, *, start_ms: int = 0, live: bool = False, key: str = ""
+    ) -> None:
+        """``key``: the track's id — matches the body fetched ahead even
+        though each built stream URL differs (a fresh Subsonic token)."""
         source = source or ""
         # Track-change fires playback_started TWICE (queue_manager emits it,
         # then player_backend re-emits the SAME np after mpv.play). Both reach
@@ -446,10 +648,12 @@ class QtDecodeTap(QObject):
         self._teardown_decode()
         self._source = source
         self._live = bool(live)
+        adopted = self._adopt_next(source, key)
         self._target_ms = int(start_ms)
         self._target_set_s = self._now()
         self._last_window = None
         self._retry_count = 0
+        self._last_progress_s = self._now()
         self._reset_buffers()
         if _VIS_DEBUG:
             self._dbg_t0 = self._now()
@@ -457,7 +661,18 @@ class QtDecodeTap(QObject):
                 "VIS: set_source src=%s start_ms=%d live=%s",
                 source, start_ms, live,
             )
+        if adopted == "pending":
+            return  # the next-track fetch in flight finishes the job
         if self._started and self._source:
+            self._begin_decode(max(0, int(start_ms)))
+        elif (
+            self.prefetch
+            and self._body is None  # an adopted next body: nothing to fetch
+            and self._source.startswith(("http://", "https://"))
+        ):
+            # Hidden: fetch the compressed body only (no decode, no CPU) so
+            # showing the visualizer starts the decoder from RAM instead
+            # of waiting on the download first. Capped — see _PREFETCH_MAX_BYTES.
             self._begin_decode(max(0, int(start_ms)))
 
     def set_target_ms(self, ms: int) -> None:
@@ -469,8 +684,34 @@ class QtDecodeTap(QObject):
         if paused == self._paused:
             return
         self._paused = paused
-        if not paused and self._target_set_s > 0.0:
-            self._target_set_s = self._now()
+        if not paused:
+            self._last_progress_s = self._now()
+            if self._target_set_s > 0.0:
+                self._target_set_s = self._now()
+
+    # ── self-heal (GUI thread; driven by the engine's watchdog) ──────
+
+    def is_stalled(self, grace_s: float) -> bool:
+        """True when the tap should be producing bars but hasn't for
+        ``grace_s`` — no fetch in flight (a slow download is progress of
+        its own, and has its own timeout), not paused, a source to play."""
+        if not (self._started and self._source) or self._paused:
+            return False
+        if self._reply is not None or self._restart_pending:
+            return False
+        return self._now() - self._last_progress_s > grace_s
+
+    def heal(self) -> None:
+        """Re-run the decode at the live position (from the held body when
+        there is one). Fresh retry budget: this is a new attempt, not one
+        more of the ones that gave up."""
+        if not (self._started and self._source):
+            return
+        self._retry_count = 0
+        self._restart_pending = False
+        self._last_progress_s = self._now()
+        self._teardown_decoder()
+        self._begin_decode(max(0, self._target_ms))
 
     # ── decode plumbing (GUI thread) ─────────────────────────────────
 
@@ -479,6 +720,7 @@ class QtDecodeTap(QObject):
             self._chunks.clear()
             self._buffered = 0
             self._pending = None
+        self._tail = None  # the sliding window (see __call__)
 
     def _begin_decode(self, start_ms: int) -> None:
         """Acquire the compressed body for the current source, then run
@@ -500,7 +742,7 @@ class QtDecodeTap(QObject):
         if self._body is not None:
             self._start_decoder(start_ms)
             return
-        from PySide6.QtCore import QByteArray, QUrl
+        from PySide6.QtCore import QUrl
         from PySide6.QtNetwork import QNetworkReply, QNetworkRequest
 
         from jellytoast.async_io import get_qnam
@@ -520,13 +762,15 @@ class QtDecodeTap(QObject):
                 "VIS: body get() issued (+%.3fs)",
                 self._now() - getattr(self, "_dbg_t0", self._now()),
             )
-        spool = bytearray()
+        spool = _Spool(self.SPOOL_DIR)
 
         def _accumulate():
-            # extend() consumes the QByteArray via the buffer protocol — no
-            # intermediate bytes() copy of each chunk (readAll already returns a
-            # fresh buffer that drains QNAM).
             spool.extend(reply.readAll())
+            if not self._started and len(spool) > self._prefetch_cap():
+                # Too big to hold speculatively; the real start() will
+                # fetch it (abort() ends in finished(error) → ignored below).
+                self._prefetch_gave_up = True
+                reply.abort()
 
         def _complete():
             if self._reply is not reply:
@@ -534,7 +778,19 @@ class QtDecodeTap(QObject):
             self._reply = None
             reply.deleteLater()
             _accumulate()
+            if getattr(self, "_prefetch_gave_up", False) and not self._started:
+                self._prefetch_gave_up = False
+                spool.discard()
+                return
+            self._prefetch_gave_up = False
+            if (
+                not self._started
+                and reply.error() != QNetworkReply.NetworkError.NoError
+            ):
+                spool.discard()
+                return  # speculative fetch failed; start() will try for real
             if reply.error() != QNetworkReply.NetworkError.NoError or not spool:
+                spool.discard()
                 # Cap the body-fetch retry the same way the decode-error path
                 # is capped (_MAX_RETRIES) — otherwise a persistently down /
                 # stalling server would re-fetch forever every ~16.5 s. The
@@ -561,18 +817,16 @@ class QtDecodeTap(QObject):
                     self._RETRY_DELAY_MS, lambda: self._retry_begin(_src)
                 )
                 return
-            # QByteArray accepts the bytearray directly (one copy). The old
-            # QByteArray(bytes(spool)) made the ~100 MB body THREE times on the
-            # GUI thread (spool + bytes() + QByteArray) — a multi-hundred-MB
-            # transient that froze the UI per track on hi-res FLAC.
-            self._body = QByteArray(spool)
+            self._body = spool.finish()  # RAM, or a file (SPOOL_DIR)
             if _VIS_DEBUG:
                 logger.info(
                     "VIS: body complete bytes=%d (+%.3fs)",
                     self._body.size(),
                     self._now() - getattr(self, "_dbg_t0", self._now()),
                 )
-            spool.clear()
+            self._kick_next()  # the link is free now: fetch what's next
+            if not self._started:
+                return  # prefetch only — start() decodes from this body
             # Decode from the LIVE target — the download took real
             # time and the track kept playing meanwhile.
             self._start_decoder(max(0, self._target_ms))
@@ -581,6 +835,139 @@ class QtDecodeTap(QObject):
         # decode once the body is complete.
         reply.readyRead.connect(_accumulate)
         reply.finished.connect(_complete)
+
+    # ── next-track body ─────────────────────────────────────────────
+
+    def _prefetch_cap(self) -> int:
+        """How big a body may get when fetched ahead (not for the playing
+        track): small in RAM, larger when bodies are files."""
+        return _PREFETCH_MAX_FILE_BYTES if self.SPOOL_DIR else _PREFETCH_MAX_BYTES
+
+    def prefetch_next(self, url: str, key: str = "") -> None:
+        """The queue's next track (``""``: none), ``key`` its id. Fetched
+        once the current body is in, so it never slows the current
+        track's first bars."""
+        url = url or ""
+        key = key or url
+        if not url.startswith(("http://", "https://")) or url == self._source:
+            url, key = "", ""
+        if key == self._next_key:
+            return  # same track (its URL may differ: a fresh token)
+        self._drop_next()
+        self._next_url = url
+        self._next_key = key
+        self._kick_next()
+
+    def _drop_next(self) -> None:
+        reply, self._next_reply = self._next_reply, None
+        if reply is not None:
+            try:
+                reply.abort()
+            except Exception:
+                pass
+            reply.deleteLater()
+        self._next_url = ""
+        self._next_key = ""
+        self._next_body = None
+
+    def _kick_next(self) -> None:
+        url = self._next_url
+        if (
+            not url
+            or self._next_body is not None
+            or self._next_reply is not None
+            or self._reply is not None  # the current body still downloading
+            or not (self._started or self.prefetch)
+            or not _numpy_available()
+        ):
+            return
+        from PySide6.QtCore import QUrl
+        from PySide6.QtNetwork import QNetworkReply, QNetworkRequest
+
+        from jellytoast.async_io import get_qnam
+
+        req = QNetworkRequest(QUrl(url))
+        req.setTransferTimeout(15000)
+        reply = get_qnam().get(req)
+        self._next_reply = reply
+        spool = _Spool(self.SPOOL_DIR)
+
+        def _accumulate():
+            spool.extend(reply.readAll())
+            if len(spool) > self._prefetch_cap():
+                reply.abort()  # too big to hold ahead; fetched when it plays
+
+        def _complete():
+            current = reply is self._reply  # promoted: the playing track's
+            if not current and reply is not self._next_reply:
+                return  # dropped or superseded
+            if current:
+                self._reply = None
+            else:
+                self._next_reply = None
+            reply.deleteLater()
+            _accumulate()
+            ok = (
+                reply.error() == QNetworkReply.NetworkError.NoError
+                and spool
+                and len(spool) <= self._prefetch_cap()
+            )
+            if not ok:
+                spool.discard()
+                if current:
+                    # Fall back to the normal fetch (with its retries).
+                    if self._started or self.prefetch:
+                        self._begin_decode(max(0, self._target_ms))
+                else:
+                    self._next_url = ""
+                    self._next_key = ""
+                return
+            body = spool.finish()  # RAM, or a file (SPOOL_DIR)
+            if current:
+                # The track changed to this one mid-fetch: it's this
+                # track's body now — decode at the live spot.
+                self._body = body
+                if _VIS_DEBUG:
+                    logger.info("VIS: next body adopted on completion bytes=%d", body.size())
+                if self._started:
+                    self._start_decoder(max(0, self._target_ms))
+                self._kick_next()  # the link is free: fetch what's next
+                return
+            self._next_body = body
+            if _VIS_DEBUG:
+                logger.info("VIS: next body ready bytes=%d", body.size())
+
+        reply.readyRead.connect(_accumulate)
+        reply.finished.connect(_complete)
+
+    def _adopt_next(self, source: str, key: str = "") -> str:
+        """In set_source: the new track is the one fetched ahead? ``"ready"``
+        (its body is now ours), ``"pending"`` (its fetch is in flight and
+        will hand over), or ``""`` (not it; the ahead-fetch is dropped)."""
+        self._source_key = key or source
+        if not source or self._source_key != self._next_key:
+            if self._next_key:
+                self._drop_next()
+            return ""
+        if self._next_body is not None:
+            self._body, self._next_body = self._next_body, None
+            self._next_url = ""
+            self._next_key = ""
+            if _VIS_DEBUG:
+                logger.info("VIS: next body adopted (ready)")
+            return "ready"
+        if self._next_reply is not None:
+            # Promote the in-flight fetch to THIS track's download: the
+            # queue announces the track after next right away, and that
+            # must not cancel it (it did: no bars after a change made
+            # while the fetch ahead was still running, 2026-11-11).
+            self._reply, self._next_reply = self._next_reply, None
+            self._next_url = ""
+            self._next_key = ""
+            return "pending"
+        self._next_url = ""
+        self._next_key = ""
+        return ""
 
     def _start_decoder(self, skip_ms: int) -> None:
         """Run a fresh QAudioDecoder from the held body (http) or the
@@ -604,6 +991,7 @@ class QtDecodeTap(QObject):
         self._consumed = 0
         self._skip_remaining = self._anchor_samples
         self._delivered_since_begin = False
+        self._last_progress_s = self._now()
         self._reset_buffers()
         if _VIS_DEBUG:
             self._dbg_first_drain = True
@@ -630,7 +1018,10 @@ class QtDecodeTap(QObject):
             self._drain_timer = t
         self._drain_timer.start()
 
-        if self._body is not None:
+        if isinstance(self._body, _FileBody):
+            # Held in a file (SPOOL_DIR): the decoder reads it from disk.
+            dec.setSource(QUrl.fromLocalFile(self._body.path))
+        elif self._body is not None:
             # Wraps the held QByteArray by reference — no copy; the
             # array outlives the buffer because we hold it until the
             # next set_source/clear/stop.
@@ -684,8 +1075,11 @@ class QtDecodeTap(QObject):
         """Full teardown: decoder, in-flight download, AND the held
         body (source is changing or the tap is stopping)."""
         self._teardown_decoder()
-        reply, self._reply = self._reply, None
+        self._abort_fetch()
         self._body = None
+
+    def _abort_fetch(self) -> None:
+        reply, self._reply = self._reply, None
         if reply is not None:
             try:
                 reply.abort()
@@ -709,11 +1103,24 @@ class QtDecodeTap(QObject):
             buf = dec.read()
             if not buf.isValid():
                 return
+            # A restart decodes from the top and discards up to the play
+            # position: drop whole buffers by their frame count BEFORE
+            # touching the data. Converting minutes of discarded audio in
+            # Python was a quarter of the 6T's UI thread, and made restarts
+            # fall further behind (2026-11-11).
+            frames = buf.frameCount()
+            if 0 < frames <= self._skip_remaining:
+                self._skip_remaining -= frames
+                continue
             data = buf.data()
-            try:
-                raw = bytes(data.asarray(buf.byteCount()))
-            except AttributeError:
-                raw = bytes(data)
+            if isinstance(data, memoryview):
+                # PySide 6.12: a memoryview. One copy (the buffer goes away).
+                raw = data.tobytes()
+            else:
+                try:
+                    raw = bytes(data.asarray(buf.byteCount()))
+                except AttributeError:
+                    raw = bytes(data)
             # Decode from the buffer's ACTUAL format (some backends silently
             # re-negotiate ours), trimming a torn final buffer rather than
             # crashing the slot on a non-multiple length. Empty → skip.
@@ -789,7 +1196,7 @@ class QtDecodeTap(QObject):
     def _take_window(self) -> Optional[NDArray]:
         """Pop one _FFT_WINDOW of samples from the decoded queue, or
         None if not enough is buffered yet."""
-        import numpy as np
+        np = _np()
 
         win = _FFT_WINDOW
         with self._lock:
@@ -809,6 +1216,42 @@ class QtDecodeTap(QObject):
             if rest.size:
                 self._pending = rest
         return out
+
+    def _take(self, n: int) -> Optional[NDArray]:
+        """Pop up to ``n`` samples from the decoded queue (fewer when that's
+        all there is; None when empty)."""
+        np = _np()
+
+        with self._lock:
+            parts = []
+            got = 0
+            if self._pending is not None:
+                parts.append(self._pending)
+                got = self._pending.size
+                self._pending = None
+            while got < n and self._chunks:
+                chunk = self._chunks.pop(0)
+                self._buffered -= chunk.size
+                parts.append(chunk)
+                got += chunk.size
+            if not parts:
+                return None
+            joined = parts[0] if len(parts) == 1 else np.concatenate(parts)
+            out, rest = joined[:n], joined[n:]
+            if rest.size:
+                self._pending = rest
+        return out
+
+    def _slide(self, new: NDArray) -> None:
+        """Append to the sliding window, keeping the last _FFT_WINDOW."""
+        np = _np()
+
+        win = _FFT_WINDOW
+        if self._tail is None:
+            joined = new
+        else:
+            joined = np.concatenate((self._tail, new))
+        self._tail = joined[-win:] if joined.size > win else joined
 
     def __call__(self) -> Optional[NDArray]:
         if not self._started or not self._source:
@@ -857,19 +1300,35 @@ class QtDecodeTap(QObject):
                     self._restart_pending = True
                     self._restart_requested.emit()
                 return self._last_window
+            if self._paused:
+                return None  # silence: the bars sink (the window would hold)
             if lead > slop:
-                if self._paused:
-                    return None
                 return self._last_window
-            elif -lead > slop:
-                deficit = min(
-                    int(-lead // win) - 1,
-                    self._MAX_DISCARD_PER_TICK,
+            # Sliding window: advance to one window past the clock and
+            # analyse [clock, clock + _FFT_WINDOW) — the audio at the play
+            # position. Overlapping frames, one
+            # per tick at ANY tick rate — the old one-new-window-per-tick
+            # ran 1.4x realtime at 30 Hz (2.3x at 50), so it raced ahead
+            # and froze on held frames in a stutter, and caught up in
+            # whole-window jumps when behind (2026-11-11).
+            need = min(win - lead, self._MAX_DISCARD_PER_TICK * win)
+            if need > 0:
+                got = self._take(int(need))
+                if got is not None and got.size:
+                    self._consumed += got.size
+                    self._slide(got)
+                    self._delivered_since_begin = True
+                    self._last_progress_s = self._now()
+            if self._tail is None or self._tail.size < win:
+                return None
+            if _VIS_DEBUG and getattr(self, "_dbg_first_window", True):
+                self._dbg_first_window = False
+                logger.info(
+                    "VIS: first window delivered (+%.3fs)",
+                    self._now() - getattr(self, "_dbg_t0", self._now()),
                 )
-                for _ in range(max(0, deficit)):
-                    if self._take_window() is None:
-                        break
-                    self._consumed += win
+            self._last_window = self._tail
+            return self._tail
         out = self._take_window()
         if out is None:
             return None
@@ -881,6 +1340,7 @@ class QtDecodeTap(QObject):
         self._consumed += win
         self._last_window = out
         self._delivered_since_begin = True
+        self._last_progress_s = self._now()
         return out
 
 
@@ -1006,8 +1466,13 @@ class VisualizerEngine(QObject):
         sample_rate: int = 44100,
         band_count: int = _BAND_COUNT,
         parent: Optional[QObject] = None,
+        emit_interval_s: float = _EMIT_INTERVAL_S,
     ) -> None:
         super().__init__(parent)
+        # Frames per second = 1 / this. The phone UI runs slower (it eases
+        # the bars per screen frame itself, and the FFT shares the GIL with
+        # the UI thread); the desktop widget's smoothing is tuned to 50 Hz.
+        self._emit_interval_s = float(emit_interval_s)
         self._tap: PcmCallback
         self._owned_tap: Optional[Any]
         self._parallel_tap: Optional[QtDecodeTap] = None
@@ -1018,6 +1483,7 @@ class VisualizerEngine(QObject):
             # QtMultimedia decode of mpv's own stream (zero external
             # deps — Qt's bundled ffmpeg libs ship with PySide6).
             self._parallel_tap = QtDecodeTap(sample_rate=sample_rate, parent=self)
+            self._parallel_tap.prefetch = True
             self._owned_tap = self._parallel_tap
             self._tap = self._parallel_tap
         else:
@@ -1028,6 +1494,9 @@ class VisualizerEngine(QObject):
         self._thread: Optional[QThread] = None
         self._worker: Optional[_FFTWorker] = None
         self._started = False
+        self._watchdog = None  # QTimer, created on first start()
+        self._last_heal_s = 0.0
+        self._last_pos_tick_s = 0.0  # monotonic time of the last position tick
         self._bus = PlayerBus.get()
         # Casting plays on the receiver, not through local mpv — the
         # tap would otherwise keep decoding (and animating) a stream
@@ -1043,8 +1512,17 @@ class VisualizerEngine(QObject):
         if self._parallel_tap is not None:
             self._bus.playback_started.connect(self._on_vis_playback_started)
             self._bus.position_updated.connect(self._on_vis_position)
+            # Only a real stop clears the tap. NOT playback_ended: the queue
+            # manager's ended slot (connected first, at startup) advances
+            # synchronously and emits playback_started for the NEXT track
+            # before our ended slot runs, so clearing there wiped the new
+            # source — flat bars after every natural track change, until a
+            # manual skip. At the end of the queue the tap simply runs dry
+            # (no clock, no samples → silence), which is all clear() bought.
             self._bus.playback_stopped.connect(self._on_vis_playback_over)
-            self._bus.playback_ended.connect(self._on_vis_playback_over)
+            # The queue's next track (announced for mpv's gapless handoff):
+            # the tap fetches its body ahead so the next change is instant.
+            self._bus.queue_prefetch_request.connect(self.on_next_track)
             self._bus.playback_paused.connect(
                 lambda: self._parallel_tap.set_paused(True)
             )
@@ -1079,8 +1557,19 @@ class VisualizerEngine(QObject):
                 return
             self._push_source(self._parallel_tap, np_obj, self._last_pos_ms)
 
+    def on_next_track(self, np_obj) -> None:
+        tap = self._parallel_tap
+        if tap is None:
+            return
+        url = (getattr(np_obj, "stream_url", "") or "") if np_obj is not None else ""
+        live = np_obj is not None and int(getattr(np_obj, "duration", 0) or 0) <= 0
+        if self._cast_active or live:
+            url = ""
+        tap.prefetch_next(url, str(getattr(np_obj, "item_id", "") or "") if url else "")
+
     def _on_vis_position(self, ms: int) -> None:
         self._last_pos_ms = int(ms)
+        self._last_pos_tick_s = time.monotonic()
         if self._parallel_tap is not None:
             self._parallel_tap.set_target_ms(ms)
 
@@ -1098,7 +1587,45 @@ class VisualizerEngine(QObject):
         # No usable timeline (internet radio) → live mode: decode
         # unsynced; bars run near-real-time off the stream buffer.
         live = int(getattr(np_obj, "duration", 0) or 0) <= 0
-        tap.set_source(url, start_ms=pos_ms, live=live)
+        tap.set_source(
+            url, start_ms=pos_ms, live=live, key=str(getattr(np_obj, "item_id", "") or "")
+        )
+
+    # Watchdog: once a second, while the track is audibly moving (position
+    # ticks arriving), make sure the tap is following it — the backstop for
+    # every "bars went flat / froze and stayed that way" path, known or not.
+    _WATCHDOG_MS = 1000
+    _STALL_GRACE_S = 4.0  # no fresh window this long while playing → heal
+    _HEAL_COOLDOWN_S = 8.0  # don't hammer a server that's really down
+
+    def _on_watchdog(self) -> None:
+        tap = self._parallel_tap
+        if tap is None or not self._started or self._cast_active:
+            return
+        now = time.monotonic()
+        if now - self._last_pos_tick_s > 1.5:
+            return  # paused, stopped, end of queue, buffering: nothing to show
+        np_now = get_now_playing()
+        if np_now is not None and getattr(np_now, "is_paused", False):
+            # The last position tick lands just AFTER a pause, so "ticks
+            # within 1.5 s" alone read a fresh pause as a missed resume and
+            # un-paused the tap — bars held up while paused (2026-11-11).
+            return
+        url = (getattr(np_now, "stream_url", "") or "") if np_now is not None else ""
+        if url and url != tap._source:
+            # Playing something the tap never heard about (a missed or
+            # out-of-order track-change signal) — follow it.
+            logger.info("visualizer: re-syncing to the playing track")
+            self._last_np = np_now
+            tap.set_paused(False)
+            self._push_source(tap, np_now, self._last_pos_ms)
+            return
+        if tap._paused:
+            tap.set_paused(False)  # ticks prove it's playing; a resume was missed
+        if tap.is_stalled(self._STALL_GRACE_S) and now - self._last_heal_s > self._HEAL_COOLDOWN_S:
+            self._last_heal_s = now
+            logger.info("visualizer: no audio for %.0fs while playing — restarting the decode", self._STALL_GRACE_S)
+            tap.heal()
 
     @property
     def band_count(self) -> int:
@@ -1131,6 +1658,7 @@ class VisualizerEngine(QObject):
             pcm_callback=self._tap,
             sample_rate=self._sample_rate,
             band_count=self._band_count,
+            emit_interval_s=self._emit_interval_s,
         )
         self._worker.moveToThread(self._thread)
         # Worker emits bands on its own thread; QueuedConnection
@@ -1139,6 +1667,14 @@ class VisualizerEngine(QObject):
         self._thread.started.connect(self._worker.run)
         self._thread.start()
         self._started = True
+        if self._parallel_tap is not None:
+            if self._watchdog is None:
+                from PySide6.QtCore import QTimer
+
+                self._watchdog = QTimer(self)
+                self._watchdog.setInterval(self._WATCHDOG_MS)
+                self._watchdog.timeout.connect(self._on_watchdog)
+            self._watchdog.start()
 
     def stop(self, *, fast: bool = False) -> None:
         """Tear down the FFT worker. Idempotent.
@@ -1156,6 +1692,8 @@ class VisualizerEngine(QObject):
         thread is mid-``read`` doesn't matter."""
         if not self._started:
             return
+        if self._watchdog is not None:
+            self._watchdog.stop()
         # 1. Flag the worker so its loop exits on the next iteration.
         if self._worker is not None:
             self._worker.stop()

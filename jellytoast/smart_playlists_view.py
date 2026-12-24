@@ -73,6 +73,16 @@ def _rule_summary(rules: Dict[str, Any]) -> str:
     return "  ·  ".join(out)
 
 
+def _terminal_brackets(*buttons) -> None:
+    """``[ edit ]`` — the terminal look's text buttons (settings_terminal)."""
+    from jellytoast import look
+
+    if look.terminal():
+        from jellytoast.settings_terminal import bracket
+
+        for b in buttons:
+            bracket(b)
+
 class _SmartPlaylistRow(QFrame):
     """One row — name + summary + Play / Edit / Delete buttons."""
 
@@ -113,6 +123,7 @@ class _SmartPlaylistRow(QFrame):
         self.delete_btn = QPushButton(self.tr("Delete"))
         self.delete_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         row.addWidget(self.delete_btn)
+        _terminal_brackets(self.play_btn, self.edit_btn, self.delete_btn)
 
         self._apply_styling()
 
@@ -133,7 +144,7 @@ class _SmartPlaylistRow(QFrame):
             BTN_SECONDARY,
             button_qss,
         )
-        from jellytoast.ui_helpers import TEXT, TEXT_DIM, ink_alpha
+        from jellytoast.ui_helpers import TEXT, TEXT_DIM, hover_css, ink_alpha
 
         self.setStyleSheet(
             f"""
@@ -143,7 +154,7 @@ class _SmartPlaylistRow(QFrame):
                 border-radius: {rad(8)}px;
             }}
             QFrame#smartPlaylistRow:hover {{
-                background: {ink_alpha(0.06)};
+                {hover_css(ink_alpha(0.06))}
             }}
             """
         )
@@ -193,6 +204,7 @@ class SmartPlaylistsView(QWidget):
         self._new_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._new_btn.clicked.connect(self._on_new)
         head.addWidget(self._new_btn)
+        _terminal_brackets(self._new_btn)
         outer.addLayout(head)
 
         # Empty-state caption (toggled in reload). Expanding + AlignCenter so

@@ -481,7 +481,11 @@ def apply(
         qwindow = widget.windowHandle()
         if qwindow is None:
             return False  # not shown yet — no platform window to blur
-        if corner_radius > 0:
+        shaper = getattr(widget, "_jt_blur_region", None)
+        if shaper is not None:
+            # The window blurs only where it paints blocks (terminal look).
+            region = shaper()
+        elif corner_radius > 0:
             region = _rounded_region(widget, corner_radius)
         else:
             region = QRegion()  # empty == KWindowSystem blurs whole window

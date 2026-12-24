@@ -33,14 +33,14 @@ Sheet {
     // ── what this is ──
     Row {
         width: parent.width
-        height: 64
+        height: theme.terminal ? 76 : 64
         spacing: 14
         Cover {
             id: art
             visible: (menu.item.cover || "") !== ""
             width: 56; height: 56
             anchors.verticalCenter: parent.verticalCenter
-            radius: menu.item.kind === "artist" ? 28 : 8
+            radius: theme.terminal ? 0 : menu.item.kind === "artist" ? 28 : 8
             glyph: menu.item.kind === "artist" ? "user" : "music_note"
             pixels: 168
             source: menu.item.cover || ""
@@ -54,8 +54,8 @@ Sheet {
                 text: menu.item.name || ""
                 color: theme.text
                 elide: Text.ElideRight
-                font.pixelSize: 17
-                font.weight: Font.DemiBold
+                font.pixelSize: theme.phone ? theme.sizeHeading : theme.px(17)
+                font.weight: theme.phone ? Font.Medium : Font.DemiBold
             }
             Label {
                 width: parent.width
@@ -63,11 +63,12 @@ Sheet {
                 text: menu.item.artist || ""
                 color: theme.textDim
                 elide: Text.ElideRight
-                font.pixelSize: 13
+                font.pixelSize: theme.px(13)
             }
         }
     }
-    Rectangle { width: parent.width; height: 1; color: theme.textFaint; opacity: 0.4 }
+    Rectangle { width: parent.width; height: 1; color: theme.textFaint; opacity: 0.4; visible: !theme.terminal }
+    SheetLine { }
 
     // ── actions ──
     SheetRow {
@@ -84,6 +85,8 @@ Sheet {
     }
     SheetRow {
         iconName: "music_note"
+        phoneIcon: "radio"
+        glyph: "fm"  // like Radio in the section list (music_note reads "~", home's)
         text: qsTr("Start radio")
         visible: menu.radioable
         onClicked: menu.run(() => actions.startRadio(menu.item.kind, menu.item.id, menu.item.name))
@@ -114,6 +117,7 @@ Sheet {
     SheetRow {
         objectName: "addToPlaylistRow"
         iconName: "list"
+        phoneIcon: "add"
         text: qsTr("Add to playlist…")
         visible: playlists.available && ["track", "album", "playlist", "artist"].indexOf(menu.item.kind) >= 0
                  && (menu.item.id || "") !== ""
@@ -129,6 +133,7 @@ Sheet {
     SheetRow {
         objectName: "renamePlaylistRow"
         iconName: "settings"
+        phoneIcon: "edit"
         text: qsTr("Rename playlist")
         visible: menu.item.kind === "playlist" && playlists.available
                  && menu.item.canDelete !== false
@@ -137,10 +142,11 @@ Sheet {
     SheetRow {
         objectName: "deletePlaylistRow"
         iconName: "win_close"
+        phoneIcon: "delete"
         text: qsTr("Delete playlist")
         visible: menu.item.kind === "playlist" && playlists.available
                  && menu.item.canDelete !== false
-        tint: "#e57373"
+        tint: theme.danger
         onClicked: menu.run(() => playlistDialogs.confirmDelete(menu.item))
     }
     SheetRow {

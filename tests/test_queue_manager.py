@@ -174,6 +174,27 @@ class TestNext:
         assert np.item_id == "id1"
 
 
+class TestFavorite:
+    def test_coming_back_to_a_song_shows_its_new_heart(self, qm):
+        plays = _capture(qm.bus.play_requested)
+        qm.play_now(_items(3), 0)
+        qm.bus.favorite_toggled.emit("id0", True)
+        qm.next()
+        qm.jump_to(0)
+        assert plays[-1][0].item_id == "id0" and plays[-1][0].is_favorite is True
+        qm.bus.favorite_toggled.emit("id0", False)
+        qm.next()
+        qm.jump_to(0)
+        assert plays[-1][0].is_favorite is False
+
+    def test_other_songs_keep_theirs(self, qm):
+        qm.play_now(_items(3), 0)
+        qm.bus.favorite_toggled.emit("id1", True)
+        qm.bus.favorite_toggled.emit("", True)
+        hearts = [(i.get("UserData") or {}).get("IsFavorite", False) for i in qm.queue]
+        assert hearts == [False, True, False]
+
+
 class TestPrevious:
     def test_position_over_3s_seeks_to_zero(self, qm):
         from jellytoast.player_state import set_now_playing
