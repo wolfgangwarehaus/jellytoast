@@ -23,6 +23,10 @@ on:
       tag:
         description: "Release tag to build the MSIX for (e.g. v0.1.4) — must be a PUBLISHED release"
         required: true
+      notes_only:
+        description: "Only correct the Store page's What's new text (the tag must already be live in the Store; builds nothing)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write # upload the .msix as a release asset
@@ -38,19 +42,24 @@ jobs:
       # UTF-8 python I/O on the Windows runner — the What's-new text carries
       # •/— that the default OEM codepage mangles.
       PYTHONUTF8: "1"
+      STORE_ID: 9PNLTPXGHN79
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
       - uses: actions/checkout@v7
         with:
           # release event → the published tag; manual run → the tag input.
-          ref: ${{ github.event.release.tag_name || inputs.tag }}
+          # notes_only builds nothing, so it takes today's scripts and changelog.
+          ref: ${{ github.event.release.tag_name || (inputs.notes_only && github.sha) || inputs.tag }}
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
       # --- freeze the app (same recipe as release.yml build-windows) ---
       - name: Stage pinned libmpv-2.dll
+        if: ${{ !inputs.notes_only }}
         run: pwsh packaging/windows/get_libmpv.ps1
       - name: Build PyInstaller bundle
+        if: ${{ !inputs.notes_only }}
         run: |
           python -m pip install --upgrade pip
           pip install . pyinstaller
@@ -59,6 +68,7 @@ jobs:
       # --- pack the Store MSIX (UNSIGNED — the Store re-signs) ---
       - name: Pack MSIX
         id: pack
+        if: ${{ !inputs.notes_only }}
         shell: pwsh
         run: |
           $tag = "${{ github.event.release.tag_name || inputs.tag }}"
@@ -84,11 +94,13 @@ jobs:
 
       # --- OPTION B: attach the .msix to the release for a manual Partner Center upload ---
       - name: Attach MSIX to the release
+        if: ${{ !inputs.notes_only }}
         run: gh release upload "${{ steps.pack.outputs.tag }}" "${{ steps.pack.outputs.msix }}" --clobber
       # This job runs AFTER the release published (and after draft-release
       # generated SHA256SUMS), so the .msix was the one asset users couldn't
       # verify — append its hash to the existing SHA256SUMS and re-upload.
       - name: Add the MSIX hash to SHA256SUMS
+        if: ${{ !inputs.notes_only }}
         shell: pwsh
         run: |
           $tag = "${{ steps.pack.outputs.tag }}"
@@ -115,7 +127,7 @@ jobs:
         run: |
           # The script writes the file itself — piping through Set-Content
           # re-encodes via the console codepage and mangles •/— (0.1.8 run).
-          $ver = "${{ steps.pack.outputs.tag }}".TrimStart('v')
+          $ver = $env:TAG.TrimStart('v')
           python dev/store_whats_new.py $ver --out whats_new.txt
           if ($LASTEXITCODE -ne 0) { throw "store_whats_new.py exited $LASTEXITCODE" }
           Write-Host "--- What's new ($ver) ---"
@@ -123,7 +135,7 @@ jobs:
           "## Store What's new" >> $env:GITHUB_STEP_SUMMARY
           Get-Content whats_new.txt -Encoding utf8 >> $env:GITHUB_STEP_SUMMARY
 
-      - name: Submit package update to the Store
+      - name: Sign in to the Store
         if: env.HAVE_CREDS == 'true'
         shell: pwsh
         run: |
@@ -133,11 +145,30 @@ jobs:
             --clientId ${{ secrets.AZURE_AD_APPLICATION_CLIENT_ID }} `
             --clientSecret ${{ secrets.AZURE_AD_APPLICATION_SECRET }}
 
-          # Granular flow: fetch the pending submission, stamp releaseNotes on
-          # every listing, push the metadata back, THEN attach + publish the
-          # package. Metadata failures fall back to the old one-shot publish
-          # (stale notes, loud warning) so a Store API hiccup never blocks the
-          # release train.
+      # ORDER MATTERS. `msstore publish` always deletes the waiting draft and
+      # starts a new one from the last PUBLISHED listing, so notes stamped
+      # before it are lost: that's how 0.2.4, 0.2.5 and 0.3.0 went out with an
+      # old "What's new" while this job said they were stamped. So: upload the
+      # package without committing, stamp that draft, then commit it.
+      - name: Upload the package as a draft
+        if: ${{ env.HAVE_CREDS == 'true' && !inputs.notes_only }}
+        shell: pwsh
+        run: msstore publish "${{ steps.pack.outputs.msix }}" -id $env:STORE_ID --noCommit
+
+      - name: Stamp "What's new" on the draft
+        if: env.HAVE_CREDS == 'true'
+        shell: pwsh
+        env:
+          NOTES_ONLY: ${{ inputs.notes_only }}
+        run: |
+          # With a package waiting, a failure here must not hold up the release:
+          # it goes out with the old text, and the check at the end says so.
+          # A notes_only run has nothing else to send, so there it's an error.
+          $notesOnly = $env:NOTES_ONLY -eq "true"
+          # notes_only starts from the live listing. While a submission is still
+          # in review its status isn't Published, and this stops before touching it.
+          $status = if ($notesOnly) { "Published" } else { "PendingCommit" }
+          $package = "jellytoast-$($env:TAG.TrimStart('v'))-store.msix"
           try {
             # UTF-8 end to end: the CLI emits UTF-8; without this pwsh decodes
             # the pipe via the OEM codepage and corrupts non-ASCII listing text
@@ -146,23 +177,53 @@ jobs:
             # NO_COLOR: keep Spectre's spinner ANSI escapes out of the JSON
             # (0.1.9 run: control characters woven through the payload).
             $env:NO_COLOR = "1"
-            msstore submission get 9PNLTPXGHN79 | Set-Content submission.json -Encoding utf8
+            msstore submission get $env:STORE_ID | Set-Content submission.json -Encoding utf8
             if ($LASTEXITCODE -ne 0) { throw "submission get exited $LASTEXITCODE" }
-            python dev/store_patch_release_notes.py submission.json whats_new.txt patched.json
+            python dev/store_patch_release_notes.py submission.json whats_new.txt patched.json --package $package --status $status
             if ($LASTEXITCODE -ne 0) { throw "store_patch_release_notes.py exited $LASTEXITCODE" }
             $meta = Get-Content patched.json -Raw -Encoding utf8
-            msstore submission updateMetadata 9PNLTPXGHN79 $meta
+            # Keep the reply out of the log: it holds the draft's upload link,
+            # which anyone could use to swap the package. These logs are public.
+            msstore submission updateMetadata $env:STORE_ID $meta | Set-Content updated.json -Encoding utf8
             if ($LASTEXITCODE -ne 0) { throw "updateMetadata exited $LASTEXITCODE" }
-            Write-Host "Release notes stamped on the pending submission."
+            Write-Host "Release notes stamped on the draft."
           } catch {
-            Write-Warning "What's-new stamping failed ($_) — publishing with carried-forward notes; fix them in Partner Center."
-            Write-Host "--- head of submission.json for diagnosis ---"
-            if (Test-Path submission.json) { Get-Content submission.json -TotalCount 20 | Write-Host }
+            if ($notesOnly) { throw }
+            Write-Host "::warning::What's-new stamping failed ($_); submitting with the old text."
+            foreach ($f in "submission.json", "updated.json") {
+              if (Test-Path $f) {
+                Write-Host "--- head of $f for diagnosis ---"
+                Get-Content $f -TotalCount 20 | Where-Object { $_ -notmatch "FileUploadUrl|sig=" } | Write-Host
+              }
+            }
+            exit 0
           }
-          msstore publish "${{ steps.pack.outputs.msix }}" -id 9PNLTPXGHN79
+
+      - name: Submit the draft to the Store
+        if: env.HAVE_CREDS == 'true'
+        shell: pwsh
+        run: |
+          msstore submission publish $env:STORE_ID
+          if ($LASTEXITCODE -ne 0) { throw "submission publish exited $LASTEXITCODE" }
+          msstore submission poll $env:STORE_ID
+          if ($LASTEXITCODE -ne 0) { throw "the Store refused the submission (poll exited $LASTEXITCODE)" }
+
+      # Look at what the Store really has, not at what we think we sent.
+      - name: Check the Store has the new "What's new"
+        if: env.HAVE_CREDS == 'true'
+        shell: pwsh
+        run: |
+          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+          $env:NO_COLOR = "1"
+          msstore submission get $env:STORE_ID | Set-Content sent.json -Encoding utf8
+          python dev/store_patch_release_notes.py sent.json whats_new.txt --verify
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::The submission went in, but with the old What's-new text. Don't re-run this: once the Store has approved it, run this workflow with notes_only ticked."
+            exit 1
+          }
 
       - name: Manual-upload reminder (no submission secrets)
-        if: env.HAVE_CREDS != 'true'
+        if: ${{ env.HAVE_CREDS != 'true' && !inputs.notes_only }}
         shell: pwsh
         run: |
           Write-Host "MSIX attached to release ${{ steps.pack.outputs.tag }}: ${{ steps.pack.outputs.msix }}"

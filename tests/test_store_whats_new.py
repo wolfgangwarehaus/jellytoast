@@ -162,3 +162,78 @@ def test_extract_json_tolerates_cli_chatter():
 
     with pytest.raises(ValueError):
         pn.extract_json("no json here at all")
+
+
+def test_mac_only_bullet_stays_off_the_windows_listing():
+    # 0.3.0's "The Mac app opens again" says Mac, not macOS, and got through.
+    text = (
+        "## [1.0.0]\n\n- **The Mac app opens again.** It could stop at start.\n- **Both.** Fine.\n"
+    )
+    assert wn.whats_new(text, "1.0.0") == "• Both"
+    assert "The Mac app opens again" in wn.whats_new(text, "1.0.0", platform="mac")
+
+
+def _submission(
+    status="PendingCommit", notes="old", files=(("jellytoast-9.9.9-store.msix", "PendingUpload"),)
+):
+    return {
+        "Status": status,
+        "Listings": {"en-us": {"BaseListing": {"ReleaseNotes": notes}}},
+        "ApplicationPackages": [{"FileName": n, "FileStatus": s} for n, s in files],
+    }
+
+
+def test_refuses_the_wrong_submission():
+    # `submission get` falls back to the last published one; notes stamped on
+    # that (or on a draft without the new package) never reach the Store.
+    pkg = "jellytoast-9.9.9-store.msix"
+    assert pn.wrong_submission(_submission(), pkg, "PendingCommit") is None
+    assert "Published" in pn.wrong_submission(_submission("Published"), pkg, "PendingCommit")
+    assert "Certification" in pn.wrong_submission(_submission("Certification"), pkg, "Published")
+    old = _submission(files=(("jellytoast-9.9.8-store.msix", "Uploaded"),))
+    assert "9.9.8" in pn.wrong_submission(old, pkg, "PendingCommit")
+    leaving = _submission(files=((pkg, "PendingDelete"),))
+    assert pn.wrong_submission(leaving, pkg, None)
+    assert pn.wrong_submission({}, pkg, None) and pn.wrong_submission({}, None, "Published")
+
+
+def test_verify_reads_what_the_store_has(tmp_path):
+    import json
+
+    notes = tmp_path / "notes.txt"
+    notes.write_text("• One\n• Two\n", encoding="utf-8")
+    sub = tmp_path / "sub.json"
+
+    sub.write_text(json.dumps(_submission(notes="• Old")), encoding="utf-8")
+    assert pn.main([str(sub), str(notes), "--verify"]) == 1
+    sub.write_text(json.dumps(_submission(notes="• One\r\n• Two")), encoding="utf-8")
+    assert pn.main([str(sub), str(notes), "--verify"]) == 0
+    sub.write_text(json.dumps({"Status": "Published"}), encoding="utf-8")
+    assert pn.main([str(sub), str(notes), "--verify"]) == 1  # no listings: not proof
+
+
+def test_stamping_a_wrong_submission_writes_nothing(tmp_path):
+    import json
+
+    sub, notes, out = tmp_path / "s.json", tmp_path / "n.txt", tmp_path / "o.json"
+    sub.write_text(json.dumps(_submission("Published")), encoding="utf-8")
+    notes.write_text("• New", encoding="utf-8")
+    args = [str(sub), str(notes), str(out), "--package", "jellytoast-9.9.9-store.msix"]
+    assert pn.main([*args, "--status", "PendingCommit"]) == 1 and not out.exists()
+    assert pn.main([*args, "--status", "Published"]) == 0
+    assert pn.carries(json.loads(out.read_text(encoding="utf-8")), "• New")
+
+
+def test_the_store_job_stamps_after_the_upload():
+    # `msstore publish` deletes the waiting draft, so anything stamped before
+    # it is lost (0.2.4, 0.2.5 and 0.3.0 shipped the old text that way).
+    job = (_DEV.parent / ".github" / "workflows" / "msstore.yml").read_text(encoding="utf-8")
+    upload = job.index("run: msstore publish ")
+    stamp = job.index("msstore submission updateMetadata $env:STORE_ID")
+    submit = job.index("msstore submission publish $env:STORE_ID")
+    verify = job.index("whats_new.txt --verify")
+    assert upload < stamp < submit < verify
+    assert job.count('msstore publish "') == 1
+    assert "--noCommit" in job[upload : job.index("\n", upload)]
+    # Its reply holds the draft's upload link, and the logs are public.
+    assert "| Set-Content updated.json" in job[stamp : job.index("\n", stamp)]
