@@ -215,7 +215,7 @@ def _start_core(app, core: dict) -> None:
     if settings.media_integration_enabled:
         try:
             mpris = MediaControlsService()
-            mpris.start(None)
+            mpris.start(None, core["queue"])
             core["mpris"] = mpris
         except Exception as e:  # never block the UI on the session bus
             logger.warning("media controls unavailable: %s", e)

@@ -8,7 +8,9 @@ Public API:
 
 Linux backend (`_mpris`): registers org.mpris.MediaPlayer2.jellytoast
 on the session bus. Picked up by KDE Plasma media widget, GNOME Shell,
-playerctl, waybar, etc.
+playerctl, waybar, etc. Next to it `_browse` offers the library to a screen
+of another program (a car's). It needs the queue; the other backends take
+``queue`` and do nothing with it.
 
 Windows backend (`_windows`): SMTC (System Media Transport Controls) via
 the PyWinRT ``get_for_window`` interop — surfaces in the volume flyout

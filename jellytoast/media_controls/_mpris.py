@@ -384,6 +384,7 @@ class MprisService(QObject):
         self._thread: Optional[threading.Thread] = None
         self._root: Optional["MprisRoot"] = None
         self._player: Optional["MprisPlayer"] = None
+        self._browse = None  # the library for other screens, see _browse.py
         self._dbus = None
         self._ready = threading.Event()
         # Cached queue shape + repeat mode so CanGoNext/CanGoPrevious can
@@ -394,7 +395,14 @@ class MprisService(QObject):
         self._art_item = ""  # track whose cover is being prepared
         self._repeat_mode = "off"
 
-    def start(self, window=None):
+    def start(self, window=None, queue=None):
+        """``queue``: the QueueManager, for the browse interface."""
+        try:
+            from jellytoast.media_controls._browse import BrowseService
+
+            self._browse = BrowseService(queue)
+        except Exception as e:  # an extra: the media keys work without it
+            logger.warning("browse interface unavailable: %s", e)
         # Sanctioned raw-thread exception (see cast/dlna/_loop.py): this
         # hosts a long-lived D-Bus asyncio loop, not a blocking one-shot —
         # it can't be a pool job.
@@ -407,6 +415,8 @@ class MprisService(QObject):
         # MPRIS permanently dead even after setup eventually succeeded.
         self._ready.wait(timeout=3.0)
         self._connect_signals()
+        if self._browse is not None:
+            self._browse.connect_signals()
 
     def _run_loop(self):
         self._loop = asyncio.new_event_loop()
@@ -425,6 +435,11 @@ class MprisService(QObject):
         self._player = MprisPlayer(self.bus)
         self._dbus.export(OBJECT_PATH, self._root)
         self._dbus.export(OBJECT_PATH, self._player)
+        if self._browse is not None:
+            try:
+                self._browse.export(self._dbus)
+            except Exception as e:
+                logger.warning("browse interface unavailable: %s", e)
         reply = await self._dbus.request_name(SERVICE_NAME)
         # Don't silently register as a queued non-primary owner: if another
         # process already holds the well-known name, media keys / the Plasma

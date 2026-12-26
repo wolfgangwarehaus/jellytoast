@@ -292,6 +292,7 @@ ignore = [
 # These look like syntax errors / undefined names to ruff but are
 # the documented dbus-next API for declaring D-Bus property types.
 "jellytoast/media_controls/_mpris.py" = ["F821", "F722"]
+"jellytoast/media_controls/_browse.py" = ["F821", "F722"]
 # B008 (function-call-in-default-argument): these four QAbstractListModel
 # subclasses use `def rowCount(self, parent=QModelIndex())`, which is the
 # canonical PySide6/Qt model-view override signature — QModelIndex() is an

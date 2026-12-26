@@ -75,7 +75,7 @@ class MacMediaControlsService(QObject):
 
     # ── lifecycle ──────────────────────────────────────────────────────
 
-    def start(self, window=None):
+    def start(self, window=None, queue=None):
         try:
             self._init_nowplaying()
         except Exception as e:
