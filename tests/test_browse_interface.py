@@ -207,7 +207,7 @@ def _dead(*_args, **_kwargs):
 def test_start_page(screen):
     assert screen.browse("") == (
         "jellytoast",
-        ["recent", "added", "playlists", "albums", "artists", "liked"],
+        ["shuffle", "recent", "added", "playlists", "albums", "artists", "liked"],
         False,
     )
 
@@ -520,7 +520,7 @@ def test_play_what_a_search_found(screen):
 def test_play_shuffled(screen, monkeypatch):
     seen, switched = [], []
     PlayerBus.get().shuffle_changed.connect(switched.append)
-    monkeypatch.setattr(_browse.random, "randrange", lambda n: seen.append(n) or n - 1)
+    monkeypatch.setattr(_browse.random, "choice", lambda any_: seen.append(len(any_)) or any_[-1])
     ids, now, _context = _play(screen, "album:al3", -1, True)
     assert (set(ids), now, ids[0]) == (set(_songs("al3")), 0, "track:al3-t6")
     assert seen == [6]
@@ -534,6 +534,23 @@ def test_play_shuffled(screen, monkeypatch):
     assert _play(screen, "album:al3", -1, False)[0] == _songs("al3")
     assert _play(screen, "album:al4", -1, False)[0] == _songs("al4")
     assert switched == [True, False]
+
+
+def test_shuffle_all(screen, library, isolated_settings, monkeypatch):
+    """The start page's first row, as the car taps it."""
+    isolated_settings.grey_list = {"track": {}, "album": {"al1": ""}}
+    pots = [["al0", "al1"], ["al2"], ["al3"], ["al4"]]
+    monkeypatch.setattr(
+        library,
+        "get_random_audio_items",
+        lambda _library, limit: [t for al in pots.pop(0) for t in library.get_album_tracks(al)],
+    )
+    ids, now, context = _play(screen, "shuffle", -1, False)
+    assert (ids, now) == (_songs("al0"), 0)
+    assert context == (QueueKind.SHUFFLE, "", "Shuffle all")
+    # Tapped again: other songs, not the page as it was read before.
+    assert _play(screen, "shuffle", -1, False)[0] == _songs("al2")
+    assert screen.failed() == []
 
 
 def test_the_index_is_the_one_on_the_screen(screen, library):
@@ -770,6 +787,69 @@ def test_nothing_to_like(screen, library, station):
     assert not [call for call in library.calls if call[0] == "toggle_favorite"]
 
 
+# ── GreyListed ──────────────────────────────────────────────────────────────
+
+
+def _greys(screen):
+    screen.settle()
+    said = [h[1]["GreyListed"] for h in screen.heard if "GreyListed" in str(h[1:])]
+    screen.heard.clear()
+    return said
+
+
+def test_grey_list_the_song_that_plays(screen, isolated_settings):
+    from jellytoast import greylist
+
+    _play(screen, "album:al3", 1, False)
+    assert screen.interface.GreyListed is False
+    screen.heard.clear()
+
+    screen.interface.GreyListed = True
+    assert (_greys(screen), screen.interface.GreyListed) == ([True], True)
+    assert greylist.contains("track", "al3-t2")
+    assert isolated_settings.grey_list["track"]["al3-t2"] == get_now_playing().title != ""
+    assert get_now_playing().item_id == "al3-t2"  # it plays on
+
+    PlayerBus.get().next_track.emit()
+    assert (_greys(screen), screen.interface.GreyListed) == ([False], False)
+    PlayerBus.get().prev_track.emit()
+    assert (_greys(screen), screen.interface.GreyListed) == ([True], True)
+
+    screen.heard.clear()
+    screen.interface.GreyListed = True  # as it is already: an answer all the same
+    assert _greys(screen) == [True]
+    screen.interface.GreyListed = False
+    assert _greys(screen) == [False]
+    assert not greylist.contains("track", "al3-t2")
+
+
+def test_grey_listed_in_the_app_shows_on_the_screen(screen, isolated_settings):
+    from jellytoast import greylist
+
+    _play(screen, "album:al3", 0, False)
+    screen.heard.clear()
+    greylist.put("track", "al3-t1", True)
+    assert _greys(screen) == [True]
+    greylist.put("track", "al9-t1", True)  # another song
+    assert _greys(screen) == []
+
+
+@pytest.mark.parametrize("station", [False, True])
+def test_nothing_to_grey_list(screen, isolated_settings, station):
+    if station:
+        raw = {"Id": "r1", "Name": "KEXP", "Type": "Audio", "streamUrl": "http://x/"}
+        PlayerBus.get().queue_play_now.emit([raw], 0, None)
+        screen.settle()
+        screen.heard.clear()
+    screen.interface.GreyListed = True
+    screen.settle()
+    assert sorted(screen.heard) == [
+        ("Failed", "No song is playing."),
+        ("PropertiesChanged", {"GreyListed": False}),
+    ]
+    assert not isolated_settings.grey_list["track"]
+
+
 # ── Cover ───────────────────────────────────────────────────────────────────
 
 
@@ -969,6 +1049,9 @@ def test_over_a_real_bus(qapp, library, player, private_bus, monkeypatch):
         assert await browse.get_favourite() is False
         await browse.set_favourite(True)
         while not await browse.get_favourite():
+            await asyncio.sleep(0.01)
+        await browse.set_grey_listed(True)
+        while not await browse.get_grey_listed():
             await asyncio.sleep(0.01)
         assert await browse.call_cover("nope/nope", 100) == ""
         assert await browse.call_browse("nonsense", 0, 0) == ["", [], False]

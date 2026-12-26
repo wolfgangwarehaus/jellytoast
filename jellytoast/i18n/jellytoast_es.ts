@@ -53,42 +53,52 @@
     <name>Actions</name>
     <message>
         <location filename="../quick/actions.py" line="63"/>
-        <location filename="../quick/actions.py" line="120"/>
+        <location filename="../quick/actions.py" line="122"/>
         <source>Nothing to play</source>
         <translation>Nada que reproducir</translation>
     </message>
     <message>
-        <location filename="../quick/actions.py" line="75"/>
+        <location filename="../quick/actions.py" line="77"/>
         <source>Playing next</source>
         <translation>Se reproducirá a continuación</translation>
     </message>
     <message>
-        <location filename="../quick/actions.py" line="78"/>
+        <location filename="../quick/actions.py" line="80"/>
         <source>Added to queue</source>
         <translation>Añadido a la cola</translation>
     </message>
     <message>
-        <location filename="../quick/actions.py" line="102"/>
+        <location filename="../quick/actions.py" line="104"/>
         <source>Downloading {0}</source>
         <translation>Descargando {0}</translation>
     </message>
     <message>
-        <location filename="../quick/actions.py" line="122"/>
+        <location filename="../quick/actions.py" line="124"/>
         <source>Your library</source>
         <translation>Tu biblioteca</translation>
     </message>
     <message>
-        <location filename="../quick/actions.py" line="140"/>
+        <location filename="../quick/actions.py" line="142"/>
         <source>Starting radio…</source>
         <translation>Iniciando radio…</translation>
     </message>
     <message>
-        <location filename="../quick/actions.py" line="148"/>
+        <location filename="../quick/actions.py" line="153"/>
+        <source>Grey-listed. It won&apos;t come up in shuffles.</source>
+        <translation>En la lista gris. No saldrá en modo aleatorio.</translation>
+    </message>
+    <message>
+        <location filename="../quick/actions.py" line="155"/>
+        <source>Off the grey list</source>
+        <translation>Fuera de la lista gris</translation>
+    </message>
+    <message>
+        <location filename="../quick/actions.py" line="164"/>
         <source>Added to favorites</source>
         <translation>Añadido a favoritos</translation>
     </message>
     <message>
-        <location filename="../quick/actions.py" line="148"/>
+        <location filename="../quick/actions.py" line="164"/>
         <source>Removed from favorites</source>
         <translation>Quitado de favoritos</translation>
     </message>
@@ -297,98 +307,103 @@
 <context>
     <name>Browse</name>
     <message>
-        <location filename="../browse_tree.py" line="172"/>
+        <location filename="../browse_tree.py" line="179"/>
         <source>Unknown</source>
         <translation>Desconocido</translation>
     </message>
     <message>
-        <location filename="../browse_tree.py" line="231"/>
+        <location filename="../browse_tree.py" line="238"/>
+        <source>Shuffle all</source>
+        <translation>Reproducir todo aleatorio</translation>
+    </message>
+    <message>
+        <location filename="../browse_tree.py" line="239"/>
         <source>Recently played</source>
         <translation>Escuchado recientemente</translation>
     </message>
     <message>
-        <location filename="../browse_tree.py" line="232"/>
+        <location filename="../browse_tree.py" line="240"/>
         <source>Recently added</source>
         <translation>Añadido recientemente</translation>
     </message>
     <message>
-        <location filename="../browse_tree.py" line="233"/>
+        <location filename="../browse_tree.py" line="241"/>
         <source>Playlists</source>
         <translation>Listas</translation>
     </message>
     <message>
-        <location filename="../browse_tree.py" line="234"/>
+        <location filename="../browse_tree.py" line="242"/>
         <source>Albums</source>
         <translation>Álbumes</translation>
     </message>
     <message>
-        <location filename="../browse_tree.py" line="235"/>
+        <location filename="../browse_tree.py" line="243"/>
         <source>Artists</source>
         <translation>Artistas</translation>
     </message>
     <message>
-        <location filename="../browse_tree.py" line="236"/>
+        <location filename="../browse_tree.py" line="244"/>
         <source>Liked songs</source>
         <translation>Canciones que me gustan</translation>
     </message>
     <message>
-        <location filename="../browse_tree.py" line="244"/>
+        <location filename="../browse_tree.py" line="252"/>
         <source>1 song</source>
         <translation>1 canción</translation>
     </message>
     <message>
-        <location filename="../browse_tree.py" line="245"/>
+        <location filename="../browse_tree.py" line="253"/>
         <source>{0} songs</source>
         <translation>{0} canciones</translation>
     </message>
     <message>
-        <location filename="../browse_tree.py" line="252"/>
+        <location filename="../browse_tree.py" line="260"/>
         <source>1 album</source>
         <translation>1 álbum</translation>
     </message>
     <message>
-        <location filename="../browse_tree.py" line="253"/>
+        <location filename="../browse_tree.py" line="261"/>
         <source>{0} albums</source>
         <translation>{0} álbumes</translation>
     </message>
     <message>
-        <location filename="../browse_tree.py" line="258"/>
+        <location filename="../browse_tree.py" line="266"/>
         <source>This isn&apos;t in your library any more.</source>
         <translation>Esto ya no está en tu biblioteca.</translation>
     </message>
     <message>
-        <location filename="../browse_tree.py" line="263"/>
+        <location filename="../browse_tree.py" line="271"/>
         <source>There is nothing to play here.</source>
         <translation>Aquí no hay nada que reproducir.</translation>
     </message>
     <message>
-        <location filename="../browse_tree.py" line="274"/>
+        <location filename="../browse_tree.py" line="282"/>
         <source>Can&apos;t reach your music server.</source>
         <translation>No se puede conectar con tu servidor de música.</translation>
     </message>
     <message>
-        <location filename="../browse_tree.py" line="279"/>
-        <location filename="../browse_tree.py" line="385"/>
+        <location filename="../browse_tree.py" line="287"/>
+        <location filename="../browse_tree.py" line="402"/>
         <source>Sign in to your music server in jellytoast first.</source>
         <translation>Primero inicia sesión en tu servidor de música en jellytoast.</translation>
     </message>
     <message>
-        <location filename="../browse_tree.py" line="284"/>
+        <location filename="../browse_tree.py" line="292"/>
         <source>Your music server gave no useful answer. Try again.</source>
         <translation>Tu servidor de música no dio una respuesta útil. Inténtalo de nuevo.</translation>
     </message>
     <message>
-        <location filename="../browse_tree.py" line="636"/>
+        <location filename="../browse_tree.py" line="664"/>
         <source>This isn&apos;t downloaded, and jellytoast is offline.</source>
         <translation>Esto no está descargado y jellytoast está sin conexión.</translation>
     </message>
     <message>
-        <location filename="../media_controls/_browse.py" line="336"/>
+        <location filename="../media_controls/_browse.py" line="337"/>
         <source>That song isn&apos;t in the queue any more.</source>
         <translation>Esa canción ya no está en la cola.</translation>
     </message>
     <message>
-        <location filename="../media_controls/_browse.py" line="525"/>
+        <location filename="../media_controls/_browse.py" line="526"/>
         <source>No song is playing.</source>
         <translation>No hay ninguna canción en reproducción.</translation>
     </message>
@@ -1386,6 +1401,29 @@ Esto libera el almacenamiento de inmediato. Tu biblioteca en el servidor no se v
     </message>
 </context>
 <context>
+    <name>GreyList</name>
+    <message>
+        <location filename="../greylist_menu.py" line="20"/>
+        <source>Remove from grey list</source>
+        <translation>Quitar de la lista gris</translation>
+    </message>
+    <message>
+        <location filename="../greylist_menu.py" line="22"/>
+        <source>Add to grey list</source>
+        <translation>Añadir a la lista gris</translation>
+    </message>
+    <message>
+        <location filename="../greylist_menu.py" line="37"/>
+        <source>Grey-listed. It won&apos;t come up in shuffles.</source>
+        <translation>En la lista gris. No saldrá en modo aleatorio.</translation>
+    </message>
+    <message>
+        <location filename="../greylist_menu.py" line="38"/>
+        <source>Off the grey list</source>
+        <translation>Fuera de la lista gris</translation>
+    </message>
+</context>
+<context>
     <name>HomePage</name>
     <message>
         <location filename="../quick/qml/HomePage.qml" line="14"/>
@@ -1458,62 +1496,72 @@ Esto libera el almacenamiento de inmediato. Tu biblioteca en el servidor no se v
 <context>
     <name>ItemMenu</name>
     <message>
-        <location filename="../quick/qml/ItemMenu.qml" line="76"/>
+        <location filename="../quick/qml/ItemMenu.qml" line="79"/>
         <source>Play</source>
         <translation>Reproducir</translation>
     </message>
     <message>
-        <location filename="../quick/qml/ItemMenu.qml" line="82"/>
+        <location filename="../quick/qml/ItemMenu.qml" line="85"/>
         <source>Shuffle</source>
         <translation>Aleatorio</translation>
     </message>
     <message>
-        <location filename="../quick/qml/ItemMenu.qml" line="90"/>
+        <location filename="../quick/qml/ItemMenu.qml" line="93"/>
         <source>Start radio</source>
         <translation>Iniciar radio</translation>
     </message>
     <message>
-        <location filename="../quick/qml/ItemMenu.qml" line="96"/>
+        <location filename="../quick/qml/ItemMenu.qml" line="99"/>
         <source>Play next</source>
         <translation>Reproducir a continuación</translation>
     </message>
     <message>
-        <location filename="../quick/qml/ItemMenu.qml" line="103"/>
+        <location filename="../quick/qml/ItemMenu.qml" line="106"/>
         <source>Add to queue</source>
         <translation>Añadir a la cola</translation>
     </message>
     <message>
-        <location filename="../quick/qml/ItemMenu.qml" line="110"/>
+        <location filename="../quick/qml/ItemMenu.qml" line="113"/>
         <source>Remove from favorites</source>
         <translation>Quitar de favoritos</translation>
     </message>
     <message>
-        <location filename="../quick/qml/ItemMenu.qml" line="110"/>
+        <location filename="../quick/qml/ItemMenu.qml" line="113"/>
         <source>Add to favorites</source>
         <translation>Añadir a favoritos</translation>
     </message>
     <message>
-        <location filename="../quick/qml/ItemMenu.qml" line="121"/>
+        <location filename="../quick/qml/ItemMenu.qml" line="124"/>
         <source>Add to playlist…</source>
         <translation>Añadir a lista de reproducción…</translation>
     </message>
     <message>
-        <location filename="../quick/qml/ItemMenu.qml" line="129"/>
+        <location filename="../quick/qml/ItemMenu.qml" line="132"/>
+        <source>Remove from grey list</source>
+        <translation>Quitar de la lista gris</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/ItemMenu.qml" line="132"/>
+        <source>Add to grey list</source>
+        <translation>Añadir a la lista gris</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/ItemMenu.qml" line="139"/>
         <source>Remove from playlist</source>
         <translation>Quitar de la lista</translation>
     </message>
     <message>
-        <location filename="../quick/qml/ItemMenu.qml" line="137"/>
+        <location filename="../quick/qml/ItemMenu.qml" line="147"/>
         <source>Rename playlist</source>
         <translation>Renombrar lista</translation>
     </message>
     <message>
-        <location filename="../quick/qml/ItemMenu.qml" line="146"/>
+        <location filename="../quick/qml/ItemMenu.qml" line="156"/>
         <source>Delete playlist</source>
         <translation>Eliminar lista de reproducción</translation>
     </message>
     <message>
-        <location filename="../quick/qml/ItemMenu.qml" line="154"/>
+        <location filename="../quick/qml/ItemMenu.qml" line="164"/>
         <source>Download</source>
         <translation>Descargar</translation>
     </message>
@@ -2339,47 +2387,57 @@ jellytoast funcionará, pero las funciones de bandeja no estarán disponibles.</
 <context>
     <name>NowPlaying</name>
     <message>
-        <location filename="../quick/qml/NowPlaying.qml" line="129"/>
+        <location filename="../quick/qml/NowPlaying.qml" line="132"/>
         <source>PLAYING FROM</source>
         <translation>REPRODUCIENDO DESDE</translation>
     </message>
     <message>
-        <location filename="../quick/qml/NowPlaying.qml" line="576"/>
+        <location filename="../quick/qml/NowPlaying.qml" line="580"/>
         <source>Sleep timer · %1</source>
         <translation>Temporizador · %1</translation>
     </message>
     <message>
-        <location filename="../quick/qml/NowPlaying.qml" line="577"/>
+        <location filename="../quick/qml/NowPlaying.qml" line="581"/>
         <source>Sleep timer · after this song</source>
         <translation>Temporizador · tras esta canción</translation>
     </message>
     <message>
-        <location filename="../quick/qml/NowPlaying.qml" line="577"/>
+        <location filename="../quick/qml/NowPlaying.qml" line="581"/>
         <source>Sleep timer</source>
         <translation>Temporizador de apagado</translation>
     </message>
     <message>
-        <location filename="../quick/qml/NowPlaying.qml" line="585"/>
+        <location filename="../quick/qml/NowPlaying.qml" line="589"/>
         <source>Hide lyrics</source>
         <translation>Ocultar letra</translation>
     </message>
     <message>
-        <location filename="../quick/qml/NowPlaying.qml" line="585"/>
+        <location filename="../quick/qml/NowPlaying.qml" line="589"/>
         <source>Show lyrics</source>
         <translation>Mostrar letra</translation>
     </message>
     <message>
-        <location filename="../quick/qml/NowPlaying.qml" line="592"/>
+        <location filename="../quick/qml/NowPlaying.qml" line="596"/>
         <source>Add to playlist…</source>
         <translation>Añadir a lista de reproducción…</translation>
     </message>
     <message>
-        <location filename="../quick/qml/NowPlaying.qml" line="603"/>
+        <location filename="../quick/qml/NowPlaying.qml" line="607"/>
+        <source>Remove from grey list</source>
+        <translation>Quitar de la lista gris</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/NowPlaying.qml" line="607"/>
+        <source>Add to grey list</source>
+        <translation>Añadir a la lista gris</translation>
+    </message>
+    <message>
+        <location filename="../quick/qml/NowPlaying.qml" line="617"/>
         <source>Go to artist</source>
         <translation>Ir al artista</translation>
     </message>
     <message>
-        <location filename="../quick/qml/NowPlaying.qml" line="615"/>
+        <location filename="../quick/qml/NowPlaying.qml" line="629"/>
         <source>Go to album</source>
         <translation>Ir al álbum</translation>
     </message>
@@ -2388,74 +2446,74 @@ jellytoast funcionará, pero las funciones de bandeja no estarán disponibles.</
         <translation type="vanished">Transmitiendo</translation>
     </message>
     <message>
-        <location filename="../quick/qml/NowPlaying.qml" line="36"/>
+        <location filename="../quick/qml/NowPlaying.qml" line="39"/>
         <source>Remove from favorites</source>
         <translation>Quitar de favoritos</translation>
     </message>
     <message>
-        <location filename="../quick/qml/NowPlaying.qml" line="36"/>
+        <location filename="../quick/qml/NowPlaying.qml" line="39"/>
         <source>Add to favorites</source>
         <translation>Añadir a favoritos</translation>
     </message>
     <message>
-        <location filename="../quick/qml/NowPlaying.qml" line="38"/>
+        <location filename="../quick/qml/NowPlaying.qml" line="41"/>
         <source>Lyrics</source>
         <translation>Letra</translation>
     </message>
     <message>
-        <location filename="../quick/qml/NowPlaying.qml" line="40"/>
+        <location filename="../quick/qml/NowPlaying.qml" line="43"/>
         <source>Queue</source>
         <translation>Cola</translation>
     </message>
     <message>
-        <location filename="../quick/qml/NowPlaying.qml" line="43"/>
-        <location filename="../quick/qml/NowPlaying.qml" line="567"/>
+        <location filename="../quick/qml/NowPlaying.qml" line="46"/>
+        <location filename="../quick/qml/NowPlaying.qml" line="571"/>
         <source>Play on…</source>
         <translation>Reproducir en…</translation>
     </message>
     <message>
-        <location filename="../quick/qml/NowPlaying.qml" line="197"/>
-        <location filename="../quick/qml/NowPlaying.qml" line="567"/>
+        <location filename="../quick/qml/NowPlaying.qml" line="200"/>
+        <location filename="../quick/qml/NowPlaying.qml" line="571"/>
         <source>Playing on %1</source>
         <translation>Reproduciendo en %1</translation>
     </message>
     <message>
-        <location filename="../quick/qml/NowPlaying.qml" line="355"/>
+        <location filename="../quick/qml/NowPlaying.qml" line="358"/>
         <source>LIVE</source>
         <translation>EN VIVO</translation>
     </message>
     <message>
-        <location filename="../quick/qml/NowPlaying.qml" line="468"/>
+        <location filename="../quick/qml/NowPlaying.qml" line="471"/>
         <source>end of song</source>
         <translation>final de la canción</translation>
     </message>
     <message>
-        <location filename="../quick/qml/NowPlaying.qml" line="498"/>
+        <location filename="../quick/qml/NowPlaying.qml" line="501"/>
         <source>SLEEP TIMER</source>
         <translation>TEMPORIZADOR</translation>
     </message>
     <message>
-        <location filename="../quick/qml/NowPlaying.qml" line="504"/>
+        <location filename="../quick/qml/NowPlaying.qml" line="507"/>
         <source>%1 minutes</source>
         <translation>%1 minutos</translation>
     </message>
     <message>
-        <location filename="../quick/qml/NowPlaying.qml" line="505"/>
+        <location filename="../quick/qml/NowPlaying.qml" line="508"/>
         <source>1 hour</source>
         <translation>1 hora</translation>
     </message>
     <message>
-        <location filename="../quick/qml/NowPlaying.qml" line="505"/>
+        <location filename="../quick/qml/NowPlaying.qml" line="508"/>
         <source>1 h 30 min</source>
         <translation>1 h 30 min</translation>
     </message>
     <message>
-        <location filename="../quick/qml/NowPlaying.qml" line="511"/>
+        <location filename="../quick/qml/NowPlaying.qml" line="514"/>
         <source>After this song</source>
         <translation>Después de esta canción</translation>
     </message>
     <message>
-        <location filename="../quick/qml/NowPlaying.qml" line="516"/>
+        <location filename="../quick/qml/NowPlaying.qml" line="519"/>
         <source>Turn off timer</source>
         <translation>Desactivar temporizador</translation>
     </message>
@@ -2675,13 +2733,13 @@ jellytoast funcionará, pero las funciones de bandeja no estarán disponibles.</
         <location filename="../now_playing_page.py" line="771"/>
         <location filename="../now_playing_page.py" line="1309"/>
         <location filename="../np_phone.py" line="515"/>
-        <location filename="../np_phone.py" line="644"/>
+        <location filename="../np_phone.py" line="648"/>
         <source>Nothing playing</source>
         <translation>Nada en reproducción</translation>
     </message>
     <message>
         <location filename="../now_playing_page.py" line="836"/>
-        <location filename="../now_playing_page.py" line="2000"/>
+        <location filename="../now_playing_page.py" line="2007"/>
         <source> Play</source>
         <translation> Reproducir</translation>
     </message>
@@ -2747,13 +2805,13 @@ jellytoast funcionará, pero las funciones de bandeja no estarán disponibles.</
     <message>
         <location filename="../now_playing_page.py" line="1432"/>
         <location filename="../now_playing_page.py" line="1494"/>
-        <location filename="../now_playing_page.py" line="2254"/>
+        <location filename="../now_playing_page.py" line="2261"/>
         <source>Unknown</source>
         <translation>Desconocido</translation>
     </message>
     <message>
         <location filename="../now_playing_page.py" line="1565"/>
-        <location filename="../now_playing_page.py" line="2154"/>
+        <location filename="../now_playing_page.py" line="2161"/>
         <source>Loading…</source>
         <translation>Cargando…</translation>
     </message>
@@ -2796,97 +2854,97 @@ jellytoast funcionará, pero las funciones de bandeja no estarán disponibles.</
         <translation>MEZCLA INSTANTÁNEA</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="1821"/>
+        <location filename="../now_playing_page.py" line="1824"/>
         <source>Play next</source>
         <translation>Reproducir a continuación</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="1822"/>
+        <location filename="../now_playing_page.py" line="1825"/>
         <source>Add to queue</source>
         <translation>Añadir a la cola</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="1832"/>
+        <location filename="../now_playing_page.py" line="1839"/>
         <source>Remove from queue</source>
         <translation>Quitar de la cola</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="1956"/>
+        <location filename="../now_playing_page.py" line="1963"/>
         <source>this album</source>
         <translation>este álbum</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="1959"/>
+        <location filename="../now_playing_page.py" line="1966"/>
         <source>Remove download</source>
         <translation>Eliminar descarga</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="1960"/>
+        <location filename="../now_playing_page.py" line="1967"/>
         <source>Remove the downloaded copy of “{0}”?</source>
         <translation>¿Eliminar la copia descargada de «{0}»?</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="1961"/>
+        <location filename="../now_playing_page.py" line="1968"/>
         <source>Remove</source>
         <translation>Eliminar</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="2249"/>
+        <location filename="../now_playing_page.py" line="2256"/>
         <source>Couldn&apos;t load</source>
         <translation>No se pudo cargar</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="2316"/>
+        <location filename="../now_playing_page.py" line="2323"/>
         <source>●  LIVE  ·  {0}</source>
         <translation>●  EN VIVO  ·  {0}</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="2318"/>
+        <location filename="../now_playing_page.py" line="2325"/>
         <source>●  LIVE</source>
         <translation>●  EN VIVO</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="2323"/>
+        <location filename="../now_playing_page.py" line="2330"/>
         <source>PAUSED  ·  {0}</source>
         <translation>EN PAUSA  ·  {0}</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="2325"/>
+        <location filename="../now_playing_page.py" line="2332"/>
         <source>PAUSED</source>
         <translation>EN PAUSA</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="2350"/>
+        <location filename="../now_playing_page.py" line="2357"/>
         <source>song</source>
         <translation>canción</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="2350"/>
+        <location filename="../now_playing_page.py" line="2357"/>
         <source>songs</source>
         <translation>canciones</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="2352"/>
+        <location filename="../now_playing_page.py" line="2359"/>
         <source>track</source>
         <translation>pista</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="2352"/>
+        <location filename="../now_playing_page.py" line="2359"/>
         <source>tracks</source>
         <translation>pistas</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="2372"/>
+        <location filename="../now_playing_page.py" line="2379"/>
         <source>{0} min</source>
         <translation>{0} min</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="2376"/>
+        <location filename="../now_playing_page.py" line="2383"/>
         <source>{0} hr</source>
         <translation>{0} h</translation>
     </message>
     <message>
-        <location filename="../now_playing_page.py" line="2377"/>
+        <location filename="../now_playing_page.py" line="2384"/>
         <source>{0} hr {1} min</source>
         <translation>{0} h {1} min</translation>
     </message>
@@ -2964,17 +3022,17 @@ jellytoast funcionará, pero las funciones de bandeja no estarán disponibles.</
         <translation>Cola</translation>
     </message>
     <message>
-        <location filename="../np_phone.py" line="605"/>
+        <location filename="../np_phone.py" line="609"/>
         <source>Download album</source>
         <translation>Descargar álbum</translation>
     </message>
     <message>
-        <location filename="../np_phone.py" line="608"/>
+        <location filename="../np_phone.py" line="612"/>
         <source>Remove album from favorites</source>
         <translation>Quitar el álbum de favoritos</translation>
     </message>
     <message>
-        <location filename="../np_phone.py" line="610"/>
+        <location filename="../np_phone.py" line="614"/>
         <source>Add album to favorites</source>
         <translation>Añadir el álbum a favoritos</translation>
     </message>
@@ -3535,7 +3593,7 @@ Revisa el PIN — la causa más común es una errata o un código caducado (el r
 <context>
     <name>QueueManager</name>
     <message>
-        <location filename="../queue_manager.py" line="763"/>
+        <location filename="../queue_manager.py" line="818"/>
         <source>Unknown</source>
         <translation>Desconocido</translation>
     </message>
@@ -3561,22 +3619,22 @@ Revisa el PIN — la causa más común es una errata o un código caducado (el r
 <context>
     <name>RadioModel</name>
     <message>
-        <location filename="../quick/models.py" line="1568"/>
+        <location filename="../quick/models.py" line="1567"/>
         <source>This server doesn&apos;t support radio stations.</source>
         <translation>Este servidor no admite emisoras de radio.</translation>
     </message>
     <message>
-        <location filename="../quick/models.py" line="1573"/>
+        <location filename="../quick/models.py" line="1572"/>
         <source>Only a server admin can change radio stations.</source>
         <translation>Solo un administrador del servidor puede cambiar las emisoras.</translation>
     </message>
     <message>
-        <location filename="../quick/models.py" line="1577"/>
+        <location filename="../quick/models.py" line="1576"/>
         <source>Couldn&apos;t add the station: {0}</source>
         <translation>No se pudo añadir la emisora: {0}</translation>
     </message>
     <message>
-        <location filename="../quick/models.py" line="1578"/>
+        <location filename="../quick/models.py" line="1577"/>
         <source>Couldn&apos;t remove the station: {0}</source>
         <translation>No se pudo quitar la emisora: {0}</translation>
     </message>
@@ -5616,19 +5674,19 @@ Ejecuta pywal (o wallust) una vez para que genere una paleta, y vuelve a activar
     <name>SongsView</name>
     <message>
         <location filename="../songs_view.py" line="667"/>
-        <location filename="../songs_view.py" line="1505"/>
+        <location filename="../songs_view.py" line="1508"/>
         <source>No songs yet</source>
         <translation>Aún no hay canciones</translation>
     </message>
     <message>
         <location filename="../songs_view.py" line="668"/>
-        <location filename="../songs_view.py" line="1506"/>
+        <location filename="../songs_view.py" line="1509"/>
         <source>Your library is empty, or your connection isn&apos;t ready.</source>
         <translation>Tu biblioteca está vacía, o tu conexión no está lista.</translation>
     </message>
     <message>
         <location filename="../songs_view.py" line="669"/>
-        <location filename="../songs_view.py" line="1507"/>
+        <location filename="../songs_view.py" line="1510"/>
         <source>Refresh</source>
         <translation>Actualizar</translation>
     </message>
@@ -5643,37 +5701,37 @@ Ejecuta pywal (o wallust) una vez para que genere una paleta, y vuelve a activar
         <translation>Añadir a la cola</translation>
     </message>
     <message>
-        <location filename="../songs_view.py" line="881"/>
+        <location filename="../songs_view.py" line="884"/>
         <source>Start radio from this song</source>
         <translation>Iniciar radio desde esta canción</translation>
     </message>
     <message>
-        <location filename="../songs_view.py" line="895"/>
+        <location filename="../songs_view.py" line="898"/>
         <source>Create smart playlist: More like {0}</source>
         <translation>Crear lista inteligente: Más como {0}</translation>
     </message>
     <message>
-        <location filename="../songs_view.py" line="908"/>
+        <location filename="../songs_view.py" line="911"/>
         <source>Edit tags…</source>
         <translation>Editar etiquetas…</translation>
     </message>
     <message>
-        <location filename="../songs_view.py" line="930"/>
+        <location filename="../songs_view.py" line="933"/>
         <source>Tags updated</source>
         <translation>Etiquetas actualizadas</translation>
     </message>
     <message>
-        <location filename="../songs_view.py" line="1216"/>
+        <location filename="../songs_view.py" line="1219"/>
         <source>Couldn&apos;t load songs</source>
         <translation>No se pudieron cargar las canciones</translation>
     </message>
     <message>
-        <location filename="../songs_view.py" line="1218"/>
+        <location filename="../songs_view.py" line="1221"/>
         <source>The server didn&apos;t respond. Check your connection and try again.</source>
         <translation>El servidor no respondió. Comprueba tu conexión e inténtalo de nuevo.</translation>
     </message>
     <message>
-        <location filename="../songs_view.py" line="1220"/>
+        <location filename="../songs_view.py" line="1223"/>
         <source>Retry</source>
         <translation>Reintentar</translation>
     </message>
@@ -6102,30 +6160,30 @@ La carátula por pista no se modifica con esta escritura masiva.</translation>
 <context>
     <name>UiHelpers</name>
     <message>
-        <location filename="../media_controls/_browse.py" line="537"/>
+        <location filename="../media_controls/_browse.py" line="538"/>
         <location filename="../ui_helpers.py" line="1801"/>
         <source>Couldn&apos;t update favorite — check your connection.</source>
         <translation>No se pudo actualizar el favorito — comprueba tu conexión.</translation>
     </message>
     <message>
-        <location filename="../ui_helpers.py" line="3377"/>
+        <location filename="../ui_helpers.py" line="3382"/>
         <source>Deep Cuts: {0}</source>
         <translation>Rarezas: {0}</translation>
     </message>
     <message>
-        <location filename="../ui_helpers.py" line="3380"/>
-        <location filename="../ui_helpers.py" line="3394"/>
+        <location filename="../ui_helpers.py" line="3385"/>
+        <location filename="../ui_helpers.py" line="3399"/>
         <source>More like {0}</source>
         <translation>Más como {0}</translation>
     </message>
     <message>
-        <location filename="../ui_helpers.py" line="3386"/>
-        <location filename="../ui_helpers.py" line="3396"/>
+        <location filename="../ui_helpers.py" line="3391"/>
+        <location filename="../ui_helpers.py" line="3401"/>
         <source>{0} has no genre tags, add some to help suggestions.</source>
         <translation>{0} no tiene etiquetas de género; añade algunas para mejorar las sugerencias.</translation>
     </message>
     <message>
-        <location filename="../ui_helpers.py" line="3391"/>
+        <location filename="../ui_helpers.py" line="3396"/>
         <source>{0} Discoveries</source>
         <translation>Descubrimientos de {0}</translation>
     </message>
@@ -6381,26 +6439,26 @@ La carátula por pista no se modifica con esta escritura masiva.</translation>
     <name>_LibraryListView</name>
     <message>
         <location filename="../library_grid.py" line="1981"/>
-        <location filename="../library_grid.py" line="3303"/>
+        <location filename="../library_grid.py" line="3307"/>
         <source>this {0}</source>
         <translation>este {0}</translation>
     </message>
     <message>
         <location filename="../library_grid.py" line="1984"/>
-        <location filename="../library_grid.py" line="3264"/>
-        <location filename="../library_grid.py" line="3306"/>
+        <location filename="../library_grid.py" line="3268"/>
+        <location filename="../library_grid.py" line="3310"/>
         <source>Remove download</source>
         <translation>Eliminar descarga</translation>
     </message>
     <message>
         <location filename="../library_grid.py" line="1985"/>
-        <location filename="../library_grid.py" line="3307"/>
+        <location filename="../library_grid.py" line="3311"/>
         <source>Remove the downloaded files for “{0}”?</source>
         <translation>¿Eliminar los archivos descargados de «{0}»?</translation>
     </message>
     <message>
         <location filename="../library_grid.py" line="1986"/>
-        <location filename="../library_grid.py" line="3308"/>
+        <location filename="../library_grid.py" line="3312"/>
         <source>Remove</source>
         <translation>Eliminar</translation>
     </message>
@@ -6421,32 +6479,32 @@ La carátula por pista no se modifica con esta escritura masiva.</translation>
         <translation>Favorito</translation>
     </message>
     <message>
-        <location filename="../library_grid.py" line="3247"/>
+        <location filename="../library_grid.py" line="3251"/>
         <source>Start album radio</source>
         <translation>Iniciar radio del álbum</translation>
     </message>
     <message>
-        <location filename="../library_grid.py" line="3249"/>
+        <location filename="../library_grid.py" line="3253"/>
         <source>Start artist radio</source>
         <translation>Iniciar radio del artista</translation>
     </message>
     <message>
-        <location filename="../library_grid.py" line="3256"/>
+        <location filename="../library_grid.py" line="3260"/>
         <source>Create smart playlist: More like {0}</source>
         <translation>Crear lista inteligente: Más como {0}</translation>
     </message>
     <message>
-        <location filename="../library_grid.py" line="3258"/>
+        <location filename="../library_grid.py" line="3262"/>
         <source>Create smart playlist: Deep Cuts: {0}</source>
         <translation>Crear lista inteligente: Rarezas: {0}</translation>
     </message>
     <message>
-        <location filename="../library_grid.py" line="3266"/>
+        <location filename="../library_grid.py" line="3270"/>
         <source>Download</source>
         <translation>Descargar</translation>
     </message>
     <message>
-        <location filename="../library_grid.py" line="3274"/>
+        <location filename="../library_grid.py" line="3278"/>
         <source>Delete playlist…</source>
         <translation>Eliminar lista de reproducción…</translation>
     </message>

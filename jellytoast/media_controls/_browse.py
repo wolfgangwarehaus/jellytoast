@@ -13,6 +13,7 @@ name, for a screen that wants one. A car's is what it was made for.
     JumpTo(u index)
     Cover(s key, u size) -> (s url)
     Favourite  (b, read and write: the current track)
+    GreyListed  (b, read and write: the current track; see ``greylist``)
     QueueChanged()    LibraryChanged()    Failed(s words)
 
 The pages and their ids are ``browse_tree``'s. An item has the fields in
@@ -37,7 +38,7 @@ from dbus_next import Variant
 from dbus_next.service import ServiceInterface, dbus_property, method, signal
 from PySide6.QtCore import QCoreApplication, QObject, QTimer, Slot
 
-from jellytoast import async_io, browse_tree
+from jellytoast import async_io, browse_tree, greylist
 from jellytoast.browse_tree import MAX_SONGS, BrowseError, Kind, Page, Row
 from jellytoast.player_state import PlayerBus, QueueContext, QueueKind, get_now_playing
 
@@ -160,13 +161,14 @@ class _Listing:
 
 
 class BrowseInterface(ServiceInterface):
-    """The D-Bus half. ``app`` is the GUI-thread half; it sets ``queue`` and
-    ``favourite``, everything else here stays on the loop."""
+    """The D-Bus half. ``app`` is the GUI-thread half; it sets ``queue``,
+    ``favourite`` and ``grey_listed``, everything else here stays on the loop."""
 
     def __init__(self, app: "BrowseService"):
         super().__init__(INTERFACE)
         self.queue: tuple = ([], -1)  # items in play order, current index
         self.favourite = False
+        self.grey_listed = False
         self._app = app
         self._listings: "OrderedDict[str, _Listing]" = OrderedDict()
         self._library = 0  # goes up with every LibraryChanged
@@ -251,7 +253,9 @@ class BrowseInterface(ServiceInterface):
         if number != self._last_play:
             return  # something else was picked while this was loading
         if start is None:
-            start = random.randrange(len(songs)) if shuffle else 0
+            start = (
+                random.choice(greylist.shuffle_starts(songs, context.source_id)) if shuffle else 0
+            )
         async_io.call_on_gui(lambda: self._app.play(songs, start, context, shuffle))
 
     async def _songs(self, page_id: str, index: int, shuffle: bool) -> tuple:
@@ -264,7 +268,8 @@ class BrowseInterface(ServiceInterface):
             song = row.song if row else await _in_pool(browse_tree.find_song, item_id)
             return [song], 0, QueueContext()
 
-        listing = self._listing(page_id)
+        # Other songs with every tap on "Shuffle all".
+        listing = self._listing(page_id, fresh=page_id == browse_tree.SHUFFLE)
         picked = index >= 0
         start = index if picked else 0
         row = next(iter(await listing.read(start, 1)), None)
@@ -378,6 +383,17 @@ class BrowseInterface(ServiceInterface):
         # PropertiesChanged is the answer, also when it stays as it was.
         async_io.call_on_gui(lambda: self._app.like(bool(on)))
 
+    # ── the grey list ──
+
+    @dbus_property()
+    def GreyListed(self) -> "b":
+        return self.grey_listed
+
+    @GreyListed.setter
+    def GreyListed(self, on: "b"):
+        # Answered like the heart. The song plays on; a shuffle won't bring it again.
+        async_io.call_on_gui(lambda: self._app.grey_list(bool(on)))
+
     def song_liked(self, song_id: str, on: bool) -> None:
         """Keep the songs read so far in step: played again from here they
         would bring the old heart along."""
@@ -460,6 +476,7 @@ class BrowseService(QObject):
         ):
             moved.connect(self._moved)
         bus.favorite_toggled.connect(self._on_favorite)
+        bus.grey_list_changed.connect(self._show_grey_listed)
         for other_library in (
             bus.session_changed,
             bus.offline_mode_changed,
@@ -488,6 +505,7 @@ class BrowseService(QObject):
                 self.interface.queue = queue
                 self._tell(self.interface.QueueChanged)
         self._show_favourite(get_now_playing().is_favorite)
+        self._show_grey_listed()
 
     @Slot(str, bool)
     def _on_favorite(self, item_id: str, on: bool) -> None:
@@ -499,6 +517,13 @@ class BrowseService(QObject):
         if bool(on) != self.interface.favourite or always:
             self.interface.favourite = bool(on)
             self._tell(lambda: self.interface.emit_properties_changed({"Favourite": bool(on)}))
+
+    @Slot()
+    def _show_grey_listed(self, always: bool = False) -> None:
+        on = greylist.contains("track", get_now_playing().item_id)
+        if on != self.interface.grey_listed or always:
+            self.interface.grey_listed = on
+            self._tell(lambda: self.interface.emit_properties_changed({"GreyListed": on}))
 
     @Slot()
     def _on_library(self) -> None:
@@ -516,12 +541,26 @@ class BrowseService(QObject):
     def jump(self, index: int) -> None:
         self._bus.track_jumped.emit(index)
 
+    def _song_plays(self) -> bool:
+        np = get_now_playing()
+        return bool(np.item_id) and not np.raw.get("streamUrl")  # that is a radio station
+
+    def grey_list(self, on: bool) -> None:
+        """What "Add to grey list" in the now-playing page's menu does."""
+        np = get_now_playing()
+        if not self._song_plays():
+            self._fail(QCoreApplication.translate("Browse", "No song is playing."))
+        elif on != greylist.contains("track", np.item_id):
+            greylist.put("track", np.item_id, on, np.title)  # its signal tells the screen
+            return
+        self._show_grey_listed(always=True)
+
     def like(self, on: bool) -> None:
         """What the now-playing page's heart does."""
         from jellytoast.ui_helpers import toggle_favorite_async
 
         np = get_now_playing()
-        if not np.item_id or np.raw.get("streamUrl"):  # nothing, or a radio station
+        if not self._song_plays():
             self._fail(QCoreApplication.translate("Browse", "No song is playing."))
         elif on != np.is_favorite:
             np.is_favorite = on

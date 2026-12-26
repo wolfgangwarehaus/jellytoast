@@ -12,7 +12,7 @@ import time
 from PySide6.QtCore import Property, QObject, Signal, Slot
 from PySide6.QtGui import QColor
 
-from jellytoast import async_io
+from jellytoast import async_io, greylist
 from jellytoast.player_state import PlayerBus, QueueContext, QueueKind, get_now_playing
 
 logger = logging.getLogger(__name__)
@@ -421,7 +421,7 @@ class PlayerController(QObject):
             if not tracks:
                 return
             ctx = QueueContext(kind=QueueKind.ALBUM, source_id=album_id, source_label=name)
-            self._bus.queue_play_now.emit(list(tracks), 0, ctx)
+            self._bus.queue_play_now.emit(list(tracks), greylist.first_song(tracks, album_id), ctx)
 
         async_io.run_async(
             prov.get_album_tracks,

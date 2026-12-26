@@ -283,6 +283,8 @@ class PlayerBus(QObject):
 
     repeat_changed = Signal(str)
     shuffle_changed = Signal(bool)
+    # A song or album went on or off the grey list (``greylist``).
+    grey_list_changed = Signal()
     replaygain_changed = Signal(str)  # "no" | "track" | "album"
     # Fired by the Settings → Playback EQ surface (slider release,
     # preset pick, enabled toggle) so MpvController can rebuild the

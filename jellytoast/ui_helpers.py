@@ -3309,7 +3309,7 @@ def start_seed_radio(seed_kind: str, source_id: str, source_label: str) -> None:
     from jellytoast import async_io
     from jellytoast.providers import get_provider
 
-    def _fetch():
+    def _mix():
         api = get_provider()
         if seed_kind == "album":
             return api.get_instant_mix(source_id)
@@ -3318,6 +3318,11 @@ def start_seed_radio(seed_kind: str, source_id: str, source_label: str) -> None:
         if seed_kind == "genre":
             return api.get_genre_radio(source_label)
         return []
+
+    def _fetch():
+        from jellytoast import greylist
+
+        return greylist.without(list(_mix() or []))
 
     def _on_result(tracks):
         if not tracks:

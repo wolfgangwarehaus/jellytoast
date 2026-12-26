@@ -12,7 +12,7 @@ from typing import Dict, List
 
 from PySide6.QtCore import QObject, Signal, Slot
 
-from jellytoast import async_io
+from jellytoast import async_io, greylist
 from jellytoast.player_state import PlayerBus, QueueContext, QueueKind
 
 logger = logging.getLogger(__name__)
@@ -68,7 +68,9 @@ class Actions(QObject):
                     kind=_KIND.get(kind, QueueKind.MANUAL), source_id=item_id, source_label=name
                 )
                 bus.shuffle_changed.emit(mode == "shuffle")
-                start = random.randrange(len(tracks)) if mode == "shuffle" else 0
+                start = 0
+                if mode == "shuffle":
+                    start = random.choice(greylist.shuffle_starts(tracks, item_id))
                 bus.queue_play_now.emit(tracks, start, ctx)
             elif mode == "next":
                 bus.queue_add_next.emit(tracks)
@@ -110,7 +112,7 @@ class Actions(QObject):
 
     @Slot()
     def shuffleLibrary(self) -> None:  # noqa: N802
-        """Shuffle across the whole library (random songs)."""
+        """Shuffle across the whole library (random songs, none grey-listed)."""
         from jellytoast.providers import get_provider
 
         prov = get_provider()
@@ -123,8 +125,8 @@ class Actions(QObject):
             PlayerBus.get().queue_play_now.emit(list(tracks), 0, ctx)
 
         async_io.run_async(
-            prov.get_random_audio_items,
-            "",
+            greylist.random_songs,
+            lambda n: prov.get_random_audio_items("", n),
             200,
             on_result=_go,
             on_error=lambda e: logger.warning("shuffle library failed: %s", e),
@@ -138,6 +140,20 @@ class Actions(QObject):
 
         start_seed_radio(kind, item_id, name)
         self.toast.emit(self.tr("Starting radio…"))
+
+    @Slot(str, str, result=bool)
+    def greyListed(self, kind: str, item_id: str) -> bool:  # noqa: N802
+        return greylist.contains(kind, item_id)
+
+    @Slot(str, str, str, bool)
+    def setGreyListed(self, kind: str, item_id: str, name: str, on: bool) -> None:  # noqa: N802
+        """Keep a song / album out of shuffles, smart playlists and radio."""
+        greylist.put(kind, item_id, on, name)
+        self.toast.emit(
+            self.tr("Grey-listed. It won't come up in shuffles.")
+            if on
+            else self.tr("Off the grey list")
+        )
 
     @Slot(str, bool)
     def setFavorite(self, item_id: str, on: bool) -> None:  # noqa: N802

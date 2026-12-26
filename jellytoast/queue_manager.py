@@ -2,7 +2,8 @@
 Playback queue manager.
 
 Owns a single `Queue` (jellytoast.player_state.Queue) and walks `play_order`
-to drive playback. Shuffle is a permutation of `play_order`; the queue's
+to drive playback. Shuffle is a permutation of `play_order` (without the
+grey-listed songs, which only stay in `original_items`); the queue's
 `original_items` is immutable for the queue's lifetime so the now-playing
 page's right pane can render the source's natural order regardless of
 shuffle state. Reference designs in `notes/queue-research.md` (Strawberry
@@ -60,7 +61,7 @@ def track_art(item: Dict) -> "tuple[str, str]":
     # primary tag.
     tags = item.get("ImageTags") or {}
     return image_id or "", str(item.get("AlbumPrimaryImageTag") or tags.get("Primary") or "")
-from jellytoast import async_io
+from jellytoast import async_io, greylist
 from jellytoast.player_state import (
     NowPlaying,
     PlayerBus,
@@ -87,6 +88,11 @@ _RADIO_REFILL_THRESHOLD = 5  # fire feeder within N of queue end
 _RADIO_REFILL_BATCH = 25  # provider count= per refill
 _RADIO_QUEUE_CAP = 200  # trim played items when above this
 _RADIO_SKIP_WINDOW = 5  # transitions tracked for skip-heavy heuristic
+# Queues nobody put together song by song: the grey list always applies.
+_PICKED_BY_US = (QueueKind.SHUFFLE, QueueKind.INSTANT_MIX)
+# On a grey-listed song someone queued by hand: a shuffle keeps it.
+_BY_HAND = "_jt_by_hand"
+
 _RADIO_SKIP_THRESHOLD = 3  # skips in window → advance offset on next refill
 
 
@@ -203,6 +209,7 @@ class QueueManager(QObject):
         self.bus.playback_ended.connect(self._on_playback_ended)
         self.bus.cast_started.connect(self._on_cast_started)
         self.bus.favorite_toggled.connect(self._on_favorite_toggled)
+        self.bus.grey_list_changed.connect(self._on_grey_list_changed)
 
     # ── Properties ──────────────────────────────────────────────────────────
     #
@@ -297,6 +304,7 @@ class QueueManager(QObject):
         # See notes/queue-research.md — Strawberry's queue overlay is the
         # cleaner long-term answer; for now we mutate the queue in place
         # and accept that "add next" promotes the context's pristineness.
+        items = self._by_hand(items)
         cur_orig = (
             self._q.play_order[self._q.current_index]
             if 0 <= self._q.current_index < len(self._q.play_order)
@@ -325,7 +333,9 @@ class QueueManager(QObject):
         if was_empty:
             self.play_now(items, 0, QueueContext(kind=QueueKind.MANUAL))
             return
+        items = self._by_hand(items)
         base = len(self._q.original_items)
+        tail = self._q.length  # not `base`: a shuffle leaves grey-listed songs out
         self._q.original_items.extend(items)
         self._q.play_order.extend(range(base, base + len(items)))
         self._q.is_modified = True
@@ -335,7 +345,7 @@ class QueueManager(QObject):
         # track is the last entry in play_order; otherwise the existing
         # successor is unchanged. Re-emit so the prefetch picks up the
         # new tail entry.
-        if base == self._q.current_index + 1:
+        if tail == self._q.current_index + 1:
             self._emit_prefetch()
         self._save()
 
@@ -516,7 +526,10 @@ class QueueManager(QObject):
         if enabled:
             self._apply_shuffle(keep_at_start=False, anchor_orig=cur_orig_idx)
         else:
-            self._q.play_order = list(range(len(self._q.original_items)))
+            order = list(range(len(self._q.original_items)))
+            if self._q.context.kind in _PICKED_BY_US:
+                order = self._without_grey(order, keep=cur_orig_idx)
+            self._q.play_order = order
             try:
                 self._q.current_index = self._q.play_order.index(cur_orig_idx)
             except ValueError:
@@ -538,26 +551,68 @@ class QueueManager(QObject):
         Routes through ``smart_shuffle.smart_shuffle`` — a weighted
         picker that spreads artists out across the queue and weights
         against recent history. Preserves the anchored-head invariant.
+
+        Grey-listed songs are left out of the new order; switching shuffle
+        off brings them back. The head stays whatever it is: it was picked,
+        or is playing.
         """
         if not self._q.original_items:
             return
         if keep_at_start:
             head = self._q.play_order[self._q.current_index]
             rest = [p for i, p in enumerate(self._q.play_order) if i != self._q.current_index]
+            rest = self._without_grey(rest)
             self._shuffle_rest(rest)
             self._q.play_order = [head] + rest
             self._q.current_index = 0
         else:
             if anchor_orig < 0 or anchor_orig >= len(self._q.original_items):
-                rest = list(self._q.play_order)
+                rest = self._without_grey(list(self._q.play_order))
                 self._shuffle_rest(rest)
                 self._q.play_order = rest
                 self._q.current_index = 0
                 return
-            rest = [p for p in self._q.play_order if p != anchor_orig]
+            rest = self._without_grey([p for p in self._q.play_order if p != anchor_orig])
             self._shuffle_rest(rest)
             self._q.play_order = [anchor_orig] + rest
             self._q.current_index = 0
+
+    @staticmethod
+    def _by_hand(items: List[Dict]) -> List[Dict]:
+        """Songs being added to the queue. Nothing but grey-listed ones means
+        someone picked exactly those: marked, so a shuffle keeps them."""
+        grey = greylist.matcher()
+        if grey is None or not all(grey(it) for it in items):
+            return items
+        return [{**it, _BY_HAND: True} for it in items]
+
+    def _without_grey(self, order: List[int], keep: int = -1) -> List[int]:
+        """``order`` (indices into original_items) without the grey-listed
+        songs, except ``keep``, those queued by hand, and the album or the
+        songs someone chose to play although all of it is on the list."""
+        ctx = self._q.context
+        grey = greylist.matcher(ctx.source_id if ctx.kind == QueueKind.ALBUM else "")
+        items = self._q.original_items
+        if grey is None or all(grey(it) for it in items):
+            return order
+        return [i for i in order if i == keep or items[i].get(_BY_HAND) or not grey(items[i])]
+
+    @Slot()
+    def _on_grey_list_changed(self) -> None:
+        """Something just went on the list: a shuffle under way doesn't get
+        to it any more. What is playing plays on."""
+        if not self._shuffle and self._q.context.kind not in _PICKED_BY_US:
+            return
+        cut = self._q.current_index + 1
+        ahead = self._q.play_order[cut:]
+        stay = self._without_grey(ahead)
+        if stay == ahead:
+            return
+        self._q.play_order = self._q.play_order[:cut] + stay
+        self.bus.queue_changed.emit(self._q.play_ordered(), self._q.current_index)
+        self._emit_prefetch()
+        self._save()
+        self._maybe_refill_radio()
 
     def _shuffle_rest(self, rest: List[int]) -> None:
         """Permute ``rest`` (a list of original_items indices) in place
@@ -856,7 +911,9 @@ class QueueManager(QObject):
                 # ignores an empty parent id; Jellyfin then scopes to all
                 # libraries.
                 try:
-                    batch = list(get_provider().get_random_audio_items("", limit=_RADIO_REFILL_BATCH))
+                    batch = greylist.without(
+                        list(get_provider().get_random_audio_items("", limit=_RADIO_REFILL_BATCH))
+                    )
                 except Exception:
                     batch = []
             return batch
@@ -878,12 +935,14 @@ class QueueManager(QObject):
         runs the random-library fallback."""
         api = get_provider()
         if seed_kind == "genre":
-            return list(api.get_genre_radio(genre_name, count=_RADIO_REFILL_BATCH, offset=offset))
+            return greylist.without(
+                list(api.get_genre_radio(genre_name, count=_RADIO_REFILL_BATCH, offset=offset))
+            )
         # track / album / artist all resolve to instant_mix: Jellyfin
         # serves its curated /InstantMix sequence; Subsonic aliases
         # to getSimilarSongs2. Parity-clean: the queue manager never
         # branches on provider.kind().
-        return list(api.get_instant_mix(seed_id, count=_RADIO_REFILL_BATCH))
+        return greylist.without(list(api.get_instant_mix(seed_id, count=_RADIO_REFILL_BATCH)))
 
     def _on_refill_result(
         self,

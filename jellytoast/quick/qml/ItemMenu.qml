@@ -17,9 +17,12 @@ Sheet {
     // Same signature as the old popup menu: the anchor is no longer used.
     function show(it, parentItem, x, y) {
         item = it
+        greyListed = actions.greyListed(it.kind || "", it.id || "")
         open()
     }
 
+    // On the grey list already? Looked up as the menu opens.
+    property bool greyListed: false
     readonly property bool isTrack: item.kind === "track"
     readonly property bool radioable: ["album", "artist", "genre"].indexOf(item.kind) >= 0
     readonly property bool favable: (item.kind === "album" || item.kind === "artist") && item.id !== undefined
@@ -122,6 +125,13 @@ Sheet {
         visible: playlists.available && ["track", "album", "playlist", "artist"].indexOf(menu.item.kind) >= 0
                  && (menu.item.id || "") !== ""
         onClicked: menu.run(() => addToPlaylistSheet.show(menu.item))
+    }
+    SheetRow {
+        objectName: "greyListRow"
+        iconName: "blocked"
+        text: menu.greyListed ? qsTr("Remove from grey list") : qsTr("Add to grey list")
+        visible: (menu.isTrack || menu.item.kind === "album") && (menu.item.id || "") !== ""
+        onClicked: menu.run(() => actions.setGreyListed(menu.item.kind, menu.item.id, menu.item.name || "", !menu.greyListed))
     }
     SheetRow {
         objectName: "removeFromPlaylistRow"

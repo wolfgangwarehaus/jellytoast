@@ -121,6 +121,8 @@ def test_jellyfin_add_and_create(monkeypatch):
     assert api.create_playlist("Mix", ["a", "b"]) == "new"
     assert posts[0][0] == "/Playlists"
     assert posts[0][1] == {"Name": "Mix", "Ids": ["a", "b"], "UserId": "u1", "MediaType": "Audio"}
+    api.create_playlist("Mix", ["a"], private=True)
+    assert posts[1][1]["IsPublic"] is False
 
 
 # ── The shared submenu ───────────────────────────────────────────────────

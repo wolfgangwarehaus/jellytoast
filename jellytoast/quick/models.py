@@ -20,7 +20,7 @@ from PySide6.QtCore import (
     Slot,
 )
 
-from jellytoast import async_io
+from jellytoast import async_io, greylist
 from jellytoast.quick.covers import cover_source
 
 logger = logging.getLogger(__name__)
@@ -822,9 +822,8 @@ class TracksModel(QAbstractListModel):
 
         bus = PlayerBus.get()
         bus.shuffle_changed.emit(True)
-        bus.queue_play_now.emit(
-            list(self._items), random.randrange(len(self._items)), self._context()
-        )
+        start = random.choice(greylist.shuffle_starts(self._items, self._album_id))
+        bus.queue_play_now.emit(list(self._items), start, self._context())
 
 
 class QueueModel(QAbstractListModel):

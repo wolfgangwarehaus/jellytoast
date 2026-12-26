@@ -315,6 +315,34 @@ def test_long_press_album_play_next(quick):
     assert len(items) == 6 and items[0]["AlbumId"] == "al5"
 
 
+def test_grey_list_from_the_long_press_menu(quick):
+    from jellytoast import greylist
+
+    quick.long_press("text:Album 005")
+    quick.tap("text:Add to grey list")
+    quick.wait_until(lambda: greylist.contains("album", "al5"))
+    quick.wait_idle()
+    spy = _Spy("queue_play_now")
+    try:
+        _options(quick, "shuffleAllRow")
+        quick.wait_until(lambda: spy.got["queue_play_now"])
+    finally:
+        spy.close()
+    items, _start, _ctx = spy.got["queue_play_now"][-1]
+    assert items and not any(t["AlbumId"] == "al5" for t in items)
+    quick.wait_idle()
+    quick.long_press("text:Album 005")
+    quick.tap("text:Remove from grey list")
+    quick.wait_until(lambda: not greylist.contains("album", "al5"))
+    # A song, on its album's page.
+    quick.wait_idle()
+    quick.tap("text:Album 001")
+    quick.wait_for("trackList")
+    quick.long_press("text:Track 2 of Album 001")
+    quick.tap("text:Add to grey list")
+    quick.wait_until(lambda: greylist.contains("track", "al1-t2"))
+
+
 def test_edge_swipe_goes_back(quick):
     quick.tap("text:Album 001")
     quick.wait_for("trackList")

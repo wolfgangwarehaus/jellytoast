@@ -47,6 +47,7 @@ Credentials are dual-stored: OS keyring (KDE Wallet / GNOME Keyring / SecretServ
 - **Repeat modes:** Off / All / One.
 - **Operations:** Play now (replaces), Add next (insert after current), Add to end, Move (drag-reorder), Remove at index, Clear, Jump to index, Next, Previous (restarts current track if >3s elapsed, otherwise goes back).
 - **Persistence:** Full queue (context + original items + play_order + current_index) saved to `queue.json` atomically; v1 legacy schema (flat list + index) read transparently.
+- **Grey list:** songs and albums that shuffles, smart playlists and radio leave out (`jellytoast/greylist.py`). The server keeps it as a private playlist, "Grey list", with an album in it as its songs; each device has a copy (`library/grey_list`, one per account) with the changes the server doesn't have yet (`jellytoast/greylist_sync.py`). They stay in the queue's `original_items`; an album or playlist played in order still has them, and picking one plays it.
 - **Shuffle library:** "Shuffle library" pulls a random pool from the current library, queue size capped by `ui/shuffle_queue_size` (default 100, clamped 10–1000). Pre-warmed on launch for an instant first click.
 
 ---
@@ -231,7 +232,7 @@ Queue is persisted separately as `queue.json` (v2 schema with v1 legacy read).
 **Working today (Linux):**
 - Linux (CachyOS / KDE Plasma / Wayland is the primary dev target; X11 also supported).
 - MPRIS2 (`org.mpris.MediaPlayer2.jellytoast`) — picked up by KDE Plasma media widget, GNOME Shell, playerctl, waybar.
-- Next to it, on the same bus name, the library for a screen of another program, such as a car's: browse, play, queue, covers and the heart (`io.github.wolfgangwarehaus.jellytoast.Browse1`, described in `media_controls/_browse.py`).
+- Next to it, on the same bus name, the library for a screen of another program, such as a car's: browse, play, queue, covers, the heart and the grey list (`io.github.wolfgangwarehaus.jellytoast.Browse1`, described in `media_controls/_browse.py`).
 - System tray (Now-playing label + play / prev / next / stop / show mini / open / quit).
 - Launch at login via the XDG **Background portal**
   (`org.freedesktop.portal.Background`, works inside the flatpak sandbox with no

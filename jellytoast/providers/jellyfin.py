@@ -392,8 +392,8 @@ class JellyfinProvider(MediaProvider):
     def add_to_playlist(self, playlist_id: str, item_ids: List[str]) -> None:
         self.api.add_to_playlist(playlist_id, item_ids)
 
-    def create_playlist(self, name: str, item_ids: List[str]) -> str:
-        return self.api.create_playlist(name, item_ids)
+    def create_playlist(self, name: str, item_ids: List[str], private: bool = False) -> str:
+        return self.api.create_playlist(name, item_ids, private)
 
     def remove_from_playlist(self, playlist_id: str, entries: List[tuple]) -> None:
         # Jellyfin removes by playlist entry id (unique per occurrence).
@@ -819,7 +819,11 @@ class JellyfinProvider(MediaProvider):
         Sort: ``sort`` → ``SortBy=<mapped>``; ``sort_desc`` →
         ``SortOrder=Descending``. Unmapped sort fields fall back to
         ``SortName``.
+
+        Grey-listed songs never make it in (``greylist``), and don't count
+        towards the limit.
         """
+        from jellytoast import greylist
         from jellytoast.providers.smart_rule_eval import matches_rule, refine_items
         from jellytoast.providers.smart_rule_schema import validate_rules
 
@@ -870,7 +874,7 @@ class JellyfinProvider(MediaProvider):
                 "sort_desc": sort_desc,
                 "limit": limit,
             }
-            return refine_items(merged, sort_only)
+            return refine_items(greylist.without(merged), sort_only)
 
         # match == "all" (or single-rule): translate every rule into
         # one query so Jellyfin AND's them server-side; refine_items
@@ -929,15 +933,22 @@ class JellyfinProvider(MediaProvider):
                     # cap the payload directly.
                     if isinstance(limit, int) and limit > 0:
                         fparams["Limit"] = limit
-                    resp = self.api._get(
-                        "/Items",
-                        fparams,
-                    )
-                    batches.append(resp.get("Items") or [])
+                    batches.append(self.api._get("/Items", fparams).get("Items") or [])
+                    asked = fparams.get("Limit", 0)
+                    # The grey list may take some of them: ask for more until
+                    # the playlist is as long as it says.
+                    while (
+                        asked
+                        and len(batches[-1]) >= asked
+                        and len(greylist.without(batches[-1])) < limit
+                    ):
+                        asked *= 2
+                        more = self.api._get("/Items", {**fparams, "Limit": asked})
+                        batches[-1] = more.get("Items") or []
         except Exception:
             if not batches:
                 return []
-        items = self._merge_folder_results(batches or [[]])
+        items = greylist.without(self._merge_folder_results(batches or [[]]))
 
         remaining = [r for r in raw_rules if r not in satisfied]
         refine_rules = dict(rules)

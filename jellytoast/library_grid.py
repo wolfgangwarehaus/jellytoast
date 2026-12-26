@@ -3238,6 +3238,10 @@ def show_tile_context_menu(parent, item: Dict, kind: str, global_pos, on_play=No
             else playlist_actions.playlist_track_ids(item_id),
             host=parent,
         )
+    if kind == "album":
+        from jellytoast.greylist_menu import add_grey_list_action
+
+        add_grey_list_action(menu, "album", item_id, item_name, host=parent)
     menu.addSeparator()
     # Album / artist tiles seed an INSTANT_MIX radio queue; the RadioFeeder
     # auto-extends from the stamped seed_kind. Playlist tiles have no radio

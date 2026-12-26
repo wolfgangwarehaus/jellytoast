@@ -602,6 +602,10 @@ class _PhonePlayerMixin:
         from jellytoast import playlist_actions
 
         playlist_actions.add_playlist_submenu(menu, lambda sid=np.item_id: [sid], host=self)
+        if not (np.raw or {}).get("streamUrl"):  # not a radio station
+            from jellytoast.greylist_menu import add_grey_list_action
+
+            add_grey_list_action(menu, "track", np.item_id, np.title, host=self)
         download = menu.addAction(QCoreApplication.translate("NowPlayingPage", "Download album"))
         download.setVisible(bool(getattr(self._download_cta, "_enabled", True)))
         fav_album = menu.addAction(

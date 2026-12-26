@@ -103,15 +103,15 @@ def test_row_click_play_mode_passthrough(qapp):
     assert page.bus.track_jumped.emitted == [(2,)]
 
 
-def test_row_click_unknown_id_is_noop(qapp):
-    # Source row resolves to an Id absent from the play queue → no emit.
-    page = _click_page(
-        "source",
-        [{"Id": "a"}, {"Id": "b"}, {"Id": "z"}],
-        [{"Id": "a"}, {"Id": "b"}],
-    )
+def test_row_click_on_a_song_the_shuffle_left_out(qapp):
+    # Grey-listed: still in the album's list, not in line. A click plays it.
+    album = [{"Id": "a"}, {"Id": "b"}, {"Id": "z"}]
+    page = _click_page("source", album, [{"Id": "a"}, {"Id": "b"}])
+    page.queue_mgr.context = "the album"
+    page.bus.queue_play_now = _Sig()
     NowPlayingPage._on_row_clicked(page, 2)
     assert page.bus.track_jumped.emitted == []
+    assert page.bus.queue_play_now.emitted == [(album, 2, "the album")]
 
 
 # ── _items_span_multiple_artists (pure staticmethod) ────────────────────────
