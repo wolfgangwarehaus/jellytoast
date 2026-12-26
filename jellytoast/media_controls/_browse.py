@@ -37,7 +37,7 @@ from dbus_next import Variant
 from dbus_next.service import ServiceInterface, dbus_property, method, signal
 from PySide6.QtCore import QCoreApplication, QObject, QTimer, Slot
 
-from jellytoast import async_io, browse_tree
+from jellytoast import async_io, browse_tree, greylist
 from jellytoast.browse_tree import MAX_SONGS, BrowseError, Kind, Page, Row
 from jellytoast.player_state import PlayerBus, QueueContext, QueueKind, get_now_playing
 
@@ -251,7 +251,7 @@ class BrowseInterface(ServiceInterface):
         if number != self._last_play:
             return  # something else was picked while this was loading
         if start is None:
-            start = random.randrange(len(songs)) if shuffle else 0
+            start = random.choice(greylist.shuffle_starts(songs, context.source_id)) if shuffle else 0
         async_io.call_on_gui(lambda: self._app.play(songs, start, context, shuffle))
 
     async def _songs(self, page_id: str, index: int, shuffle: bool) -> tuple:
@@ -264,7 +264,8 @@ class BrowseInterface(ServiceInterface):
             song = row.song if row else await _in_pool(browse_tree.find_song, item_id)
             return [song], 0, QueueContext()
 
-        listing = self._listing(page_id)
+        # Other songs with every tap on "Shuffle all".
+        listing = self._listing(page_id, fresh=page_id == browse_tree.SHUFFLE)
         picked = index >= 0
         start = index if picked else 0
         row = next(iter(await listing.read(start, 1)), None)

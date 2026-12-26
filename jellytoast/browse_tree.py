@@ -5,7 +5,10 @@ were made for. A page has an id, a row has eight plain fields (``_item``), and
 a song's row also keeps the provider's own dict: that one goes to the queue
 and nowhere else.
 
-    ""                                     the start page, one row per ``Section``
+    ""                                     the start page: ``SHUFFLE``, then one
+                                           row per ``Section``
+    shuffle                                songs from all over the library, others
+                                           each time; a row to play, not to open
     recent, added, playlists, …            ``Section``
     album:ID   artist:ID   playlist:ID     what is in it
     search:WORDS                           artists, albums and songs
@@ -20,6 +23,7 @@ words for the person at that screen.
 
 from __future__ import annotations
 
+import random
 import re
 from collections import deque
 from dataclasses import dataclass
@@ -28,6 +32,7 @@ from typing import Any, Callable, Dict, List, NamedTuple, Optional
 
 from PySide6.QtCore import QCoreApplication
 
+from jellytoast import greylist
 from jellytoast.player_state import QueueKind
 
 # As many songs as one Play puts in the queue. All of it is handed around with
@@ -61,6 +66,8 @@ class Section(str, Enum):
 
 
 _SEARCH = "search"
+# The start page's first row: a tap plays the whole library, shuffled.
+SHUFFLE = "shuffle"
 
 # What a section lists, and how many of its rows one Play takes (0: only a row
 # can be played, not the page). An album is a request of its own.
@@ -228,6 +235,7 @@ def page_title(page_id: str) -> str:
     if not page_id:
         return "jellytoast"
     return {
+        SHUFFLE: QCoreApplication.translate("Browse", "Shuffle all"),
         Section.RECENT: QCoreApplication.translate("Browse", "Recently played"),
         Section.ADDED: QCoreApplication.translate("Browse", "Recently added"),
         Section.PLAYLISTS: QCoreApplication.translate("Browse", "Playlists"),
@@ -305,7 +313,16 @@ def open_page(page_id: str, seen_title: str = "") -> Page:
     called. Without it an album, artist or playlist has to find its name."""
     source = _source()
     if not page_id:
-        return Page(page_title(""), _whole([_section_row(section) for section in Section]))
+        shuffle = Row(_item(Kind.PAGE, SHUFFLE, page_title(SHUFFLE), browsable=False))
+        return Page(page_title(""), _whole([shuffle, *map(_section_row, Section)]))
+    if page_id == SHUFFLE:
+        from jellytoast.settings import get_settings
+
+        count = min(get_settings().shuffle_queue_size, MAX_SONGS)
+        songs = [raw for raw in greylist.random_songs(source.any_songs, count) if _is_song(raw)]
+        return Page(
+            page_title(SHUFFLE), _rows(Kind.TRACK, _whole(songs)), QueueKind.SHUFFLE, MAX_SONGS
+        )
     try:
         section = Section(page_id)
     except ValueError:
@@ -463,6 +480,13 @@ class _Server:
         piece = _PIECE if sorts else 5000
         return self._items("Audio", "SortName", "Ascending", "IsFavorite", piece)
 
+    def any_songs(self, count: int) -> List[Dict[str, Any]]:
+        songs: List[Dict[str, Any]] = []
+        for library in self._libraries:
+            songs += self._ask(self._provider.get_random_audio_items, library, limit=count) or []
+        # From several libraries: as many of each as chance has it.
+        return songs if len(self._libraries) == 1 else random.sample(songs, min(count, len(songs)))
+
     def playlists(self) -> _Fetch:
         playlists = self._playlists()
         if any(p.get("ChildCount") is None for p in playlists):
@@ -581,6 +605,10 @@ class _Downloads:
 
     def liked(self) -> _Fetch:
         return _whole(self._all("favSongs"))
+
+    def any_songs(self, count: int) -> List[Dict[str, Any]]:
+        songs = self._all("song")
+        return random.sample(songs, min(count, len(songs)))
 
     @staticmethod
     def _all(kind: str) -> List[Dict[str, Any]]:

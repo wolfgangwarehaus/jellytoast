@@ -56,6 +56,7 @@ def test_start_page(fake_provider):
     assert page.title == "jellytoast"
     assert page.plays is None
     assert [(i["id"], i["title"], i["playable"]) for i in items("")] == [
+        ("shuffle", "Shuffle all", True),
         ("recent", "Recently played", True),
         ("added", "Recently added", True),
         ("playlists", "Playlists", False),
@@ -64,7 +65,8 @@ def test_start_page(fake_provider):
         ("liked", "Liked songs", True),
     ]
     assert {i["kind"] for i in items("")} == {"page"}
-    assert all(i["browsable"] for i in items(""))
+    # Tapped, the first one plays; the others open.
+    assert [i["browsable"] for i in items("")] == [False] + [True] * 6
 
 
 # ── the same small library on both servers ──
@@ -608,6 +610,22 @@ def test_two_libraries_come_as_one_list(two_libraries):
     assert page.fetch(150, 10) == []
 
 
+def test_shuffle_all_draws_from_both(two_libraries, isolated_settings, monkeypatch):
+    def random_songs(library, limit):
+        return [
+            {"Id": f"{library}-{n}", "AlbumId": f"al-{library}", "Type": "Audio"}
+            for n in range(limit)
+        ]
+
+    monkeypatch.setattr(two_libraries, "get_random_audio_items", random_songs)
+    songs = browse_tree.songs_of("shuffle")
+    assert len(songs) == isolated_settings.shuffle_queue_size
+    albums = {raw["AlbumId"] for raw in songs}
+    assert len(albums) == 2
+    isolated_settings.grey_list = {"track": {}, "album": {sorted(albums)[0]: ""}}
+    assert {raw["AlbumId"] for raw in browse_tree.songs_of("shuffle")} == {sorted(albums)[1]}
+
+
 def test_two_libraries_the_way_the_server_sorts(two_libraries, isolated_settings):
     """Newest first, and also where a server can't sort the way it was asked."""
     for album in two_libraries.albums:
@@ -675,7 +693,10 @@ def downloads(fake_provider, offline_db, monkeypatch):
 
 
 def test_offline_shows_the_downloads(downloads):
-    assert ids("") == [s.value for s in browse_tree.Section]
+    assert ids("") == ["shuffle", *(s.value for s in browse_tree.Section)]
+    songs = [raw["Id"] for raw in browse_tree.songs_of("shuffle")]
+    here = [f"al{a}-t{n}" for a in (1, 2) for n in range(1, 7)] + ["al3-t1"]
+    assert sorted(songs) == sorted(here)
     assert ids("albums") == ["album:al1", "album:al2"]
     assert ids("recent") == ["album:al2", "album:al1"]
     assert ids("added") == ["album:al1", "album:al2"]

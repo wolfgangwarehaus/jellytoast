@@ -207,7 +207,7 @@ def _dead(*_args, **_kwargs):
 def test_start_page(screen):
     assert screen.browse("") == (
         "jellytoast",
-        ["recent", "added", "playlists", "albums", "artists", "liked"],
+        ["shuffle", "recent", "added", "playlists", "albums", "artists", "liked"],
         False,
     )
 
@@ -520,7 +520,7 @@ def test_play_what_a_search_found(screen):
 def test_play_shuffled(screen, monkeypatch):
     seen, switched = [], []
     PlayerBus.get().shuffle_changed.connect(switched.append)
-    monkeypatch.setattr(_browse.random, "randrange", lambda n: seen.append(n) or n - 1)
+    monkeypatch.setattr(_browse.random, "choice", lambda any_: seen.append(len(any_)) or any_[-1])
     ids, now, _context = _play(screen, "album:al3", -1, True)
     assert (set(ids), now, ids[0]) == (set(_songs("al3")), 0, "track:al3-t6")
     assert seen == [6]
@@ -534,6 +534,23 @@ def test_play_shuffled(screen, monkeypatch):
     assert _play(screen, "album:al3", -1, False)[0] == _songs("al3")
     assert _play(screen, "album:al4", -1, False)[0] == _songs("al4")
     assert switched == [True, False]
+
+
+def test_shuffle_all(screen, library, isolated_settings, monkeypatch):
+    """The start page's first row, as the car taps it."""
+    isolated_settings.grey_list = {"track": {}, "album": {"al1": ""}}
+    pots = [["al0", "al1"], ["al2"], ["al3"], ["al4"]]
+    monkeypatch.setattr(
+        library,
+        "get_random_audio_items",
+        lambda _library, limit: [t for al in pots.pop(0) for t in library.get_album_tracks(al)],
+    )
+    ids, now, context = _play(screen, "shuffle", -1, False)
+    assert (ids, now) == (_songs("al0"), 0)
+    assert context == (QueueKind.SHUFFLE, "", "Shuffle all")
+    # Tapped again: other songs, not the page as it was read before.
+    assert _play(screen, "shuffle", -1, False)[0] == _songs("al2")
+    assert screen.failed() == []
 
 
 def test_the_index_is_the_one_on_the_screen(screen, library):
