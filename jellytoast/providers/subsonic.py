@@ -826,6 +826,15 @@ class SubsonicProvider(MediaProvider):
             )
             return {"Items": artists, "TotalRecordCount": len(artists)}
         if item_type == "Audio":
+            if "IsFavorite" in {f.strip() for f in (filters or "").split(",")}:
+                return self._get_starred_songs(
+                    parent_id=parent_id,
+                    limit=limit,
+                    start_index=start_index,
+                    sort_by=sort_by,
+                    sort_order=sort_order,
+                    genre_id=genre_ids,
+                )
             return self._get_songs(
                 parent_id=parent_id,
                 limit=limit,
@@ -985,6 +994,48 @@ class SubsonicProvider(MediaProvider):
                 return {"Items": fallback, "TotalRecordCount": len(fallback)}
         items = [self._adapt_song(s) for s in songs]
         return {"Items": items, "TotalRecordCount": len(items)}
+
+    def _starred_songs(self, folder_id: str = "") -> List[Dict[str, Any]]:
+        """Every song the user starred, in the server's order, optionally
+        from one library folder only. Raises if the request fails."""
+        params = {"musicFolderId": folder_id} if folder_id else {}
+        resp = self._request("getStarred2", params)
+        out: List[Dict[str, Any]] = []
+        for s in (resp.get("starred2") or {}).get("song") or []:
+            item = self._adapt_song(s)
+            # Every song in the getStarred2 payload is a favorite by
+            # construction; some servers omit the per-song `starred`
+            # timestamp in this response, so force the flag on so a
+            # downstream refine on is_favorite doesn't drop them.
+            item.setdefault("UserData", {})["IsFavorite"] = True
+            out.append(item)
+        return out
+
+    def _get_starred_songs(
+        self,
+        parent_id: str,
+        limit: int,
+        start_index: int,
+        sort_by: str,
+        sort_order: str,
+        genre_id: str,
+    ) -> Dict[str, Any]:
+        """The liked songs. The all-songs feed (search3) can't filter on the
+        star, so these come from getStarred2, which returns all of them at
+        once: sort and page them here."""
+        from jellytoast.library_selection import union_sort_key
+
+        try:
+            items = self._starred_songs(parent_id)
+        except Exception:
+            return {"Items": [], "TotalRecordCount": 0}
+        if genre_id:
+            items = [it for it in items if genre_id in it["Genres"]]
+        # Same order as Jellyfin's songs by title (jellyfin_api.get_items).
+        by = "Name,Album" if sort_by == "SortName" else sort_by
+        items.sort(key=union_sort_key(by), reverse=(sort_order == "Descending"))
+        page = items[start_index : start_index + limit]
+        return {"Items": page, "TotalRecordCount": len(items)}
 
     def _get_playlists(self) -> Dict[str, Any]:
         try:
@@ -1919,20 +1970,9 @@ class SubsonicProvider(MediaProvider):
             batches = []
             for fid in folders:
                 try:
-                    resp = self._request("getStarred2", _scoped({}, fid))
+                    batches.append(self._starred_songs(fid))
                 except Exception:
                     continue
-                songs = (resp.get("starred2") or {}).get("song") or []
-                adapted: List[Dict[str, Any]] = []
-                for s in songs:
-                    item = self._adapt_song(s)
-                    # Every song in the getStarred2 payload is a favorite by
-                    # construction; some servers omit the per-song `starred`
-                    # timestamp in this response, so force the flag on so a
-                    # downstream refine on is_favorite doesn't drop them.
-                    item.setdefault("UserData", {})["IsFavorite"] = True
-                    adapted.append(item)
-                batches.append(adapted)
             return self._merge_folder_results(batches or [[]])
 
         # The mappable check should have prevented us getting here.
