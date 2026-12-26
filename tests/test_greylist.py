@@ -41,7 +41,8 @@ def test_on_and_off(fresh_bus, isolated_settings):  # noqa: F811
     greylist.put("track", "A1", True, "One")  # nothing new
     greylist.put("artist", "x", True)  # not something it takes
     assert greylist.contains("track", "A1") and not greylist.contains("album", "A1")
-    assert isolated_settings.grey_list == {"track": {"A1": "One"}, "album": {}}
+    copy = isolated_settings.grey_list
+    assert (copy["track"], copy["album"]) == ({"A1": "One"}, {})
     greylist.put("track", "A1", False)
     assert not greylist.contains("track", "A1")
     assert len(told) == 2
@@ -50,7 +51,7 @@ def test_on_and_off(fresh_bus, isolated_settings):  # noqa: F811
 def test_a_broken_setting_is_an_empty_list(isolated_settings):
     for raw in ("{nope", "[]", '{"track": 3}'):
         isolated_settings._s.setValue("library/grey_list", raw)
-        assert isolated_settings.grey_list == {"track": {}, "album": {}}
+        assert not any(isolated_settings.grey_list.values())
 
 
 def test_songs_go_by_themselves_or_by_their_album(isolated_settings):

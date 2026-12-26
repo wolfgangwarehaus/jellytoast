@@ -196,6 +196,7 @@ def _start_core(app, core: dict) -> None:
     """Queue, mpv, cast, media controls and background services — the same
     objects the Widgets window builds."""
     from jellytoast.cast_manager import CastManager
+    from jellytoast.greylist_sync import GreyListSync
     from jellytoast.media_controls import MediaControlsService
     from jellytoast.player_backend import MpvController
     from jellytoast.player_state import PlayerBus
@@ -207,6 +208,7 @@ def _start_core(app, core: dict) -> None:
         _silence_play_reports()
     core["cast"] = CastManager()
     core["queue"] = QueueManager(app)
+    core["grey_list"] = GreyListSync(app)
     mpv = MpvController()
     mpv.set_cast_manager(core["cast"])
     core["mpv"] = mpv

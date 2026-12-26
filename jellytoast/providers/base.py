@@ -299,9 +299,9 @@ class MediaProvider(ABC):
         """Append tracks to a playlist. Raises on failure."""
         raise NotImplementedError
 
-    def create_playlist(self, name: str, item_ids: List[str]) -> str:
+    def create_playlist(self, name: str, item_ids: List[str], private: bool = False) -> str:
         """Create a playlist holding ``item_ids``; returns its id. Raises
-        on failure."""
+        on failure. ``private``: other users of the server don't see it."""
         raise NotImplementedError
 
     def remove_from_playlist(self, playlist_id: str, entries: List[tuple]) -> None:

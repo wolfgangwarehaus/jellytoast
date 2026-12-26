@@ -81,6 +81,7 @@ from jellytoast.cast_dispatcher import _CastDispatcherMixin
 from jellytoast.cast_manager import CastManager
 from jellytoast.design_tokens import RADIUS_WINDOW, rad
 from jellytoast.edge_resize import ResizeEdgeFilter
+from jellytoast.greylist_sync import GreyListSync
 from jellytoast.library_selection_controller import _LibrarySelectionMixin
 from jellytoast.media_controls import MediaControlsService
 from jellytoast.mini_player import FloatingMiniPlayer
@@ -579,6 +580,7 @@ class JellytoastWindow(_NavMixin, _SessionMixin, _CastDispatcherMixin, _ShuffleP
         # entirely and discovery fires when the cast menu opens.
         QTimer.singleShot(4000, self.cast_manager.discover_all_at_boot)
         self.queue_mgr = QueueManager(self)
+        self.grey_list_sync = GreyListSync(self)
 
         central = QWidget()
         central.setObjectName("jtCentral")

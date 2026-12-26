@@ -1211,7 +1211,8 @@ class SubsonicProvider(MediaProvider):
                 {"playlistId": playlist_id, "songIdToAdd": item_ids[i : i + self._PLAYLIST_BATCH]},
             )
 
-    def create_playlist(self, name: str, item_ids: List[str]) -> str:
+    def create_playlist(self, name: str, item_ids: List[str], private: bool = False) -> str:
+        # Always private: a Subsonic playlist is until someone makes it public.
         first = item_ids[: self._PLAYLIST_BATCH]
         resp = self._request("createPlaylist", {"name": name, "songId": first})
         pid = str((resp.get("playlist") or {}).get("id", ""))

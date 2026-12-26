@@ -1609,23 +1609,45 @@ class Settings:
         self._s.setValue("library/smart_playlists", json.dumps(cleaned))
 
     @property
-    def grey_list(self) -> dict:
-        """Songs and albums nothing picks by itself (see ``greylist``):
-        ``{"track": {id: name}, "album": {id: name}}``, both always there.
-        A broken value reads as an empty list."""
+    def grey_list_account(self) -> str:
+        """Whose grey list it is. Not by the server's address: that is another
+        one away from home."""
+        return f"{self.provider_kind}|{self.user_id}"
+
+    def _grey_lists(self) -> dict:
         try:
             raw = json.loads(self._s.value("library/grey_list", "", type=str) or "{}")
         except Exception:
-            raw = {}
+            return {}
+        return raw if isinstance(raw, dict) else {}
+
+    @property
+    def grey_list(self) -> dict:
+        """This account's songs and albums nothing picks by itself (see
+        ``greylist``): ``track`` and ``album`` as ``{id: name}``, ``of`` the
+        album of each song as far as it is known, ``total`` how many songs an
+        album has, ``todo`` the changes the server doesn't have yet as
+        ``[kind, id, on, name]``. A broken value reads as an empty list."""
+        raw = self._grey_lists().get(self.grey_list_account)
+        raw = raw if isinstance(raw, dict) else {}
         out: dict = {}
-        for kind in ("track", "album"):
-            ids = raw.get(kind) if isinstance(raw, dict) else None
-            out[kind] = {str(k): str(v or "") for k, v in ids.items()} if isinstance(ids, dict) else {}
+        for part, kind in (("track", str), ("album", str), ("of", str), ("total", int)):
+            found = raw.get(part)
+            found = found if isinstance(found, dict) else {}
+            out[part] = {str(k): v for k, v in found.items() if isinstance(v, kind)}
+        todo = raw.get("todo")
+        out["todo"] = [
+            op
+            for op in (todo if isinstance(todo, list) else [])
+            if isinstance(op, list) and len(op) == 4
+        ]
         return out
 
     @grey_list.setter
     def grey_list(self, v: dict) -> None:
-        self._s.setValue("library/grey_list", json.dumps(v))
+        lists = self._grey_lists()
+        lists[self.grey_list_account] = v
+        self._s.setValue("library/grey_list", json.dumps(lists))
 
     # ── Scrobbling (ListenBrainz + Last.fm) ────────────────────────────────
     # Tokens are AES-GCM encrypted at rest with the same machine-derived

@@ -392,8 +392,8 @@ class JellyfinProvider(MediaProvider):
     def add_to_playlist(self, playlist_id: str, item_ids: List[str]) -> None:
         self.api.add_to_playlist(playlist_id, item_ids)
 
-    def create_playlist(self, name: str, item_ids: List[str]) -> str:
-        return self.api.create_playlist(name, item_ids)
+    def create_playlist(self, name: str, item_ids: List[str], private: bool = False) -> str:
+        return self.api.create_playlist(name, item_ids, private)
 
     def remove_from_playlist(self, playlist_id: str, entries: List[tuple]) -> None:
         # Jellyfin removes by playlist entry id (unique per occurrence).

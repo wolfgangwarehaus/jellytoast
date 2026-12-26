@@ -742,7 +742,7 @@ class JellyfinAPI:
             "MediaTypes": "Audio",
             "Recursive": "true",
             "SortBy": "SortName",
-            "Fields": "ChildCount",
+            "Fields": "ChildCount,CanDelete",
         }
         return self._get("/Items", params).get("Items", [])
 
@@ -772,12 +772,11 @@ class JellyfinAPI:
     def delete_playlist(self, playlist_id: str) -> None:
         self._delete(f"/Items/{playlist_id}", "playlist", strict=True)
 
-    def create_playlist(self, name: str, item_ids: List[str]) -> str:
-        resp = self._post(
-            "/Playlists",
-            {"Name": name, "Ids": list(item_ids), "UserId": self.user_id, "MediaType": "Audio"},
-            strict=True,
-        )
+    def create_playlist(self, name: str, item_ids: List[str], private: bool = False) -> str:
+        body = {"Name": name, "Ids": list(item_ids), "UserId": self.user_id, "MediaType": "Audio"}
+        if private:  # else 10.9+ shows it to everyone on the server
+            body["IsPublic"] = False
+        resp = self._post("/Playlists", body, strict=True)
         pid = (resp or {}).get("Id", "")
         if not pid:
             raise RuntimeError("server returned no playlist id")

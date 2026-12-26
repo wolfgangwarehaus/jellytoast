@@ -5,13 +5,14 @@ Left out of: the library shuffle, any other shuffle, smart playlists and
 radio. Still there to browse, search and play: whoever picks one gets it, and
 so does an album or playlist played in its own order.
 
-No UI and no network in here. The list is this device's own
-(``Settings.grey_list``); ``PlayerBus.grey_list_changed`` says it changed.
+No UI and no network in here. This is the device's copy of the list
+(``Settings.grey_list``, one per account); ``greylist_sync`` keeps it in step
+with the server's. ``PlayerBus.grey_list_changed`` says it changed.
 """
 
 from __future__ import annotations
 
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 KINDS = ("track", "album")
 
@@ -25,8 +26,8 @@ def contains(kind: str, item_id: str) -> bool:
 
 
 def put(kind: str, item_id: str, on: bool, name: str = "") -> None:
-    """Add a song / album, or take it off. ``name`` is only kept so the list
-    can be read by a person."""
+    """Add a song / album, or take it off: here at once, on the server with
+    the next sync. ``name`` is only kept so a person can read the list."""
     from jellytoast.player_state import PlayerBus
     from jellytoast.settings import get_settings
 
@@ -34,12 +35,62 @@ def put(kind: str, item_id: str, on: bool, name: str = "") -> None:
         return
     settings = get_settings()
     lists = settings.grey_list
-    if on:
-        lists[kind][item_id] = name
-    else:
-        del lists[kind][item_id]
+    _change(lists, kind, item_id, on, name)
+    todo = [op for op in lists["todo"] if op[:2] != [kind, item_id]]
+    lists["todo"] = todo + [[kind, item_id, on, name]]
     settings.grey_list = lists
     PlayerBus.get().grey_list_changed.emit()
+
+
+def _change(lists: Dict[str, Any], kind: str, item_id: str, on: bool, name: str) -> None:
+    if on:
+        lists[kind][item_id] = name
+        return
+    lists[kind].pop(item_id, None)
+    if kind == "track":  # its album isn't on the list as a whole any more
+        lists["album"].pop(lists["of"].pop(item_id, ""), None)
+    else:
+        for song in [s for s, album in lists["of"].items() if album == item_id]:
+            lists["track"].pop(song, None)
+            del lists["of"][song]
+
+
+# ── for greylist_sync ──
+
+
+def waiting() -> bool:
+    """Whether the server doesn't have every change made here yet."""
+    from jellytoast.settings import get_settings
+
+    return bool(get_settings().grey_list["todo"])
+
+
+def snapshot() -> Tuple[str, Dict[str, Any]]:
+    """Whose list this is, and the list."""
+    from jellytoast.settings import get_settings
+
+    settings = get_settings()
+    return settings.grey_list_account, settings.grey_list
+
+
+def take_over(account: str, fresh: Dict[str, Any], done: List[list]) -> None:
+    """``fresh`` is the server's list, with the changes ``done`` in it. What
+    was changed here in the meantime still goes on top."""
+    from jellytoast.player_state import PlayerBus
+    from jellytoast.settings import get_settings
+
+    settings = get_settings()
+    if settings.grey_list_account != account:
+        return  # signed in as someone else by now
+    old = settings.grey_list
+    new = {**fresh, "todo": [op for op in old["todo"] if op not in done]}
+    for op in new["todo"]:
+        _change(new, *op)
+    if new == old:
+        return
+    settings.grey_list = new
+    if any(set(new[kind]) != set(old[kind]) for kind in KINDS):
+        PlayerBus.get().grey_list_changed.emit()
 
 
 def matcher(picked_album: str = "") -> Optional[Callable[[Song], bool]]:
@@ -52,7 +103,10 @@ def matcher(picked_album: str = "") -> Optional[Callable[[Song], bool]]:
 
     lists = get_settings().grey_list
     tracks = set(lists["track"])
-    albums = set(lists["album"]) - {picked_album}
+    albums = set(lists["album"])
+    if picked_album in albums:
+        albums.remove(picked_album)
+        tracks -= {song for song, album in lists["of"].items() if album == picked_album}
     if not tracks and not albums:
         return None
     return lambda song: song.get("Id") in tracks or song.get("AlbumId") in albums
