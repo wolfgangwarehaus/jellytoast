@@ -20,6 +20,7 @@ import hashlib
 import logging
 import re
 import secrets
+import threading
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlencode
 
@@ -34,6 +35,9 @@ logger = logging.getLogger(__name__)
 
 CLIENT_NAME = "jellytoast"
 PROTOCOL_VERSION = "1.16.1"
+
+# Each thread's last failed request, for take_request_error().
+_failed = threading.local()
 
 
 def _year_bounds(op: str, value: Any) -> tuple:
@@ -349,6 +353,22 @@ class SubsonicProvider(MediaProvider):
         return f"{url}/rest/{path}?{_build_query(full)}"
 
     def _request(
+        self, path: str, params: Optional[dict] = None, server_url: Optional[str] = None
+    ) -> dict:
+        """``_get_json``, and note a failure: most browse calls below answer
+        one with an empty list (see ``take_request_error``)."""
+        try:
+            return self._get_json(path, params, server_url)
+        except Exception as e:
+            _failed.last = e
+            raise
+
+    def take_request_error(self) -> Optional[Exception]:
+        error = getattr(_failed, "last", None)
+        _failed.last = None
+        return error
+
+    def _get_json(
         self, path: str, params: Optional[dict] = None, server_url: Optional[str] = None
     ) -> dict:
         """GET a Subsonic JSON endpoint, returning the inner

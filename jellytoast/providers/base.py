@@ -220,6 +220,14 @@ class MediaProvider(ABC):
     # jellytoast-internal schema. Until then the views read these as
     # they always have, and JellyfinProvider just delegates.
 
+    def take_request_error(self) -> Optional[Exception]:
+        """What went wrong behind an empty answer, or None if the answer is
+        really empty. Jellyfin's calls raise; most of Subsonic's return an
+        empty list when the request fails. For a caller that has to tell the
+        two apart: ask on the same thread, right after the call. Asking also
+        forgets the error, so ask once before the call to start clean."""
+        return None
+
     @abstractmethod
     def get_libraries(self) -> List[Dict[str, Any]]: ...
 
