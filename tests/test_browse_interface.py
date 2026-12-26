@@ -787,6 +787,69 @@ def test_nothing_to_like(screen, library, station):
     assert not [call for call in library.calls if call[0] == "toggle_favorite"]
 
 
+# ── GreyListed ──────────────────────────────────────────────────────────────
+
+
+def _greys(screen):
+    screen.settle()
+    said = [h[1]["GreyListed"] for h in screen.heard if "GreyListed" in str(h[1:])]
+    screen.heard.clear()
+    return said
+
+
+def test_grey_list_the_song_that_plays(screen, isolated_settings):
+    from jellytoast import greylist
+
+    _play(screen, "album:al3", 1, False)
+    assert screen.interface.GreyListed is False
+    screen.heard.clear()
+
+    screen.interface.GreyListed = True
+    assert (_greys(screen), screen.interface.GreyListed) == ([True], True)
+    assert greylist.contains("track", "al3-t2")
+    assert isolated_settings.grey_list["track"]["al3-t2"] == get_now_playing().title != ""
+    assert get_now_playing().item_id == "al3-t2"  # it plays on
+
+    PlayerBus.get().next_track.emit()
+    assert (_greys(screen), screen.interface.GreyListed) == ([False], False)
+    PlayerBus.get().prev_track.emit()
+    assert (_greys(screen), screen.interface.GreyListed) == ([True], True)
+
+    screen.heard.clear()
+    screen.interface.GreyListed = True  # as it is already: an answer all the same
+    assert _greys(screen) == [True]
+    screen.interface.GreyListed = False
+    assert _greys(screen) == [False]
+    assert not greylist.contains("track", "al3-t2")
+
+
+def test_grey_listed_in_the_app_shows_on_the_screen(screen, isolated_settings):
+    from jellytoast import greylist
+
+    _play(screen, "album:al3", 0, False)
+    screen.heard.clear()
+    greylist.put("track", "al3-t1", True)
+    assert _greys(screen) == [True]
+    greylist.put("track", "al9-t1", True)  # another song
+    assert _greys(screen) == []
+
+
+@pytest.mark.parametrize("station", [False, True])
+def test_nothing_to_grey_list(screen, isolated_settings, station):
+    if station:
+        raw = {"Id": "r1", "Name": "KEXP", "Type": "Audio", "streamUrl": "http://x/"}
+        PlayerBus.get().queue_play_now.emit([raw], 0, None)
+        screen.settle()
+        screen.heard.clear()
+    screen.interface.GreyListed = True
+    screen.settle()
+    assert sorted(screen.heard) == [
+        ("Failed", "No song is playing."),
+        ("PropertiesChanged", {"GreyListed": False}),
+    ]
+    assert not isolated_settings.grey_list["track"]
+
+
 # ── Cover ───────────────────────────────────────────────────────────────────
 
 
@@ -986,6 +1049,9 @@ def test_over_a_real_bus(qapp, library, player, private_bus, monkeypatch):
         assert await browse.get_favourite() is False
         await browse.set_favourite(True)
         while not await browse.get_favourite():
+            await asyncio.sleep(0.01)
+        await browse.set_grey_listed(True)
+        while not await browse.get_grey_listed():
             await asyncio.sleep(0.01)
         assert await browse.call_cover("nope/nope", 100) == ""
         assert await browse.call_browse("nonsense", 0, 0) == ["", [], False]

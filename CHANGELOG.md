@@ -13,8 +13,8 @@ developer-facing history lives in [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
      sentence in --detail mode). -->
 
 - **Your music on a car's screen.** On Linux, an app that drives one can browse
-  your library, play from it, show the queue and like the song. "Shuffle all"
-  is right at the top.
+  your library, play from it, show the queue, and like or grey-list the song.
+  "Shuffle all" is right at the top.
 - **A grey list.** Long-press or right-click a song or album and pick "Add to
   grey list". It stays in your library, but shuffles, smart playlists and radio
   skip it. Pick it yourself and it plays as always.
