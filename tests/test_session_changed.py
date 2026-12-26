@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from jellytoast import providers
+from jellytoast import providers, queue_manager
 from jellytoast.player_state import PlayerBus
 
 
@@ -83,3 +83,21 @@ def test_the_desktop_window_says_so(heard, monkeypatch):
     )
     _SessionMixin._on_sign_out_requested(window)
     assert heard.got == [True, False]
+
+
+def test_the_phones_player_asks_the_new_server(qapp, isolated_settings, monkeypatch):
+    """Signed out the app has a Jellyfin provider. After a first sign-in to
+    Navidrome the queue still built its stream addresses with that one."""
+    from jellytoast import quick
+
+    monkeypatch.setattr(PlayerBus, "_instance", None)
+    monkeypatch.setattr(providers, "_PROVIDER", None)
+    core = {"queue": queue_manager.QueueManager(), "mpv": SimpleNamespace(api=None)}
+    quick._follow_session(core)
+    assert core["queue"].api.kind == "jellyfin"
+
+    isolated_settings.provider_kind = "subsonic"
+    providers.reset_provider()
+    PlayerBus.get().session_changed.emit()
+    assert core["queue"].api.kind == "subsonic"
+    assert core["mpv"].api is core["queue"].api is providers.get_provider()
