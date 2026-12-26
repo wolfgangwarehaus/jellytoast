@@ -14,6 +14,9 @@ developer-facing history lives in [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
 
 - **Your music on a car's screen.** On Linux, an app that drives one can browse
   your library, play from it, show the queue and like the song.
+- **A grey list.** Long-press or right-click a song or album and pick "Add to
+  grey list". It stays in your library, but shuffles, smart playlists and radio
+  skip it. Pick it yourself and it plays as always.
 
 ## [0.3.0] — 2026-12-24
 

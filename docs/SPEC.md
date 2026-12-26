@@ -47,6 +47,7 @@ Credentials are dual-stored: OS keyring (KDE Wallet / GNOME Keyring / SecretServ
 - **Repeat modes:** Off / All / One.
 - **Operations:** Play now (replaces), Add next (insert after current), Add to end, Move (drag-reorder), Remove at index, Clear, Jump to index, Next, Previous (restarts current track if >3s elapsed, otherwise goes back).
 - **Persistence:** Full queue (context + original items + play_order + current_index) saved to `queue.json` atomically; v1 legacy schema (flat list + index) read transparently.
+- **Grey list:** songs and albums (`library/grey_list`, this device's own) that shuffles, smart playlists and radio leave out (`jellytoast/greylist.py`). They stay in the queue's `original_items`; an album or playlist played in order still has them, and picking one plays it.
 - **Shuffle library:** "Shuffle library" pulls a random pool from the current library, queue size capped by `ui/shuffle_queue_size` (default 100, clamped 10–1000). Pre-warmed on launch for an instant first click.
 
 ---

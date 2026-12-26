@@ -871,6 +871,9 @@ class SongsView(QWidget):
             playlist_actions.add_playlist_submenu(
                 menu, lambda sid=item["Id"]: [sid], host=self
             )
+            from jellytoast.greylist_menu import add_grey_list_action
+
+            add_grey_list_action(menu, "track", item["Id"], item.get("Name") or "", host=self)
 
         # Start-radio — seeds an INSTANT_MIX queue with this track; the
         # RadioFeeder auto-extends with similar tracks near the tail.

@@ -28,7 +28,10 @@ Rectangle {
     function toggleSurface(s) { surface = surface === s ? "cover" : s }
     // The terminal layout (a separate file) reaches the sheets through these.
     function openSleep() { sleepSheet.open() }
-    function openMore() { npSheet.open() }
+    function openMore() {
+        npSheet.greyListed = actions.greyListed("track", player.itemId)
+        npSheet.open()
+    }
 
     // The phone: the song's own actions, in the bar under it.
     readonly property var barActions: [
@@ -153,7 +156,7 @@ Rectangle {
                 objectName: "npMore"
                 iconName: "more_vert"
                 enabled: player.hasTrack
-                onClicked: npSheet.open()
+                onClicked: np.openMore()
             }
         }
 
@@ -523,6 +526,7 @@ Rectangle {
     Sheet {
         id: npSheet
         objectName: "npSheet"
+        property bool greyListed: false  // the playing song, as the sheet opens
         Row {
             width: parent.width
             height: theme.terminal ? 76 : 64
@@ -595,6 +599,16 @@ Rectangle {
                 npSheet.close()
                 addToPlaylistSheet.show({ kind: "track", id: player.itemId, name: player.title,
                                           artist: player.artist, cover: player.cover })
+            }
+        }
+        SheetRow {
+            objectName: "npGreyList"
+            iconName: "blocked"
+            text: npSheet.greyListed ? qsTr("Remove from grey list") : qsTr("Add to grey list")
+            visible: player.itemId !== "" && !player.live
+            onClicked: {
+                npSheet.close()
+                actions.setGreyListed("track", player.itemId, player.title, !npSheet.greyListed)
             }
         }
         SheetRow {

@@ -1608,6 +1608,25 @@ class Settings:
                 )
         self._s.setValue("library/smart_playlists", json.dumps(cleaned))
 
+    @property
+    def grey_list(self) -> dict:
+        """Songs and albums nothing picks by itself (see ``greylist``):
+        ``{"track": {id: name}, "album": {id: name}}``, both always there.
+        A broken value reads as an empty list."""
+        try:
+            raw = json.loads(self._s.value("library/grey_list", "", type=str) or "{}")
+        except Exception:
+            raw = {}
+        out: dict = {}
+        for kind in ("track", "album"):
+            ids = raw.get(kind) if isinstance(raw, dict) else None
+            out[kind] = {str(k): str(v or "") for k, v in ids.items()} if isinstance(ids, dict) else {}
+        return out
+
+    @grey_list.setter
+    def grey_list(self, v: dict) -> None:
+        self._s.setValue("library/grey_list", json.dumps(v))
+
     # ── Scrobbling (ListenBrainz + Last.fm) ────────────────────────────────
     # Tokens are AES-GCM encrypted at rest with the same machine-derived
     # key the Jellyfin/Subsonic access token uses (see _encrypt_token).

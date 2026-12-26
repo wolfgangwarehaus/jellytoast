@@ -19,6 +19,7 @@ GLYPHS: dict[str, str] = {
     "check": "ok", "check_filled": "ok", "chevron_down": "v",
     "view_tall": "^", "view_flat": "v",
     "info": "?", "eyedropper": "*", "lock": "#", "refresh": "re", "user": "@", "music_note": "~",
+    "blocked": "no",
 }
 
 
@@ -46,7 +47,7 @@ NERD: dict[str, str] = {
     "shuffle": "\U000f049d", "repeat": "\U000f0456", "repeat_one": "\U000f0458",
     "cast": "\U000f0118", "cast_on": "\U000f0119", "airplay": "\U000f001f", "speaker": "\U000f04c3",
     "speaker_group": "\U000f0d38", "tv": "\U000f0502", "phone": "\ueadb", "moon": "\U000f0594",
-    "download": "\U000f0b8f", "downloaded": "\ueab2",
+    "download": "\U000f0b8f", "downloaded": "\ueab2", "blocked": "\ueabd",
     # places (the sidebar) and the covers' placeholders
     "home": "\U000f06a1", "album": "\U000f0025", "user": "\U000f0ce9", "playlist": "\U000f0cb9",
     "music_note": "\U000f0f74", "genre": "\U000f04fc", "radio": "\U000f0439", "art": "\U000f0025",

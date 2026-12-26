@@ -1793,7 +1793,8 @@ class SubsonicProvider(MediaProvider):
             multi-rule match=any (OR)  — broad fetch + Python OR
 
         ``limit`` truncates after sort. ``sort`` / ``sort_desc`` apply
-        in the Python refine layer over the adapted items.
+        in the Python refine layer over the adapted items. Grey-listed
+        songs are out before either (``greylist``).
         """
         from jellytoast.providers.smart_rule_schema import validate_rules
 
@@ -1828,6 +1829,7 @@ class SubsonicProvider(MediaProvider):
         """AND semantics. Pick the most selective server-mappable rule
         (first wins — rule order is the user's selectivity hint), fetch
         the candidates, then refine on the remaining rules in Python."""
+        from jellytoast import greylist
         from jellytoast.providers.smart_rule_eval import refine_items
 
         if mappable:
@@ -1841,7 +1843,7 @@ class SubsonicProvider(MediaProvider):
 
         refine_rules = dict(rules)
         refine_rules["rules"] = remaining
-        return refine_items(candidates, refine_rules)
+        return refine_items(greylist.without(candidates), refine_rules)
 
     def _evaluate_any(
         self,
@@ -1853,6 +1855,7 @@ class SubsonicProvider(MediaProvider):
         """OR semantics. Each mappable rule contributes its server-
         fetched matches; non-mappable rules drive a broad fetch and a
         per-rule Python filter. Deduped union, sorted + limited."""
+        from jellytoast import greylist
         from jellytoast.providers.smart_rule_eval import (
             matches_rule,
             sort_items,
@@ -1879,7 +1882,7 @@ class SubsonicProvider(MediaProvider):
                     _accept(item)
 
         merged = sort_items(
-            merged,
+            greylist.without(merged),
             rules.get("sort"),
             bool(rules.get("sort_desc", False)),
         )

@@ -790,6 +790,7 @@ class _NavMixin:
         the API call that returns the track list."""
         if not item_id:
             return
+        from jellytoast import greylist
         from jellytoast.async_io import run_async
         from jellytoast.player_state import PlayerBus
 
@@ -804,7 +805,8 @@ class _NavMixin:
                 source_id=item_id,
                 source_label=meta.get("Name", ""),
             )
-            PlayerBus.get().queue_play_now.emit(list(tracks), 0, ctx)
+            start = greylist.first_song(tracks, item_id)
+            PlayerBus.get().queue_play_now.emit(list(tracks), start, ctx)
 
         run_async(fetch_fn, item_id, on_result=_on_tracks)
 

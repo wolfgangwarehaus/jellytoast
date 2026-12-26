@@ -22,7 +22,7 @@ from PySide6.QtWidgets import QMenu
 
 
 @pytest.fixture
-def captured_menu(monkeypatch):
+def captured_menu(monkeypatch, isolated_settings):
     """Patch ``opaque_menu`` (the one menu factory every view uses) to
     return a QMenu subclass whose ``exec`` records the non-separator
     action labels and chooses nothing.
@@ -123,6 +123,7 @@ def test_album_menu_offers_radio_smart_playlist_download(
     assert captured_menu["labels"] == [
         "Play",
         "Favorite",
+        "Add to grey list",
         "Start album radio",
         "Create smart playlist: More like Homogenic",
         "Download",
@@ -183,6 +184,7 @@ def test_song_menu_offers_queue_radio_and_smart_playlist(
     assert captured_menu["labels"] == [
         "Play next",
         "Add to queue",
+        "Add to grey list",
         "Start radio from this song",
         "Create smart playlist: More like Joga",
     ]
@@ -207,6 +209,7 @@ def test_song_menu_without_name_drops_smart_playlist(
     assert captured_menu["labels"] == [
         "Play next",
         "Add to queue",
+        "Add to grey list",
         "Start radio from this song",
     ]
 
@@ -230,6 +233,7 @@ def test_rail_tile_menu_matches_the_grid(qapp, captured_menu, _no_downloads, mon
     assert captured_menu["labels"] == [
         "Play",
         "Favorite",
+        "Add to grey list",
         "Start album radio",
         "Create smart playlist: More like Homogenic",
         "Download",
@@ -249,6 +253,7 @@ def test_artist_page_album_menu(qapp, captured_menu, _no_downloads, monkeypatch,
         assert captured_menu["labels"] == [
             "Play",
             "Favorite",
+            "Add to grey list",
             "Start album radio",
             "Create smart playlist: More like Post",
             "Download",

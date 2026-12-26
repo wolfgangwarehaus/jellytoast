@@ -48,7 +48,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from jellytoast import disk_cache
+from jellytoast import disk_cache, greylist
 from jellytoast import kit as _kit
 from jellytoast import look as _look_mod
 from jellytoast.async_io import run_async
@@ -1793,6 +1793,9 @@ class NowPlayingPage(_PhonePlayerMixin, _LeftPaneMixin, _LyricsMixin, QWidget):
                 if (it.get("Id") or "").lower() == target_id:
                     self.bus.track_jumped.emit(play_idx)
                     return
+            # Grey-listed, so this shuffle left it out. Picked now: play it,
+            # and the shuffle goes on from there.
+            self.bus.queue_play_now.emit(orig, displayed_index, self.queue_mgr.context)
         else:
             self.bus.track_jumped.emit(displayed_index)
 
@@ -1826,8 +1829,12 @@ class NowPlayingPage(_PhonePlayerMixin, _LeftPaneMixin, _LyricsMixin, QWidget):
             playlist_actions.add_playlist_submenu(
                 menu, lambda sid=item["Id"]: [sid], host=self
             )
+            from jellytoast.greylist_menu import add_grey_list_action
+
+            add_grey_list_action(menu, "track", item["Id"], item.get("Name") or "", host=self)
         remove_act = None
-        if not self._preview_id:
+        # (Not on a song the shuffle left out: it's shown, but not in line.)
+        if not self._preview_id and any(it.get("Id") == item.get("Id") for it in self.queue_mgr.queue):
             menu.addSeparator()
             remove_act = menu.addAction(self.tr("Remove from queue"))
         chosen = menu.exec(global_pos)
@@ -2044,7 +2051,7 @@ class NowPlayingPage(_PhonePlayerMixin, _LeftPaneMixin, _LyricsMixin, QWidget):
         self._preview_tracks = []
         self._update_cta_visibility()
         self.preview_changed.emit(False)
-        self.bus.queue_play_now.emit(tracks, 0, ctx)
+        self.bus.queue_play_now.emit(tracks, greylist.first_song(tracks, ctx.source_id), ctx)
 
     def _on_favorite_cta(self):
         # Favorite the current source item (album/playlist), not the

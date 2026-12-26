@@ -131,6 +131,13 @@ _SVG = {
         'stroke="currentColor" stroke-width="2" fill="currentColor" '
         'stroke-linecap="round" stroke-linejoin="round"/></svg>'
     ),
+    # Left out of shuffles (the grey list): a circle with a slash.
+    "blocked": (
+        '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">'
+        '<path d="M12 3 a9 9 0 1 0 0.01 0 Z M5.7 5.7 L18.3 18.3" '
+        'stroke="currentColor" stroke-width="2" fill="none" '
+        'stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    ),
     # ── Transport ─────────────────────────────────────────────────────
     "play": (
         '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">'

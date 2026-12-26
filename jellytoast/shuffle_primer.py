@@ -16,6 +16,7 @@ must patch ``shuffle_primer.run_async``.
 
 import logging
 
+from jellytoast import greylist
 from jellytoast.async_io import run_async
 from jellytoast.player_state import QueueContext, QueueKind
 from jellytoast.settings import get_settings
@@ -38,9 +39,10 @@ class _ShufflePrimerMixin:
 
         # Fast path: a pre-fetched random queue is sitting in the cache.
         # Emit it immediately, then refill the cache in the background.
-        if self._random_queue_cache:
-            items = self._random_queue_cache
-            self._random_queue_cache = []
+        # (Filtered again: the grey list may have grown since.)
+        items = greylist.without(self._random_queue_cache)
+        self._random_queue_cache = []
+        if items:
             self._install_shuffle_queue(items, "library shuffle (cached)")
             self._prime_random_queue_async()
             self._shuffle_in_flight = False
@@ -57,9 +59,9 @@ class _ShufflePrimerMixin:
         # a drag-reorder since _populate_rows rebuilds every row.
         shuffle_n = get_settings().shuffle_queue_size
         run_async(
-            self.provider.get_random_audio_items,
-            lib_id,
-            limit=shuffle_n,
+            greylist.random_songs,
+            lambda n: self.provider.get_random_audio_items(lib_id, limit=n),
+            shuffle_n,
             on_result=self._on_library_shuffle_loaded,
             on_error=self._on_library_shuffle_error,
         )
@@ -107,9 +109,9 @@ class _ShufflePrimerMixin:
             return
         shuffle_n = get_settings().shuffle_queue_size
         run_async(
-            self.provider.get_random_audio_items,
-            lib_id,
-            limit=shuffle_n,
+            greylist.random_songs,
+            lambda n: self.provider.get_random_audio_items(lib_id, limit=n),
+            shuffle_n,
             on_result=self._on_prime_random_queue_loaded,
             on_error=lambda e: logger.warning(
                 "prime random queue failed: %s", e
