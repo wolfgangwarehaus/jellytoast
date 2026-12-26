@@ -2390,7 +2390,7 @@ def main():
         # off so _cleanup's `if mpris is not None` guard skips it).
         if settings.media_integration_enabled:
             mpris = MediaControlsService()
-            mpris.start(win)
+            mpris.start(win, win.queue_mgr)
 
         # Keep the machine awake while audio actually plays (released on
         # pause / stop / end). Real backend on Windows (SetThreadExecution

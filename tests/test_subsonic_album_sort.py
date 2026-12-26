@@ -81,6 +81,32 @@ class TestFilterWinsOverSort:
         _albums(prov, sort_by="AlbumArtist", filters="IsPlayed")
         assert fake.last_type == "frequent"
 
+    def test_recently_played_asks_for_recent(self, provider):
+        """The "Recently played" rails (both UIs) sort played albums by
+        DatePlayed. The filter alone picked "frequent", so on Navidrome
+        they showed the most played albums."""
+        prov, fake = provider
+        _albums(
+            prov, sort_by="DatePlayed,SortName", sort_order="Descending", filters="IsPlayed"
+        )
+        assert fake.last_type == "recent"
+
+    def test_recently_played_albums(self, provider):
+        # Subsonic keeps the date per album: the shared default is enough.
+        prov, fake = provider
+        fake._albums = [{"id": "a1", "name": "One"}]
+        assert [a["Id"] for a in prov.get_recently_played_albums("lib", 20, 40)] == ["a1"]
+        endpoint, params = fake.calls[-1]
+        assert endpoint == "getAlbumList2"
+        assert params == {"type": "recent", "size": 20, "offset": 40, "musicFolderId": "lib"}
+
+    def test_frequently_played_still_asks_for_frequent(self, provider):
+        prov, fake = provider
+        _albums(
+            prov, sort_by="PlayCount,SortName", sort_order="Descending", filters="IsPlayed"
+        )
+        assert fake.last_type == "frequent"
+
     def test_no_filter_honors_sort_unchanged(self, provider):
         # Without a content filter, the sort key still maps as before.
         prov, fake = provider

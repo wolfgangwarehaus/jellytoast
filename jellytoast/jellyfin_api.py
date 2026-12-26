@@ -621,6 +621,35 @@ class JellyfinAPI:
             params["Years"] = years
         return self._get("/Items", params, timeout=timeout)
 
+    def get_recently_played_albums(
+        self, parent_id: str = "", limit: int = 100, start_index: int = 0
+    ) -> List[Dict]:
+        """The albums of the songs played last. Jellyfin notes a play on the
+        song only. An album has no last-played date to sort by, and counts as
+        played once every song in it is (12.0; before that, never), so asking
+        for the played albums finds few or none."""
+        songs = self.get_items(
+            parent_id, "Audio", 300, 0, "DatePlayed", "Descending", True, filters="IsPlayed"
+        ).get("Items", [])
+        albums: "OrderedDict[str, Dict]" = OrderedDict()
+        for song in songs:
+            album_id = song.get("AlbumId")
+            if not album_id or album_id in albums:
+                continue
+            tag = song.get("AlbumPrimaryImageTag")
+            albums[album_id] = {
+                "Id": album_id,
+                "Name": song.get("Album") or "",
+                "Type": "MusicAlbum",
+                "AlbumArtist": song.get("AlbumArtist") or "",
+                "AlbumArtists": song.get("AlbumArtists") or [],
+                "ImageTags": {"Primary": tag} if tag else {},
+                "UserData": {
+                    "LastPlayedDate": (song.get("UserData") or {}).get("LastPlayedDate")
+                },
+            }
+        return list(albums.values())[start_index : start_index + limit]
+
     def search(self, term: str, limit: int = 50, item_types: str = "") -> List[Dict]:
         # `item_types` is the comma-separated IncludeItemTypes; default
         # stays inside the music scope so an accidental no-arg call can't

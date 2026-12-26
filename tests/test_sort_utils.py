@@ -10,6 +10,7 @@ from __future__ import annotations
 from jellytoast.sort_utils import (
     article_stripped_key,
     first_letter,
+    sort_artist_albums,
     strip_leading_article,
 )
 
@@ -106,3 +107,35 @@ class TestFirstLetter:
         # groups those under a "#" bucket itself; this just passes the
         # raw first char through.
         assert first_letter("65daysofstatic") == "6"
+
+
+class TestSortArtistAlbums:
+    ALBUMS = [
+        {"Name": "Beta", "ProductionYear": 2001},
+        {"Name": "The Alpha", "ProductionYear": 2001},
+        {"Name": "Gamma", "ProductionYear": 1994},
+        {"Name": "Delta"},  # no year: before every other
+    ]
+
+    def _names(self, **how):
+        return [a["Name"] for a in sort_artist_albums(self.ALBUMS, **how)]
+
+    def test_by_year_then_name(self):
+        assert self._names(by_name=False, descending=False) == [
+            "Delta",
+            "Gamma",
+            "The Alpha",
+            "Beta",
+        ]
+        # Newest first keeps same-year albums in name order.
+        assert self._names(by_name=False, descending=True) == [
+            "The Alpha",
+            "Beta",
+            "Gamma",
+            "Delta",
+        ]
+
+    def test_by_name(self):
+        up = self._names(by_name=True, descending=False)
+        assert up == ["The Alpha", "Beta", "Delta", "Gamma"]
+        assert self._names(by_name=True, descending=True) == up[::-1]

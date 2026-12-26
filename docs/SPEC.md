@@ -231,6 +231,7 @@ Queue is persisted separately as `queue.json` (v2 schema with v1 legacy read).
 **Working today (Linux):**
 - Linux (CachyOS / KDE Plasma / Wayland is the primary dev target; X11 also supported).
 - MPRIS2 (`org.mpris.MediaPlayer2.jellytoast`) — picked up by KDE Plasma media widget, GNOME Shell, playerctl, waybar.
+- Next to it, on the same bus name, the library for a screen of another program, such as a car's: browse, play, queue, covers and the heart (`io.github.wolfgangwarehaus.jellytoast.Browse1`, described in `media_controls/_browse.py`).
 - System tray (Now-playing label + play / prev / next / stop / show mini / open / quit).
 - Launch at login via the XDG **Background portal**
   (`org.freedesktop.portal.Background`, works inside the flatpak sandbox with no

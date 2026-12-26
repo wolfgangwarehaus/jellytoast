@@ -220,6 +220,14 @@ class MediaProvider(ABC):
     # jellytoast-internal schema. Until then the views read these as
     # they always have, and JellyfinProvider just delegates.
 
+    def take_request_error(self) -> Optional[Exception]:
+        """What went wrong behind an empty answer, or None if the answer is
+        really empty. Jellyfin's calls raise; most of Subsonic's return an
+        empty list when the request fails. For a caller that has to tell the
+        two apart: ask on the same thread, right after the call. Asking also
+        forgets the error, so ask once before the call to start clean."""
+        return None
+
     @abstractmethod
     def get_libraries(self) -> List[Dict[str, Any]]: ...
 
@@ -238,6 +246,23 @@ class MediaProvider(ABC):
         years: str = "",
         timeout: int = 15,
     ) -> Dict[str, Any]: ...
+
+    def get_recently_played_albums(
+        self, parent_id: str = "", limit: int = 100, start_index: int = 0
+    ) -> List[Dict[str, Any]]:
+        """Albums by when they were last listened to, newest first. A server
+        that doesn't note that for an album needs its own way."""
+        resp = self.get_items(
+            parent_id,
+            "MusicAlbum",
+            limit,
+            start_index,
+            "DatePlayed,SortName",
+            "Descending",
+            True,
+            filters="IsPlayed",
+        )
+        return (resp or {}).get("Items") or []
 
     @abstractmethod
     def get_item(self, item_id: str) -> Dict[str, Any]: ...

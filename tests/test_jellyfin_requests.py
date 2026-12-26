@@ -347,6 +347,54 @@ class TestRequestBuilders:
         for opt in ("ParentId", "IncludeItemTypes", "GenreIds", "Filters", "Years"):
             assert opt not in params
 
+    def test_recently_played_albums_come_from_the_songs(self):
+        """Jellyfin notes a play on the song, not on its album."""
+
+        def song(n, album, **extra):
+            return {
+                "Id": f"s{n}",
+                "Type": "Audio",
+                "AlbumId": album,
+                "Album": f"Album {album}",
+                "AlbumArtist": "Someone",
+                "UserData": {"LastPlayedDate": f"2026-01-0{9 - n}T00:00:00Z"},
+                **extra,
+            }
+
+        api = _api()
+        api._get = MagicMock(
+            return_value={
+                "Items": [
+                    song(1, "b", AlbumPrimaryImageTag="tag"),
+                    song(2, "b"),
+                    {"Id": "loose", "Type": "Audio"},
+                    song(3, "a"),
+                    song(4, "b"),
+                    song(5, "c"),
+                ]
+            }
+        )
+        albums = api.get_recently_played_albums("lib")
+        params = api._get.call_args.args[1]
+        assert params["ParentId"] == "lib"
+        assert params["IncludeItemTypes"] == "Audio"
+        assert params["Filters"] == "IsPlayed"
+        assert (params["SortBy"], params["SortOrder"]) == ("DatePlayed", "Descending")
+        assert [a["Id"] for a in albums] == ["b", "a", "c"]
+        assert {a["Type"] for a in albums} == {"MusicAlbum"}
+        assert albums[0] == {
+            "Id": "b",
+            "Name": "Album b",
+            "Type": "MusicAlbum",
+            "AlbumArtist": "Someone",
+            "AlbumArtists": [],
+            "ImageTags": {"Primary": "tag"},
+            "UserData": {"LastPlayedDate": "2026-01-08T00:00:00Z"},
+        }
+        assert albums[1]["ImageTags"] == {}
+        # Paged like the rest.
+        assert [a["Id"] for a in api.get_recently_played_albums("lib", 2, 1)] == ["a", "c"]
+
     def test_get_artists(self):
         api = _api()
         api._get = MagicMock(return_value={"Items": []})

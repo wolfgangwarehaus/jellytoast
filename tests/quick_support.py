@@ -13,6 +13,8 @@ from typing import Any, Dict, List
 
 import pytest
 
+from jellytoast.providers.base import MediaProvider
+
 N_ALBUMS = 150
 TRACKS_PER_ALBUM = 6
 ARTISTS = ["Air", "Björk", "Boards of Canada", "Caribou", "Daft Punk", "Four Tet"]
@@ -194,6 +196,11 @@ class FakeProvider:
     def get_artist_albums(self, artist_id):
         self.calls.append(("get_artist_albums", artist_id))
         return [dict(a) for a in self.albums if a["AlbumArtists"][0]["Id"] == artist_id]
+
+    get_recently_played_albums = MediaProvider.get_recently_played_albums
+
+    def take_request_error(self):
+        return None
 
     def get_genres(self):
         return [{"Id": g, "Name": g, "Type": "MusicGenre"} for g in GENRES]

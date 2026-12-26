@@ -17,6 +17,7 @@ no rounded-corner painting on read). Typical cover ~50-150KB at
 """
 
 import hashlib
+import itertools
 import logging
 import os
 import threading
@@ -171,7 +172,7 @@ _JPEG_QUALITY = 92
 # zlib (perf on a OnePlus 6T, 2026-11-11). One writer keeps a core for the
 # UI and the decodes; the in-memory tiers serve the session meanwhile.
 _write_pool: "Optional[QThreadPool]" = None
-_write_seq = 0
+_write_seq = itertools.count(1)  # one per write, from whichever thread
 
 
 def _writer() -> "QThreadPool":
@@ -195,31 +196,36 @@ def _nice_this_thread() -> None:
 _WRITER_NICE = 10
 
 
-def _write_image_async(path: Path, img: QImage, fmt: str = "PNG", quality: int = _PNG_QUALITY) -> None:
-    """Encode + atomically write ``img`` on the cache's writer thread.
-    QImage is implicitly shared and nobody mutates after handing it over,
-    so the cross-thread move is safe. Unique tmp name — two writes to the
-    same slot must not clobber each other's tmp."""
-    global _pending_writes, _write_seq
-    _write_seq += 1
-    tmp = path.with_suffix(f".{os.getpid()}.{_write_seq}.tmp")
+def _save(path: Path, img: QImage, fmt: str, quality: int) -> bool:
+    """Encode and atomically write ``img``. Unique tmp name — two writes to
+    the same slot must not clobber each other's tmp."""
+    tmp = path.with_suffix(f".{os.getpid()}.{next(_write_seq)}.tmp")
     if fmt == "JPEG" and img.hasAlphaChannel():
         img = img.convertToFormat(QImage.Format.Format_RGB32)
+    try:
+        if img.save(str(tmp), fmt, quality):
+            tmp.replace(path)
+            return True
+    except OSError:
+        pass
+    try:
+        tmp.unlink(missing_ok=True)
+    except OSError:
+        pass
+    return False
+
+
+def _write_image_async(path: Path, img: QImage, fmt: str = "PNG", quality: int = _PNG_QUALITY) -> None:
+    """``_save`` on the cache's writer thread. QImage is implicitly shared
+    and nobody mutates after handing it over, so the cross-thread move is
+    safe."""
+    global _pending_writes
 
     def _write():
         global _pending_writes
         _nice_this_thread()
         try:
-            try:
-                if not img.save(str(tmp), fmt, quality):
-                    tmp.unlink(missing_ok=True)
-                    return
-                tmp.replace(path)
-            except OSError:
-                try:
-                    tmp.unlink(missing_ok=True)
-                except OSError:
-                    pass
+            _save(path, img, fmt, quality)
         finally:
             with _writes_lock:
                 _pending_writes -= 1
@@ -244,6 +250,15 @@ def _opaque_corners(img: QImage) -> bool:
     return all(img.pixelColor(x, y).alpha() == 255 for x, y in ((0, 0), (w, 0), (0, h), (w, h)))
 
 
+def _sized_slot(cache_key: str, img: QImage) -> "tuple[Path, str, int]":
+    """File, format and quality for a sized copy. Square covers (the terminal
+    look) have nothing see-through, so JPEG — on a phone the sized copies were
+    most of the cache's zlib time while scrolling (2026-11-11)."""
+    if _opaque_corners(img):
+        return _filename(cache_key).with_suffix(".jpg"), "JPEG", _JPEG_QUALITY
+    return _filename(cache_key), "PNG", _PNG_QUALITY
+
+
 def put(cache_key: str, pix: QPixmap) -> None:
     """Persist ``pix`` under ``cache_key``. Best-effort and
     ASYNCHRONOUS: the QPixmap→QImage copy happens here (GUI thread —
@@ -254,17 +269,56 @@ def put(cache_key: str, pix: QPixmap) -> None:
     if pix.isNull():
         return
     img = pix.toImage()
-    if _opaque_corners(img):
-        # Square (the terminal look): nothing see-through, so JPEG — on a
-        # phone the sized copies were most of the cache's zlib time while
-        # scrolling (2026-11-11).
-        _write_image_async(_filename(cache_key).with_suffix(".jpg"), img, "JPEG", _JPEG_QUALITY)
-    else:
-        _write_image_async(_filename(cache_key), img, "PNG", _PNG_QUALITY)
+    path, fmt, quality = _sized_slot(cache_key, img)
+    _write_image_async(path, img, fmt, quality)
     _puts_since_eviction += 1
     if _puts_since_eviction >= _EVICTION_INTERVAL:
         _puts_since_eviction = 0
         _schedule_eviction()
+
+
+# ── the files themselves, for a reader outside this process ─────────────────
+
+
+def _handed_out(paths) -> Optional[Path]:
+    """The first of ``paths`` there is, marked as just used so the trim
+    leaves it alone while someone reads it."""
+    path = _first_existing(paths)
+    if path is not None:
+        try:
+            os.utime(path, None)
+        except OSError:
+            pass
+    return path
+
+
+def sized_file(cache_key: str) -> Optional[Path]:
+    """The file with ``cache_key``'s copy, or None."""
+    return _handed_out(_sized_paths(cache_key))
+
+
+def raw_file(sem_key: str) -> Optional[Path]:
+    """The file with ``sem_key``'s source image, or None."""
+    return _handed_out(_raw_filenames(sem_key))
+
+
+def save_now(cache_key: str, img: QImage) -> Optional[Path]:
+    """``put`` for someone who is waiting for the file: written when this
+    returns. Runs on the calling thread, so never call it on the GUI thread."""
+    global _pending_writes
+    ready = sized_file(cache_key)
+    if ready is not None:  # the writer thread was faster
+        return ready
+    if img.isNull():
+        return None
+    path, fmt, quality = _sized_slot(cache_key, img)
+    with _writes_lock:  # counted, so clear() waits for it like for any write
+        _pending_writes += 1
+    try:
+        return path if _save(path, img, fmt, quality) else None
+    finally:
+        with _writes_lock:
+            _pending_writes -= 1
 
 
 # Guards against two eviction sweeps running at once: a large-library fill can

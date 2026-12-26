@@ -261,20 +261,11 @@ class LibraryModel(QAbstractListModel):
     )
 
     def _sort_artist_albums(self, items: List[Dict]) -> List[Dict]:
-        """An artist's albums in the chosen order (name ignores a leading
-        "The"; same-year albums fall back to name)."""
-        from jellytoast.sort_utils import article_stripped_key
+        """An artist's albums in the chosen order."""
+        from jellytoast.sort_utils import sort_artist_albums
 
         by, order = self._sort()
-        desc = order == "Descending"
-
-        def name(it):
-            return article_stripped_key(str(it.get("SortName") or it.get("Name") or ""))
-
-        if by == "SortName":
-            return sorted(items, key=name, reverse=desc)
-        by_name = sorted(items, key=name)
-        return sorted(by_name, key=lambda it: int(it.get("ProductionYear") or 0), reverse=desc)
+        return sort_artist_albums(items, by_name=by == "SortName", descending=order == "Descending")
 
     @Slot(str, bool)
     def setSort(self, sort_by: str, descending: bool) -> None:  # noqa: N802

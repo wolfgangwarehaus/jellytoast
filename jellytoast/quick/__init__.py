@@ -210,15 +210,30 @@ def _start_core(app, core: dict) -> None:
     mpv = MpvController()
     mpv.set_cast_manager(core["cast"])
     core["mpv"] = mpv
+    _follow_session(core)
     PlayerBus.get().volume_changed.emit(settings.volume)
     if settings.media_integration_enabled:
         try:
             mpris = MediaControlsService()
-            mpris.start(None)
+            mpris.start(None, core["queue"])
             core["mpris"] = mpris
         except Exception as e:  # never block the UI on the session bus
             logger.warning("media controls unavailable: %s", e)
     _start_services(app, core, scrobble=os.environ.get("JT_NO_PLAY_REPORTS") != "1")
+
+
+def _follow_session(core: dict) -> None:
+    """The first sign-in to Navidrome brings another provider than the one
+    the app started with. The queue and the player keep theirs, so without
+    this nothing played until a restart (the Widgets window has
+    ``_refresh_provider_refs``)."""
+    from jellytoast.player_state import PlayerBus
+    from jellytoast.providers import get_provider
+
+    def refresh():
+        core["queue"].api = core["mpv"].api = get_provider()
+
+    PlayerBus.get().session_changed.connect(refresh)
 
 
 def build_engine(app, *, start_core: bool = True):

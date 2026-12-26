@@ -295,6 +295,105 @@
     </message>
 </context>
 <context>
+    <name>Browse</name>
+    <message>
+        <location filename="../browse_tree.py" line="172"/>
+        <source>Unknown</source>
+        <translation>Desconocido</translation>
+    </message>
+    <message>
+        <location filename="../browse_tree.py" line="231"/>
+        <source>Recently played</source>
+        <translation>Escuchado recientemente</translation>
+    </message>
+    <message>
+        <location filename="../browse_tree.py" line="232"/>
+        <source>Recently added</source>
+        <translation>Añadido recientemente</translation>
+    </message>
+    <message>
+        <location filename="../browse_tree.py" line="233"/>
+        <source>Playlists</source>
+        <translation>Listas</translation>
+    </message>
+    <message>
+        <location filename="../browse_tree.py" line="234"/>
+        <source>Albums</source>
+        <translation>Álbumes</translation>
+    </message>
+    <message>
+        <location filename="../browse_tree.py" line="235"/>
+        <source>Artists</source>
+        <translation>Artistas</translation>
+    </message>
+    <message>
+        <location filename="../browse_tree.py" line="236"/>
+        <source>Liked songs</source>
+        <translation>Canciones que me gustan</translation>
+    </message>
+    <message>
+        <location filename="../browse_tree.py" line="244"/>
+        <source>1 song</source>
+        <translation>1 canción</translation>
+    </message>
+    <message>
+        <location filename="../browse_tree.py" line="245"/>
+        <source>{0} songs</source>
+        <translation>{0} canciones</translation>
+    </message>
+    <message>
+        <location filename="../browse_tree.py" line="252"/>
+        <source>1 album</source>
+        <translation>1 álbum</translation>
+    </message>
+    <message>
+        <location filename="../browse_tree.py" line="253"/>
+        <source>{0} albums</source>
+        <translation>{0} álbumes</translation>
+    </message>
+    <message>
+        <location filename="../browse_tree.py" line="258"/>
+        <source>This isn&apos;t in your library any more.</source>
+        <translation>Esto ya no está en tu biblioteca.</translation>
+    </message>
+    <message>
+        <location filename="../browse_tree.py" line="263"/>
+        <source>There is nothing to play here.</source>
+        <translation>Aquí no hay nada que reproducir.</translation>
+    </message>
+    <message>
+        <location filename="../browse_tree.py" line="274"/>
+        <source>Can&apos;t reach your music server.</source>
+        <translation>No se puede conectar con tu servidor de música.</translation>
+    </message>
+    <message>
+        <location filename="../browse_tree.py" line="279"/>
+        <location filename="../browse_tree.py" line="385"/>
+        <source>Sign in to your music server in jellytoast first.</source>
+        <translation>Primero inicia sesión en tu servidor de música en jellytoast.</translation>
+    </message>
+    <message>
+        <location filename="../browse_tree.py" line="284"/>
+        <source>Your music server gave no useful answer. Try again.</source>
+        <translation>Tu servidor de música no dio una respuesta útil. Inténtalo de nuevo.</translation>
+    </message>
+    <message>
+        <location filename="../browse_tree.py" line="636"/>
+        <source>This isn&apos;t downloaded, and jellytoast is offline.</source>
+        <translation>Esto no está descargado y jellytoast está sin conexión.</translation>
+    </message>
+    <message>
+        <location filename="../media_controls/_browse.py" line="336"/>
+        <source>That song isn&apos;t in the queue any more.</source>
+        <translation>Esa canción ya no está en la cola.</translation>
+    </message>
+    <message>
+        <location filename="../media_controls/_browse.py" line="525"/>
+        <source>No song is playing.</source>
+        <translation>No hay ninguna canción en reproducción.</translation>
+    </message>
+</context>
+<context>
     <name>Cast</name>
     <message>
         <location filename="../quick/cast.py" line="285"/>
@@ -1172,27 +1271,27 @@ Esto libera el almacenamiento de inmediato. Tu biblioteca en el servidor no se v
         <translation>Abrir ventana principal</translation>
     </message>
     <message>
-        <location filename="../mini_player.py" line="1468"/>
+        <location filename="../mini_player.py" line="1472"/>
         <source>● LIVE · {0}</source>
         <translation>● EN VIVO · {0}</translation>
     </message>
     <message>
-        <location filename="../mini_player.py" line="1470"/>
+        <location filename="../mini_player.py" line="1474"/>
         <source>● LIVE</source>
         <translation>● EN VIVO</translation>
     </message>
     <message>
-        <location filename="../mini_player.py" line="1475"/>
+        <location filename="../mini_player.py" line="1479"/>
         <source>PAUSED · {0}</source>
         <translation>EN PAUSA · {0}</translation>
     </message>
     <message>
-        <location filename="../mini_player.py" line="1477"/>
+        <location filename="../mini_player.py" line="1481"/>
         <source>PAUSED</source>
         <translation>EN PAUSA</translation>
     </message>
     <message>
-        <location filename="../mini_player.py" line="1694"/>
+        <location filename="../mini_player.py" line="1698"/>
         <source>Nothing playing</source>
         <translation>Nada en reproducción</translation>
     </message>
@@ -1426,12 +1525,12 @@ Esto libera el almacenamiento de inmediato. Tu biblioteca en el servidor no se v
         <translation type="vanished">Hay otro audio sonando — la salida es compartida, no bit-perfect, hasta que la otra reproducción pare.</translation>
     </message>
     <message>
-        <location filename="../app.py" line="2103"/>
+        <location filename="../app.py" line="2132"/>
         <source>Missing dependency</source>
         <translation>Falta una dependencia</translation>
     </message>
     <message>
-        <location filename="../app.py" line="2104"/>
+        <location filename="../app.py" line="2133"/>
         <source>jellytoast requires libmpv.
 
 Install mpv from your system package manager, or download it from https://mpv.io.</source>
@@ -1440,12 +1539,12 @@ Install mpv from your system package manager, or download it from https://mpv.io
 Instala mpv desde el gestor de paquetes de tu sistema, o descárgalo de https://mpv.io.</translation>
     </message>
     <message>
-        <location filename="../app.py" line="2142"/>
+        <location filename="../app.py" line="2171"/>
         <source>No system tray</source>
         <translation>Sin bandeja del sistema</translation>
     </message>
     <message>
-        <location filename="../app.py" line="2143"/>
+        <location filename="../app.py" line="2172"/>
         <source>Your desktop doesn&apos;t appear to have a system tray, so jellytoast&apos;s tray icon won&apos;t show. Everything else works as usual.</source>
         <translation>Tu escritorio no parece tener bandeja del sistema, así que el icono de jellytoast no aparecerá ahí. Todo lo demás funciona con normalidad.</translation>
     </message>
@@ -1768,126 +1867,126 @@ jellytoast funcionará, pero las funciones de bandeja no estarán disponibles.</
 <context>
     <name>LoginView</name>
     <message>
-        <location filename="../login_view.py" line="437"/>
+        <location filename="../login_view.py" line="451"/>
         <source>Sign in to your music server</source>
         <translation>Inicia sesión en tu servidor de música</translation>
     </message>
     <message>
-        <location filename="../login_view.py" line="450"/>
+        <location filename="../login_view.py" line="464"/>
         <source>SERVER TYPE</source>
         <translation>TIPO DE SERVIDOR</translation>
     </message>
     <message>
-        <location filename="../login_view.py" line="478"/>
-        <location filename="../login_view.py" line="505"/>
+        <location filename="../login_view.py" line="492"/>
+        <location filename="../login_view.py" line="517"/>
         <source>Server URL</source>
         <translation>URL del servidor</translation>
     </message>
     <message>
-        <location filename="../login_view.py" line="483"/>
-        <location filename="../login_view.py" line="525"/>
+        <location filename="../login_view.py" line="497"/>
+        <location filename="../login_view.py" line="533"/>
         <source>Username</source>
         <translation>Usuario</translation>
     </message>
     <message>
-        <location filename="../login_view.py" line="488"/>
-        <location filename="../login_view.py" line="527"/>
+        <location filename="../login_view.py" line="502"/>
+        <location filename="../login_view.py" line="535"/>
         <source>Password</source>
         <translation>Contraseña</translation>
     </message>
     <message>
-        <location filename="../login_view.py" line="543"/>
+        <location filename="../login_view.py" line="551"/>
         <source>QUICK CONNECT CODE</source>
         <translation>CÓDIGO DE QUICK CONNECT</translation>
     </message>
     <message>
-        <location filename="../login_view.py" line="556"/>
+        <location filename="../login_view.py" line="562"/>
         <source>On a device that&apos;s already signed in to this server, open your profile → Quick Connect and enter this code. Waiting…</source>
         <translation>En un dispositivo que ya tenga la sesión iniciada en este servidor, abre tu perfil → Quick Connect e introduce este código. Esperando…</translation>
     </message>
     <message>
-        <location filename="../login_view.py" line="563"/>
+        <location filename="../login_view.py" line="569"/>
         <source>Cancel</source>
         <translation>Cancelar</translation>
     </message>
     <message>
-        <location filename="../login_view.py" line="572"/>
-        <location filename="../login_view.py" line="1084"/>
+        <location filename="../login_view.py" line="578"/>
+        <location filename="../login_view.py" line="1101"/>
         <source>Sign in</source>
         <translation>Iniciar sesión</translation>
     </message>
     <message>
-        <location filename="../login_view.py" line="581"/>
+        <location filename="../login_view.py" line="587"/>
         <source>Sign in with Quick Connect</source>
         <translation>Iniciar sesión con Quick Connect</translation>
     </message>
     <message>
-        <location filename="../login_view.py" line="592"/>
+        <location filename="../login_view.py" line="598"/>
         <source>No server? Try a demo →</source>
         <translation>¿Sin servidor? Prueba una demo →</translation>
     </message>
     <message>
-        <location filename="../login_view.py" line="771"/>
+        <location filename="../login_view.py" line="788"/>
         <source>Alternate URLs · {0}</source>
         <translation>URLs alternativas · {0}</translation>
     </message>
     <message>
-        <location filename="../login_view.py" line="772"/>
+        <location filename="../login_view.py" line="789"/>
         <source>+ Add alternate URL</source>
         <translation>+ Añadir URL alternativa</translation>
     </message>
     <message>
-        <location filename="../login_view.py" line="794"/>
+        <location filename="../login_view.py" line="811"/>
         <source>No demo server is available for this server type.</source>
         <translation>No hay servidor de demostración disponible para este tipo de servidor.</translation>
     </message>
     <message>
-        <location filename="../login_view.py" line="812"/>
+        <location filename="../login_view.py" line="829"/>
         <source>Please fill in the server URL and username.</source>
         <translation>Completa la URL del servidor y el usuario.</translation>
     </message>
     <message>
-        <location filename="../login_view.py" line="907"/>
+        <location filename="../login_view.py" line="924"/>
         <source>Please fill in the server URL.</source>
         <translation>Completa la URL del servidor.</translation>
     </message>
     <message>
-        <location filename="../login_view.py" line="937"/>
+        <location filename="../login_view.py" line="954"/>
         <source>Waiting for approval…</source>
         <translation>Esperando la aprobación…</translation>
     </message>
     <message>
-        <location filename="../login_view.py" line="991"/>
+        <location filename="../login_view.py" line="1008"/>
         <source>Quick Connect is turned off on this server. An admin can turn it on in Dashboard → General, or sign in with your password.</source>
         <translation>Quick Connect está desactivado en este servidor. Un administrador puede activarlo en Panel → General, o inicia sesión con tu contraseña.</translation>
     </message>
     <message>
-        <location filename="../login_view.py" line="995"/>
+        <location filename="../login_view.py" line="1012"/>
         <source>Couldn&apos;t find a Jellyfin server at that URL.</source>
         <translation>No se encontró ningún servidor Jellyfin en esa URL.</translation>
     </message>
     <message>
-        <location filename="../login_view.py" line="997"/>
+        <location filename="../login_view.py" line="1014"/>
         <source>That code expired. Start Quick Connect again to get a new one.</source>
         <translation>Ese código caducó. Vuelve a iniciar Quick Connect para obtener uno nuevo.</translation>
     </message>
     <message>
-        <location filename="../login_view.py" line="999"/>
+        <location filename="../login_view.py" line="1016"/>
         <source>The Quick Connect request wasn&apos;t approved.</source>
         <translation>La solicitud de Quick Connect no se aprobó.</translation>
     </message>
     <message>
-        <location filename="../login_view.py" line="1003"/>
+        <location filename="../login_view.py" line="1020"/>
         <source>Quick Connect didn&apos;t work: {0}</source>
         <translation>Quick Connect no funcionó: {0}</translation>
     </message>
     <message>
-        <location filename="../login_view.py" line="1032"/>
+        <location filename="../login_view.py" line="1049"/>
         <source>Sign in to your Subsonic / Navidrome server</source>
         <translation>Inicia sesión en tu servidor Subsonic / Navidrome</translation>
     </message>
     <message>
-        <location filename="../login_view.py" line="1035"/>
+        <location filename="../login_view.py" line="1052"/>
         <source>Sign in to your Jellyfin server</source>
         <translation>Inicia sesión en tu servidor Jellyfin</translation>
     </message>
@@ -1896,12 +1995,12 @@ jellytoast funcionará, pero las funciones de bandeja no estarán disponibles.</
         <translation type="vanished">Esa URL respondió pero no parece un servidor {0}.</translation>
     </message>
     <message>
-        <location filename="../login_view.py" line="857"/>
+        <location filename="../login_view.py" line="874"/>
         <source>The public demo looks offline right now — it&apos;s a shared server run by the Navidrome / Jellyfin projects, not by jellytoast. Try again later, or sign in to your own server above.</source>
         <translation>La demo pública parece estar fuera de línea — es un servidor compartido gestionado por los proyectos Navidrome / Jellyfin, no por jellytoast. Inténtalo más tarde, o inicia sesión en tu propio servidor arriba.</translation>
     </message>
     <message>
-        <location filename="../login_view.py" line="1001"/>
+        <location filename="../login_view.py" line="1018"/>
         <source>Couldn&apos;t reach the server. Check the URL and your network.</source>
         <translation>No se pudo conectar con el servidor. Comprueba la URL y tu red.</translation>
     </message>
@@ -1922,7 +2021,7 @@ jellytoast funcionará, pero las funciones de bandeja no estarán disponibles.</
         <translation type="vanished">No se encontró un servidor en esa URL.</translation>
     </message>
     <message>
-        <location filename="../login_view.py" line="1084"/>
+        <location filename="../login_view.py" line="1101"/>
         <source>Signing in…</source>
         <translation>Iniciando sesión…</translation>
     </message>
@@ -3436,7 +3535,7 @@ Revisa el PIN — la causa más común es una errata o un código caducado (el r
 <context>
     <name>QueueManager</name>
     <message>
-        <location filename="../queue_manager.py" line="762"/>
+        <location filename="../queue_manager.py" line="763"/>
         <source>Unknown</source>
         <translation>Desconocido</translation>
     </message>
@@ -3462,22 +3561,22 @@ Revisa el PIN — la causa más común es una errata o un código caducado (el r
 <context>
     <name>RadioModel</name>
     <message>
-        <location filename="../quick/models.py" line="1577"/>
+        <location filename="../quick/models.py" line="1568"/>
         <source>This server doesn&apos;t support radio stations.</source>
         <translation>Este servidor no admite emisoras de radio.</translation>
     </message>
     <message>
-        <location filename="../quick/models.py" line="1582"/>
+        <location filename="../quick/models.py" line="1573"/>
         <source>Only a server admin can change radio stations.</source>
         <translation>Solo un administrador del servidor puede cambiar las emisoras.</translation>
     </message>
     <message>
-        <location filename="../quick/models.py" line="1586"/>
+        <location filename="../quick/models.py" line="1577"/>
         <source>Couldn&apos;t add the station: {0}</source>
         <translation>No se pudo añadir la emisora: {0}</translation>
     </message>
     <message>
-        <location filename="../quick/models.py" line="1587"/>
+        <location filename="../quick/models.py" line="1578"/>
         <source>Couldn&apos;t remove the station: {0}</source>
         <translation>No se pudo quitar la emisora: {0}</translation>
     </message>
@@ -3782,8 +3881,8 @@ Subsonic requiere permiso de administrador para crear / editar / eliminar.</tran
 <context>
     <name>Session</name>
     <message>
-        <location filename="../quick/session.py" line="93"/>
-        <location filename="../quick/session.py" line="142"/>
+        <location filename="../quick/session.py" line="98"/>
+        <location filename="../quick/session.py" line="147"/>
         <source>Signing in is off in the dev rig — it would replace your real login.</source>
         <translation>Iniciar sesión está desactivado en el entorno de desarrollo — reemplazaría tu sesión real.</translation>
     </message>
@@ -3800,32 +3899,32 @@ Subsonic requiere permiso de administrador para crear / editar / eliminar.</tran
         <translation type="obsolete">Usuario o contraseña incorrectos.</translation>
     </message>
     <message>
-        <location filename="../quick/session.py" line="147"/>
+        <location filename="../quick/session.py" line="152"/>
         <source>Please fill in the server URL.</source>
         <translation>Completa la URL del servidor.</translation>
     </message>
     <message>
-        <location filename="../quick/session.py" line="224"/>
+        <location filename="../quick/session.py" line="229"/>
         <source>The code expired. Try again.</source>
         <translation>El código caducó. Inténtalo de nuevo.</translation>
     </message>
     <message>
-        <location filename="../quick/session.py" line="226"/>
+        <location filename="../quick/session.py" line="231"/>
         <source>Couldn&apos;t find a Jellyfin server at that address.</source>
         <translation>No se encontró un servidor Jellyfin en esa dirección.</translation>
     </message>
     <message>
-        <location filename="../quick/session.py" line="228"/>
+        <location filename="../quick/session.py" line="233"/>
         <source>Quick Connect is turned off on this server.</source>
         <translation>Quick Connect está desactivado en este servidor.</translation>
     </message>
     <message>
-        <location filename="../quick/session.py" line="230"/>
+        <location filename="../quick/session.py" line="235"/>
         <source>Quick Connect failed: {0}</source>
         <translation>Falló Quick Connect: {0}</translation>
     </message>
     <message>
-        <location filename="../quick/session.py" line="262"/>
+        <location filename="../quick/session.py" line="267"/>
         <source>Signing out is off in the dev rig — it would clear your real login.</source>
         <translation>Cerrar sesión está desactivado en el entorno de desarrollo — borraría tu sesión real.</translation>
     </message>
@@ -3833,12 +3932,12 @@ Subsonic requiere permiso de administrador para crear / editar / eliminar.</tran
 <context>
     <name>SessionController</name>
     <message>
-        <location filename="../session_controller.py" line="316"/>
+        <location filename="../session_controller.py" line="317"/>
         <source>Reconnected to the primary server</source>
         <translation>Reconectado al servidor principal</translation>
     </message>
     <message>
-        <location filename="../session_controller.py" line="320"/>
+        <location filename="../session_controller.py" line="321"/>
         <source>Switched to alternate server · {0}</source>
         <translation>Cambiado al servidor alternativo · {0}</translation>
     </message>
@@ -6003,6 +6102,7 @@ La carátula por pista no se modifica con esta escritura masiva.</translation>
 <context>
     <name>UiHelpers</name>
     <message>
+        <location filename="../media_controls/_browse.py" line="537"/>
         <location filename="../ui_helpers.py" line="1801"/>
         <source>Couldn&apos;t update favorite — check your connection.</source>
         <translation>No se pudo actualizar el favorito — comprueba tu conexión.</translation>
@@ -6066,12 +6166,12 @@ La carátula por pista no se modifica con esta escritura masiva.</translation>
         <translation>Visualizador · esperando señal de audio</translation>
     </message>
     <message>
-        <location filename="../visualizer_widget.py" line="491"/>
+        <location filename="../visualizer_widget.py" line="492"/>
         <source>Casting to {0}</source>
         <translation>Enviando a {0}</translation>
     </message>
     <message>
-        <location filename="../visualizer_widget.py" line="493"/>
+        <location filename="../visualizer_widget.py" line="494"/>
         <source>Casting</source>
         <translation>Enviando</translation>
     </message>
@@ -6111,22 +6211,22 @@ La carátula por pista no se modifica con esta escritura masiva.</translation>
 <context>
     <name>_AlternateUrlsDialog</name>
     <message>
-        <location filename="../login_view.py" line="250"/>
+        <location filename="../login_view.py" line="247"/>
         <source>Alternate server URLs</source>
         <translation>URLs alternativas del servidor</translation>
     </message>
     <message>
-        <location filename="../login_view.py" line="261"/>
+        <location filename="../login_view.py" line="258"/>
         <source>Extra addresses for the same account — handy for a Tailscale name vs. a LAN IP. jellytoast probes these in order when the main Server URL stops responding, and switches back when it recovers.</source>
         <translation>Direcciones adicionales para la misma cuenta — útil para un nombre de Tailscale frente a una IP local. jellytoast las prueba en orden cuando la URL principal deja de responder, y vuelve a ella cuando se recupera.</translation>
     </message>
     <message>
-        <location filename="../login_view.py" line="277"/>
+        <location filename="../login_view.py" line="274"/>
         <source>+ Add URL</source>
         <translation>+ Añadir URL</translation>
     </message>
     <message>
-        <location filename="../login_view.py" line="287"/>
+        <location filename="../login_view.py" line="284"/>
         <source>Save</source>
         <translation>Guardar</translation>
     </message>
@@ -6354,7 +6454,7 @@ La carátula por pista no se modifica con esta escritura masiva.</translation>
 <context>
     <name>_LoginCard</name>
     <message>
-        <location filename="../login_view.py" line="144"/>
+        <location filename="../login_view.py" line="141"/>
         <source>Sign in</source>
         <translation>Iniciar sesión</translation>
     </message>
@@ -6619,7 +6719,7 @@ La carátula por pista no se modifica con esta escritura masiva.</translation>
 <context>
     <name>_UrlRow</name>
     <message>
-        <location filename="../login_view.py" line="211"/>
+        <location filename="../login_view.py" line="208"/>
         <source>Label (optional)</source>
         <translation>Etiqueta (opcional)</translation>
     </message>

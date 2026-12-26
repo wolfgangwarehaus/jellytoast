@@ -33,6 +33,13 @@ def _make_pix(w: int = 16, h: int = 16, color: str = "#ff0000") -> QPixmap:
     return QPixmap.fromImage(img)
 
 
+def _rounded_pix() -> QPixmap:
+    img = QImage(16, 16, QImage.Format.Format_ARGB32_Premultiplied)
+    img.fill(QColor("#ff0000"))
+    img.setPixelColor(0, 0, QColor(0, 0, 0, 0))  # a rounded corner
+    return QPixmap.fromImage(img)
+
+
 class TestRoundTrip:
     def test_miss_returns_none(self, qapp, isolated_cache):
         assert image_cache.get("nope") is None
@@ -187,10 +194,7 @@ class TestClear:
 
 class TestSizedCopyFormats:
     def test_rounded_copy_stays_png_and_reads_back(self, qapp, isolated_cache):
-        img = QImage(16, 16, QImage.Format.Format_ARGB32_Premultiplied)
-        img.fill(QColor("#ff0000"))
-        img.setPixelColor(0, 0, QColor(0, 0, 0, 0))  # a rounded corner
-        image_cache.put("album-2|r=8", QPixmap.fromImage(img))
+        image_cache.put("album-2|r=8", _rounded_pix())
         image_cache.flush_pending_writes()
         assert [f.suffix for f in isolated_cache.iterdir()] == [".png"]
         assert image_cache.get("album-2|r=8") is not None
@@ -238,6 +242,49 @@ class TestRawFormatsAndWriter:
             image_cache.put_raw(f"album:w{i}", self._img())
         assert image_cache.flush_pending_writes()
         assert len(list(isolated_cache.iterdir())) == 10
+
+
+class TestFilesForAnotherReader:
+    """The browse interface hands other programs the path of a copy."""
+
+    def test_no_copy_no_file(self, qapp, isolated_cache):
+        assert image_cache.sized_file("a|320x320|r=0") is None
+        assert image_cache.raw_file("a") is None
+
+    def test_finds_what_the_app_wrote(self, qapp, isolated_cache):
+        image_cache.put("square", _make_pix())
+        image_cache.put("round", _rounded_pix())
+        image_cache.put_raw("a", _make_pix().toImage())
+        image_cache.flush_pending_writes()
+        assert image_cache.sized_file("square").suffix == ".jpg"
+        assert image_cache.sized_file("round").suffix == ".png"
+        assert image_cache.raw_file("a").name.startswith("raw_")
+
+    def test_a_file_handed_out_counts_as_used(self, qapp, isolated_cache):
+        image_cache.put("a", _make_pix())
+        image_cache.flush_pending_writes()
+        path = image_cache.sized_file("a")
+        os.utime(path, (1000, 1000))
+        assert image_cache.sized_file("a").stat().st_mtime > 1000
+
+    def test_save_now_is_there_when_it_returns(self, qapp, isolated_cache):
+        path = image_cache.save_now("a", _make_pix(24, 24).toImage())
+        assert path.is_file()
+        assert path == image_cache.sized_file("a")
+        assert image_cache.get("a").width() == 24
+        assert [p.name for p in isolated_cache.iterdir()] == [path.name]  # no tmp left
+
+    def test_save_now_keeps_a_copy_that_is_there(self, qapp, isolated_cache):
+        first = image_cache.save_now("a", _make_pix(24, 24).toImage())
+        assert image_cache.save_now("a", _make_pix(8, 8).toImage()) == first
+        assert image_cache.get("a").width() == 24
+
+    def test_save_now_without_a_picture_or_a_disk(self, qapp, isolated_cache, monkeypatch):
+        assert image_cache.save_now("a", QImage()) is None
+        monkeypatch.setattr(QImage, "save", lambda *_a, **_k: False)  # disk full
+        assert image_cache.save_now("a", _make_pix().toImage()) is None
+        assert not any(isolated_cache.iterdir())
+        assert image_cache.flush_pending_writes(0.1)  # nothing left counted
 
 
 class TestPngToJpegConversion:

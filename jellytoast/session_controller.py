@@ -256,6 +256,7 @@ class _SessionMixin:
                 pass
         # Show the native sign-in surface.
         self.content_stack.setCurrentWidget(self.login_view)
+        self.bus.session_changed.emit()
 
     def _on_server_change_requested(self, new_url: str):
         """Settings now does the prompting inline — the URL field
@@ -393,6 +394,7 @@ class _SessionMixin:
         )
         self._library_ids = {}
         self._refresh_library_selection()
+        self.bus.session_changed.emit()
         # Route to home destination (Albums grid by default). Lazily
         # builds the surface and kicks off its load.
         self._route_home()

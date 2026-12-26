@@ -43,6 +43,23 @@ def _own_track_art(item: Dict) -> "tuple[str, str] | None":
     if own_tag and not cover.startswith(("al-", "mf-")) and own_tag != cover:
         return item.get("Id", ""), own_tag
     return None
+
+
+def track_art(item: Dict) -> "tuple[str, str]":
+    """``(image_id, art_tag)`` of the cover a queue item shows: album art for
+    audio, the item's own picture for video."""
+    is_audio = item.get("Type") == "Audio"
+    own = _own_track_art(item) if is_audio else None
+    if own is not None:
+        # The track carries its own art (#239: an album whose tracks each
+        # embed a different picture showed the album cover for all of them).
+        return own
+    image_id = item.get("AlbumId") if is_audio and item.get("AlbumId") else item.get("Id")
+    # Art version token — prefer the ALBUM's tag when we're showing album art
+    # (it moves when the album cover changes); fall back to the track's own
+    # primary tag.
+    tags = item.get("ImageTags") or {}
+    return image_id or "", str(item.get("AlbumPrimaryImageTag") or tags.get("Primary") or "")
 from jellytoast import async_io
 from jellytoast.player_state import (
     NowPlaying,
@@ -720,8 +737,7 @@ class QueueManager(QObject):
         else:
             stream_url = self.api.get_video_stream_url(item_id)
 
-        # Image: prefer album art for audio, primary for video. Radio
-        # stations may carry a homePageUrl but no cover; thumb_url
+        # Radio stations may carry a homePageUrl but no cover; thumb_url
         # falls through to an empty string when the cover-art lookup
         # has no id to bind to.
         if embedded_url:
@@ -729,23 +745,8 @@ class QueueManager(QObject):
             thumb_url = ""
             art_tag = ""
         else:
-            own = _own_track_art(item) if item_type == "Audio" else None
-            if own is not None:
-                # The track carries its own art (#239: an album whose tracks
-                # each embed a different picture showed the album cover for
-                # all of them).
-                image_id, art_tag = own
-            else:
-                image_id = (
-                    item.get("AlbumId") if item_type == "Audio" and item.get("AlbumId") else item_id
-                )
-                # Art version token — prefer the ALBUM's tag when we're
-                # showing album art (it moves when the album cover changes);
-                # fall back to the track's own primary tag.
-                tags = item.get("ImageTags") or {}
-                art_tag = str(item.get("AlbumPrimaryImageTag") or tags.get("Primary") or "")
+            image_id, art_tag = track_art(item)
             thumb_url = self.api.get_image_url(image_id, "Primary", 600)
-            image_id = image_id or ""
 
         if item_type == "Audio":
             artists = item.get("Artists", [])

@@ -67,7 +67,7 @@ class WindowsMediaControlsService(QObject):
 
     # ── lifecycle ──────────────────────────────────────────────────────
 
-    def start(self, window=None):
+    def start(self, window=None, queue=None):
         try:
             self._init_smtc(window)
         except Exception as e:
