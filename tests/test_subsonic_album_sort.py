@@ -81,6 +81,23 @@ class TestFilterWinsOverSort:
         _albums(prov, sort_by="AlbumArtist", filters="IsPlayed")
         assert fake.last_type == "frequent"
 
+    def test_recently_played_asks_for_recent(self, provider):
+        """The "Recently played" rails (both UIs) sort played albums by
+        DatePlayed. The filter alone picked "frequent", so on Navidrome
+        they showed the most played albums."""
+        prov, fake = provider
+        _albums(
+            prov, sort_by="DatePlayed,SortName", sort_order="Descending", filters="IsPlayed"
+        )
+        assert fake.last_type == "recent"
+
+    def test_frequently_played_still_asks_for_frequent(self, provider):
+        prov, fake = provider
+        _albums(
+            prov, sort_by="PlayCount,SortName", sort_order="Descending", filters="IsPlayed"
+        )
+        assert fake.last_type == "frequent"
+
     def test_no_filter_honors_sort_unchanged(self, provider):
         # Without a content filter, the sort key still maps as before.
         prov, fake = provider

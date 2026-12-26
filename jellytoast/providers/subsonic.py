@@ -855,7 +855,7 @@ class SubsonicProvider(MediaProvider):
         filter_set = {f.strip() for f in (filters or "").split(",") if f.strip()}
         # Content filters (IsFavorite / IsPlayed) win over the sort key:
         # they select the getAlbumList2 *type* that actually narrows the
-        # set (starred / frequent); the requested sort is then applied
+        # set (starred / recent / frequent); the requested sort is then applied
         # client-side below. Checking them AFTER the sort-key branches used
         # to silently drop the filter under any mapped sort — Favorites +
         # sort-by-AlbumArtist returned the WHOLE library — and left the
@@ -864,7 +864,10 @@ class SubsonicProvider(MediaProvider):
         if "IsFavorite" in filter_set:
             kind = "starred"
         elif "IsPlayed" in filter_set:
-            kind = "frequent"  # closest to "played"
+            # Both of these list played albums only: "recent" newest play
+            # first, "frequent" most plays first. "Recently played" sorts by
+            # DatePlayed, so without the check it showed the most played.
+            kind = "recent" if first_key == "DatePlayed" else "frequent"
         elif first_key == "AlbumArtist":
             kind = "alphabeticalByArtist"
         elif first_key == "PremiereDate" or first_key == "ProductionYear":
