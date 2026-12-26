@@ -91,6 +91,15 @@ class TestFilterWinsOverSort:
         )
         assert fake.last_type == "recent"
 
+    def test_recently_played_albums(self, provider):
+        # Subsonic keeps the date per album: the shared default is enough.
+        prov, fake = provider
+        fake._albums = [{"id": "a1", "name": "One"}]
+        assert [a["Id"] for a in prov.get_recently_played_albums("lib", 20, 40)] == ["a1"]
+        endpoint, params = fake.calls[-1]
+        assert endpoint == "getAlbumList2"
+        assert params == {"type": "recent", "size": 20, "offset": 40, "musicFolderId": "lib"}
+
     def test_frequently_played_still_asks_for_frequent(self, provider):
         prov, fake = provider
         _albums(

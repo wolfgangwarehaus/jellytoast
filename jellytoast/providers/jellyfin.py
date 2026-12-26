@@ -334,6 +334,11 @@ class JellyfinProvider(MediaProvider):
             timeout=timeout,
         )
 
+    def get_recently_played_albums(
+        self, parent_id: str = "", limit: int = 100, start_index: int = 0
+    ) -> List[Dict[str, Any]]:
+        return self.api.get_recently_played_albums(parent_id, limit, start_index)
+
     def get_item(self, item_id: str) -> Dict[str, Any]:
         return self.api.get_item(item_id)
 

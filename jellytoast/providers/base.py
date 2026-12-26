@@ -247,6 +247,23 @@ class MediaProvider(ABC):
         timeout: int = 15,
     ) -> Dict[str, Any]: ...
 
+    def get_recently_played_albums(
+        self, parent_id: str = "", limit: int = 100, start_index: int = 0
+    ) -> List[Dict[str, Any]]:
+        """Albums by when they were last listened to, newest first. A server
+        that doesn't note that for an album needs its own way."""
+        resp = self.get_items(
+            parent_id,
+            "MusicAlbum",
+            limit,
+            start_index,
+            "DatePlayed,SortName",
+            "Descending",
+            True,
+            filters="IsPlayed",
+        )
+        return (resp or {}).get("Items") or []
+
     @abstractmethod
     def get_item(self, item_id: str) -> Dict[str, Any]: ...
 
