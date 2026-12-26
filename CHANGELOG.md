@@ -12,6 +12,9 @@ developer-facing history lives in [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
      should stand alone: the Store "What's new" shows just the title (+ first
      sentence in --detail mode). -->
 
+- **Your music on a car's screen.** On Linux, an app that drives one can browse
+  your library, play from it, show the queue and like the song.
+
 ## [0.3.0] — 2026-12-24
 
 - **A new look: Terminal.** Monospace type, square boxes that fit together,
