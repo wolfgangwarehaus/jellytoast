@@ -47,6 +47,22 @@ def article_stripped_key(s: str) -> str:
     return _fold_diacritics(strip_leading_article((s or "").strip())).lower()
 
 
+def sort_artist_albums(items: list, *, by_name: bool, descending: bool) -> list:
+    """An artist's albums by year (same-year albums by name) or by name; a
+    leading "The" doesn't count."""
+
+    def name(it):
+        return article_stripped_key(str(it.get("SortName") or it.get("Name") or ""))
+
+    if by_name:
+        return sorted(items, key=name, reverse=descending)
+    return sorted(
+        sorted(items, key=name),
+        key=lambda it: int(it.get("ProductionYear") or 0),
+        reverse=descending,
+    )
+
+
 def first_letter(s: str) -> str:
     """Uppercase first character of the article-stripped name. Used
     by alphabet-index columns so the section headers match the

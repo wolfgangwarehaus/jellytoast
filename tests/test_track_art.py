@@ -1,7 +1,7 @@
 """#239: a track with its own embedded art shows that, not the album's."""
 
 from jellytoast import offline
-from jellytoast.queue_manager import _own_track_art
+from jellytoast.queue_manager import _own_track_art, track_art
 from jellytoast.ui_helpers import art_stem
 
 
@@ -41,3 +41,26 @@ def test_same_embedded_picture_shares_one_cache_slot():
     )
     # Album keys are unchanged.
     assert art_stem("a1", "al-a1_7aec") == "a1@al-a1_7aec"
+
+
+def test_track_art_falls_back_to_the_album(monkeypatch):
+    _online(monkeypatch)
+    song = {
+        "Id": "s1",
+        "Type": "Audio",
+        "AlbumId": "a1",
+        "AlbumPrimaryImageTag": "al-a1_29d8",
+        "ImageTags": {},
+    }
+    assert track_art(song) == ("a1", "al-a1_29d8")
+    embedded = {**song, "AlbumPrimaryImageTag": "mf-s1_da9f"}
+    assert track_art(embedded) == ("mf-s1_da9f", "mf-s1_da9f")
+    # No album: the song's own id. Nothing at all: no cover.
+    assert track_art({"Id": "s2", "Type": "Audio"}) == ("s2", "")
+    assert track_art({"Type": "Audio"}) == ("", "")
+
+
+def test_track_art_of_a_video_is_its_own_picture(monkeypatch):
+    _online(monkeypatch)
+    video = {"Id": "v1", "Type": "MusicVideo", "AlbumId": "a1", "ImageTags": {"Primary": "tag"}}
+    assert track_art(video) == ("v1", "tag")
