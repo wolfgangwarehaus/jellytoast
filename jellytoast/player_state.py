@@ -564,6 +564,9 @@ class PlayerBus(QObject):
     # Queued so a programmatic burst (e.g. reset on server change) doesn't
     # re-enter a grid mid-load. The host also re-reads the title.
     libraries_changed = Signal()
+    # Signed in or signed out, in either interface, once the provider and its
+    # credentials are the new ones (or gone). No payload: ask the provider.
+    session_changed = Signal()
 
     # ── Visualizer ──────────────────────────────────────────────────────────
     # Emitted by ``jellytoast.visualizer.VisualizerEngine`` once per FFT

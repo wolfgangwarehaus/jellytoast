@@ -58,6 +58,11 @@ class Session(QObject):
         self._qc_timer = QTimer(self)
         self._qc_timer.setInterval(self.QC_POLL_MS)
         self._qc_timer.timeout.connect(self._qc_poll)
+        # signedInNow / signedOutNow only reach QML: the bus tells the rest.
+        from jellytoast.player_state import PlayerBus
+
+        self.signedInNow.connect(PlayerBus.get().session_changed)
+        self.signedOutNow.connect(PlayerBus.get().session_changed)
 
     # ── properties ──
     signedIn = Property(bool, lambda self: self._signed_in, notify=changed)
