@@ -14,7 +14,13 @@ developer-facing history lives in [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
 
 - **Your music on a car's screen.** On Linux, an app that drives one can browse
   your library, play from it, show the queue, and like or grey-list the song.
-  "Shuffle all" is right at the top.
+  "Shuffle all" is right at the top. It can start jellytoast without its
+  window (`jellytoast --background`), so nothing needs opening first.
+- **Music starts sooner on a slow line.** The spectrum bars fetch the song a
+  second time; they now wait until the player has enough of it. And a song that
+  is still loading no longer gets its sound output restarted.
+- **Covers in other apps are always whole.** The lock screen or a car's screen
+  could catch a cover half written and show none.
 - **A grey list.** Long-press or right-click a song or album and pick "Add to
   grey list". It stays in your library, but shuffles, smart playlists and radio
   skip it. Pick it yourself and it plays as always. It's a playlist called

@@ -14,7 +14,7 @@ ApplicationWindow {
     readonly property Item frostBehind: nowPlaying.shown ? nowPlaying : pages
     width: 402
     height: 740
-    visible: true
+    visible: !startHidden // (--background: shown once somebody opens the app)
     title: "jellytoast"
     color: theme.background
     palette.buttonText: theme.text

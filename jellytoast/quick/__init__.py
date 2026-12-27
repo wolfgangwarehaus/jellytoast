@@ -238,9 +238,10 @@ def _follow_session(core: dict) -> None:
     PlayerBus.get().session_changed.connect(refresh)
 
 
-def build_engine(app, *, start_core: bool = True):
+def build_engine(app, *, start_core: bool = True, hidden: bool = False):
     """Create the core + bridge objects and a loaded QQmlApplicationEngine.
-    ``start_core=False`` skips mpv / MPRIS (tests)."""
+    ``start_core=False`` skips mpv / MPRIS (tests); ``hidden``: the window is
+    made but not shown (``--background``)."""
     from PySide6.QtQml import QQmlApplicationEngine, qmlRegisterType
     from PySide6.QtQuickControls2 import QQuickStyle
 
@@ -313,6 +314,7 @@ def build_engine(app, *, start_core: bool = True):
     ctx = engine.rootContext()
     for name, obj in bridge.items():
         ctx.setContextProperty(name, obj)
+    ctx.setContextProperty("startHidden", hidden)
     core: dict = {}
     engine._jt_keep = (core, bridge)  # keep Python wrappers alive with the engine
     from jellytoast.boot_timing import mark as _mark
@@ -359,6 +361,10 @@ def _start_core_and_attach(app, engine) -> None:
     bridge["queue"].attach(core.get("queue"))
     bridge["cast"].attach(core.get("cast"))
     bridge["visualizer"].attach_queue(core.get("queue"))
+    if core.get("mpv") is not None:
+        from jellytoast.visualizer import QtDecodeTap
+
+        QtDecodeTap.HOLD = staticmethod(core["mpv"].still_filling)
     _mark("quick: core started")
 
 
@@ -397,14 +403,16 @@ def _start_bridge(app, engine) -> None:
     app._test_bridge.start()
 
 
-def run(app) -> "int | None":
+def run(app, *, background: bool = False) -> "int | None":
     """Start the Qt Quick front end and run the event loop. ``None`` if it
-    couldn't load — the caller falls back to the classic window."""
+    couldn't load — the caller falls back to the classic window.
+    ``background``: everything runs but the window waits until it is asked
+    for (the launcher, the media controls)."""
     from jellytoast.boot_timing import mark as _mark
 
     _mark("quick: run() entered")
     try:
-        engine = build_engine(app, start_core=False)
+        engine = build_engine(app, start_core=False, hidden=background)
     except Exception:
         logger.exception("Qt Quick UI failed to start — using the classic interface")
         return None
@@ -419,7 +427,7 @@ def run(app) -> "int | None":
         engine.rootObjects()[0].resize(w, h)
     app.setQuitOnLastWindowClosed(True)
     win = engine.rootObjects()[0]
-    _keep_running_in_background(app, win)
+    _keep_running_in_background(app, win, engine)
     # The library's first page goes out now, so it loads while the first
     # frame is drawn; the core (mpv, media controls, cast discovery — the
     # slow imports) starts only once that frame is on screen.
@@ -427,6 +435,10 @@ def run(app) -> "int | None":
 
     if get_provider().is_authenticated:
         engine._jt_keep[1]["albums"].reload()
+
+    def _start():
+        _start_core_and_attach(app, engine)
+        _schedule_idle_work(engine)
 
     def _after_first_frame():
         _mark("quick: first frame rendered")
@@ -438,10 +450,14 @@ def run(app) -> "int | None":
             logger.warning("renderer in use: %s", getattr(api, "name", api))
         except Exception:
             pass
-        _start_core_and_attach(app, engine)
-        _schedule_idle_work(engine)
+        if not background:
+            _start()
 
     _FirstFrameRelay(win, _after_first_frame)
+    if background:  # no frame to wait for
+        from PySide6.QtCore import QTimer
+
+        QTimer.singleShot(0, app, _start)
     if os.environ.get("JT_QML_RELOAD") == "1":
         _start_live_reload(app, engine)
     return app.exec()
@@ -453,7 +469,7 @@ def _start_live_reload(app, engine) -> None:
     from jellytoast.quick.live_reload import QmlLiveReload
 
     def _adopt(new_win):
-        _keep_running_in_background(app, new_win)
+        _keep_running_in_background(app, new_win, engine)
         rig = getattr(app, "_jt_rig", None)
         if rig is not None:
             rig._window = None
@@ -575,7 +591,10 @@ def main() -> None:
     # fresh process that installs its own.
     from jellytoast.single_instance import SingleInstance
 
-    app._single_instance = SingleInstance(os.environ.get("JT_INSTANCE_KEY", "jellytoast"), app)
+    background = "--background" in sys.argv
+    app._single_instance = SingleInstance(
+        os.environ.get("JT_INSTANCE_KEY", "jellytoast"), app, quiet=background
+    )
     if not app._single_instance.acquire():
         logger.info("already running; raised existing window.")
         sys.exit(0)
@@ -583,9 +602,10 @@ def main() -> None:
 
     radio_state.init()
     _apply_phone_budgets()
-    boot.mark_render_attempt()  # cleared on the first frame (render fallback)
+    if not background:  # (else once the window is asked for)
+        boot.mark_render_attempt()  # cleared on the first frame (render fallback)
     mark("boot done, loading the UI")
-    rc = run(app)
+    rc = run(app, background=background)
     if rc is None:
         # The Quick UI couldn't load. A second QApplication can't be made in
         # this process: start over into the classic window.
@@ -675,7 +695,17 @@ class _CloseToBackground(QObject):
         return False
 
 
-def _keep_running_in_background(app, window) -> None:
+def rest(app) -> bool:
+    """The screen this was started for is gone (Browse1's ``Rest``): quit,
+    unless somebody opened the window since, or music plays."""
+    if not getattr(app, "_jt_unseen", False) or _CloseToBackground.should_hide():
+        return False
+    logger.info("nobody opened the window and nothing plays: done")
+    app.quit()
+    return True
+
+
+def _keep_running_in_background(app, window, engine=None) -> None:
     """Hide-on-close while playing, and the two ways back: launching the
     app again (the single-instance ping) and the media controls' "open"
     (MPRIS Raise → ``open_main_window``)."""
@@ -683,8 +713,18 @@ def _keep_running_in_background(app, window) -> None:
     window.installEventFilter(keeper)
     window._jt_close_keeper = keeper
 
+    if engine is not None and not hasattr(app, "_jt_unseen"):
+        app._jt_unseen = not window.isVisible()
+
     def _bring_back():
         from jellytoast.single_instance import use_activation_token
+
+        if getattr(app, "_jt_unseen", False):
+            from jellytoast import boot_env
+
+            app._jt_unseen = False
+            boot_env.mark_render_attempt()  # cleared on the first frame
+            engine.rootContext().setContextProperty("startHidden", False)
 
         use_activation_token(getattr(app, "_single_instance", None))
         window.show()

@@ -1761,6 +1761,36 @@ class MpvController(_CastTransportMixin, QObject):
         except Exception:
             return False
 
+    def _still_waiting(self) -> bool:
+        """No sound yet, but only because the stream hasn't brought any: mpv
+        opens the output with the first of it, so on a slow line this looks
+        like a dead one, and reloading the output only held the song up. A
+        dead one has the time running on, a waiting one stands still."""
+        h = self._mpv
+        try:
+            at, before = h.time_pos, getattr(self, "_waiting_at", None)
+            self._waiting_at = at
+            if h.demuxer_cache_idle or (h.demuxer_cache_duration or 0) >= 1:
+                return False
+            return before is None or at == before
+        except Exception:
+            return False
+
+    # Seconds of the song in hand before anything else may use the line.
+    _AHEAD_ENOUGH_S = 45.0
+
+    def still_filling(self) -> bool:
+        """The playing stream still needs the whole line."""
+        h = self._mpv
+        if h is None or self._cast_active():
+            return False
+        try:
+            if h.idle_active or h.demuxer_cache_idle:
+                return False
+            return (h.demuxer_cache_duration or 0) < self._AHEAD_ENOUGH_S
+        except Exception:
+            return False
+
     def _check_audio_health(self):
         """Staged recovery: (0) ao-reload with current settings;
         (1) shed to audio-device=auto + shared mode and reload —
@@ -1768,7 +1798,12 @@ class MpvController(_CastTransportMixin, QObject):
         pause so the user sees a stopped player instead of the queue
         racing silently. Each action re-arms the check; a healthy check
         resets the stage."""
-        if not self._audio_is_zombie():
+        zombie = self._audio_is_zombie()
+        if zombie and self._still_waiting():
+            self._schedule_audio_health_check()
+            return
+        self._waiting_at = None
+        if not zombie:
             self._audio_health_stage = 0
             try:
                 # Audible audio confirmed → the error streak (if any) is

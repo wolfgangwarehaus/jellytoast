@@ -12,6 +12,7 @@ name, for a screen that wants one. A car's is what it was made for.
     Queue() -> (aa{sv} items, i current)
     JumpTo(u index)
     Cover(s key, u size) -> (s url)
+    Rest()  (the screen is gone: an app started for it alone may quit)
     Favourite  (b, read and write: the current track)
     GreyListed  (b, read and write: the current track; see ``greylist``)
     QueueChanged()    LibraryChanged()    Failed(s words)
@@ -372,6 +373,12 @@ class BrowseInterface(ServiceInterface):
         image = await asyncio.wait_for(waiting, _COVER_WAIT_S)
         return await _in_pool(copy.keep, image)
 
+    # ── the end ──
+
+    @method()
+    def Rest(self):
+        async_io.call_on_gui(self._app.rest)
+
     # ── the heart ──
 
     @dbus_property()
@@ -537,6 +544,11 @@ class BrowseService(QObject):
         if shuffle != get_settings().shuffle:  # else the old queue is shuffled again first
             self._bus.shuffle_changed.emit(shuffle)
         self._bus.queue_play_now.emit(songs, start, context)
+
+    def rest(self) -> None:
+        from jellytoast import quick
+
+        quick.rest(QCoreApplication.instance())
 
     def jump(self, index: int) -> None:
         self._bus.track_jumped.emit(index)

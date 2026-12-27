@@ -60,6 +60,24 @@ def _cached_art_path(np: NowPlaying):
     return d / (hashlib.sha1(stem.encode("utf-8")).hexdigest() + ".png")
 
 
+def _save_art(pix, target) -> bool:
+    """The cover under its name whole, or not at all. A track announces itself
+    more than once, so the same file can be written again just after its address
+    went out: whoever read it then got half a PNG, and kept no cover."""
+    part = target.with_suffix(".part")
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if target.exists():
+            return True
+        if not pix.save(str(part), "PNG"):
+            return False
+        part.replace(target)
+        return True
+    except OSError as e:
+        logger.debug("MPRIS art: save failed: %s", e)
+        return False
+
+
 def _prune_art_dir(d) -> None:
     files = sorted(d.glob("*.png"), key=lambda f: f.stat().st_mtime, reverse=True)
     for old in files[_ART_KEEP:]:
@@ -524,14 +542,9 @@ class MprisService(QObject):
         def _loaded(pix, item_id=np.item_id):
             if pix is None or pix.isNull() or item_id != self._art_item:
                 return  # failed, or the track changed meanwhile
-            try:
-                target.parent.mkdir(parents=True, exist_ok=True)
-                if not pix.save(str(target), "PNG"):
-                    return
-                _prune_art_dir(target.parent)
-            except OSError as e:
-                logger.debug("MPRIS art: save failed: %s", e)
+            if not _save_art(pix, target):
                 return
+            _prune_art_dir(target.parent)
             if self._player:
                 art_url = target.as_uri()
                 self._schedule(lambda: self._player.update_metadata(np, art_url))

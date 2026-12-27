@@ -5,6 +5,9 @@ from __future__ import annotations
 
 import os
 
+# A launch that only wants to know the app runs: no window comes forward.
+QUIET_MESSAGE = b"quiet"
+
 
 def launch_message() -> bytes:
     """What a second launch sends: ``raise`` plus, on Wayland, the

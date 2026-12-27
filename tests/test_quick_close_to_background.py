@@ -91,3 +91,49 @@ def test_launching_again_brings_the_window_back(qapp, window, monkeypatch):
     w.hide()
     single.raise_requested.emit()
     assert w.isVisible()
+
+
+# ── started without a window (--background, for a car's screen) ──
+
+
+class _Engine:
+    def __init__(self):
+        self.said = {}
+
+    def rootContext(self):  # noqa: N802
+        return self
+
+    def setContextProperty(self, name, value):  # noqa: N802
+        self.said[name] = value
+
+
+@pytest.fixture
+def unseen(qapp, window, monkeypatch):
+    w, state = window
+    w.hide()
+    marks, quits = [], []
+    monkeypatch.setattr("jellytoast.boot_env.mark_render_attempt", lambda: marks.append(1))
+    monkeypatch.setattr(qapp, "quit", lambda: quits.append(1), raising=False)
+    engine = _Engine()
+    quick._keep_running_in_background(qapp, w, engine)
+    yield qapp, w, state, engine, marks, quits
+    del qapp._jt_unseen
+
+
+def test_an_app_nobody_opened_ends_with_the_screen(unseen):
+    app, _w, state, _engine, _marks, quits = unseen
+    state["np"] = NowPlaying(item_id="t1", is_paused=False)
+    assert quick.rest(app) is False  # it plays: it stays
+    state["np"] = NowPlaying(item_id="t1", is_paused=True)
+    assert quick.rest(app) is True
+    assert quits == [1]
+
+
+def test_opening_it_shows_the_window_and_keeps_the_app(unseen):
+    app, w, _state, engine, marks, quits = unseen
+    w._jt_bring_back()
+    assert w.isVisible()
+    assert engine.said == {"startHidden": False}
+    assert marks == [1]  # the renderer is on trial from its first frame on
+    assert quick.rest(app) is False
+    assert not quits

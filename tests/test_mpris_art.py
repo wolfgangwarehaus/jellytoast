@@ -82,6 +82,28 @@ class TestArtCache:
         assert left[0] == f"{5:03d}.png"  # the 5 oldest went
 
 
+class TestSaving:
+    def test_a_cover_is_there_whole_or_not_at_all(self, qapp, tmp_path):
+        from PySide6.QtGui import QPixmap
+
+        pix = QPixmap(64, 64)
+        pix.fill()
+        target = tmp_path / "art" / "abc.png"
+        assert _mpris._save_art(pix, target)
+        assert QPixmap(str(target)).width() == 64
+        assert [f.name for f in target.parent.iterdir()] == ["abc.png"]
+
+    def test_a_cover_somebody_may_be_reading_is_left_alone(self, qapp, tmp_path):
+        class Pix:
+            def save(self, *_a):
+                raise AssertionError("written again")
+
+        target = tmp_path / "abc.png"
+        target.write_bytes(b"there already")
+        assert _mpris._save_art(Pix(), target)
+        assert target.read_bytes() == b"there already"
+
+
 class TestRestoredSession:
     def test_restored_track_reads_paused_where_it_left_off(self, qapp, player, monkeypatch):
         # Last session's track comes back paused: the lock screen should
