@@ -97,9 +97,9 @@ deploy)
     build="$(git -C "$ROOT" describe --always --dirty --abbrev=7) $(date '+%Y-%m-%d %H:%M')"
     on_phone "printf '%s\n' '$build' > $REMOTE_DIR/src/jellytoast/DEV_BUILD"
     # The launcher: same id as the packaged one, so the home screen's icon
-    # (and the app's own window matching) use it; user-level entries win.
+    # (and the app's own window matching) use it; user-level entries win. It keeps
+    # the packaged name too: `status` and Settings → About say it's a dev build.
     sed -e "s|^Exec=.*|Exec=env PYTHONPATH=$home/$REMOTE_DIR/src JT_QML_RELOAD=1 python3 -m jellytoast|" \
-        -e "s|^Name=.*|Name=jellytoast dev|" \
         "$ROOT/packaging/$APP_ID.desktop" |
         on_phone "cat > .local/share/applications/$APP_ID.desktop"
     on_phone "kbuildsycoca6 >/dev/null 2>&1 || true"
