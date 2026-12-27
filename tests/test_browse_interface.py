@@ -850,6 +850,27 @@ def test_nothing_to_grey_list(screen, isolated_settings, station):
     assert not isolated_settings.grey_list["track"]
 
 
+# ── LibraryShuffle ──────────────────────────────────────────────────────────
+
+
+def _shuffles(screen):
+    screen.settle()
+    said = [h[1]["LibraryShuffle"] for h in screen.heard if "LibraryShuffle" in str(h[1:])]
+    screen.heard.clear()
+    return said
+
+
+def test_library_shuffle_is_the_queue_and_not_the_switch(screen):
+    assert screen.interface.LibraryShuffle is False
+    _play(screen, "shuffle", -1, False)
+    assert (_shuffles(screen), screen.interface.LibraryShuffle) == ([True], True)
+    PlayerBus.get().next_track.emit()
+    assert _shuffles(screen) == []  # the next song is still from there
+
+    _play(screen, "album:al3", -1, True)  # an album, shuffled
+    assert (_shuffles(screen), screen.interface.LibraryShuffle) == ([False], False)
+
+
 # ── Cover ───────────────────────────────────────────────────────────────────
 
 
