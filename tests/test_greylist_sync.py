@@ -74,7 +74,7 @@ def server():
 
 
 @pytest.fixture
-def device(server, isolated_settings, fresh_bus, monkeypatch):  # noqa: F811
+def device(qapp, server, isolated_settings, fresh_bus, monkeypatch):  # noqa: F811
     """``device(name)`` is the one the test goes on with; each has its own
     copy of the list. ``device.sync()`` syncs it."""
     from jellytoast import offline, providers
