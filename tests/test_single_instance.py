@@ -83,6 +83,21 @@ def test_second_acquire_returns_false_and_signals_first(qapp):
             first._mem.detach()
 
 
+def test_a_quiet_launch_brings_no_window_forward(qapp):
+    """``--background``: it learns that the app runs, and leaves it at that."""
+    key = _unique_key()
+    first, second = SingleInstance(key), SingleInstance(key, quiet=True)
+    try:
+        assert first.acquire() is True
+        spy = QSignalSpy(first.raise_requested)
+        assert second.acquire() is False
+        assert not spy.wait(400)
+        assert spy.count() == 0
+    finally:
+        if first._mem is not None:
+            first._mem.detach()
+
+
 def test_stale_segment_recovers(qapp, monkeypatch):
     """If the segment exists but no listener answers (the previous
     holder was SIGKILL'd), acquire() detaches the stale segment and

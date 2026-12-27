@@ -436,6 +436,34 @@ def test_watchdog_stage0_reloads_ao(out_settings):
     assert ctrl._scheduled == 1  # re-armed
 
 
+def test_watchdog_waits_for_a_slow_stream(out_settings):
+    # Nothing has arrived and the time stands still: the output is not dead,
+    # mpv opens it with the first sound (a phone on mobile data, 2026-12-26).
+    ctrl = _watchdog_ctrl(out_settings)
+    ctrl._mpv.time_pos = 0.0
+    ctrl._mpv.demuxer_cache_idle = False
+    ctrl._mpv.demuxer_cache_duration = None
+    for _ in range(3):
+        ctrl._check_audio_health()
+    assert not ctrl._mpv.commands and ctrl._scheduled == 3
+    # the time runs on without sound: that one is dead
+    ctrl._mpv.time_pos = 9.0
+    ctrl._check_audio_health()
+    assert ("ao-reload",) in ctrl._mpv.commands
+
+
+def test_the_player_has_the_line_first(out_settings):
+    ctrl = _watchdog_ctrl(out_settings)
+    ctrl._mpv.demuxer_cache_idle = False
+    ctrl._mpv.demuxer_cache_duration = 3.0
+    assert ctrl.still_filling()
+    ctrl._mpv.demuxer_cache_duration = 60.0
+    assert not ctrl.still_filling()
+    ctrl._mpv.demuxer_cache_duration = 3.0
+    ctrl._mpv.demuxer_cache_idle = True  # all of it is here
+    assert not ctrl.still_filling()
+
+
 def test_watchdog_stage1_sheds_to_auto_shared(out_settings):
     ctrl = _watchdog_ctrl(out_settings)
     ctrl._audio_health_stage = 1

@@ -47,7 +47,9 @@ def relay_to_running() -> bool:
 
 
 def main() -> None:
-    if relay_to_running():
+    # --background: for a screen outside this app (a car's). One that runs
+    # already is what it wants; its window stays where it is.
+    if "--background" not in sys.argv and relay_to_running():
         sys.exit(0)
     # Process setup that must precede the first Qt import (either path).
     from jellytoast import (

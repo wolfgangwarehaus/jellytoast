@@ -12,8 +12,10 @@ name, for a screen that wants one. A car's is what it was made for.
     Queue() -> (aa{sv} items, i current)
     JumpTo(u index)
     Cover(s key, u size) -> (s url)
+    Rest()  (the screen is gone: an app started for it alone may quit)
     Favourite  (b, read and write: the current track)
     GreyListed  (b, read and write: the current track; see ``greylist``)
+    LibraryShuffle  (b, read: the queue is a shuffle of the whole library)
     QueueChanged()    LibraryChanged()    Failed(s words)
 
 The pages and their ids are ``browse_tree``'s. An item has the fields in
@@ -34,7 +36,7 @@ import sys
 from collections import OrderedDict
 from typing import Any, Callable, Dict, List, Optional
 
-from dbus_next import Variant
+from dbus_next import PropertyAccess, Variant
 from dbus_next.service import ServiceInterface, dbus_property, method, signal
 from PySide6.QtCore import QCoreApplication, QObject, QTimer, Slot
 
@@ -162,13 +164,15 @@ class _Listing:
 
 class BrowseInterface(ServiceInterface):
     """The D-Bus half. ``app`` is the GUI-thread half; it sets ``queue``,
-    ``favourite`` and ``grey_listed``, everything else here stays on the loop."""
+    ``favourite``, ``grey_listed`` and ``library_shuffle``, everything else here
+    stays on the loop."""
 
     def __init__(self, app: "BrowseService"):
         super().__init__(INTERFACE)
         self.queue: tuple = ([], -1)  # items in play order, current index
         self.favourite = False
         self.grey_listed = False
+        self.library_shuffle = False
         self._app = app
         self._listings: "OrderedDict[str, _Listing]" = OrderedDict()
         self._library = 0  # goes up with every LibraryChanged
@@ -372,6 +376,12 @@ class BrowseInterface(ServiceInterface):
         image = await asyncio.wait_for(waiting, _COVER_WAIT_S)
         return await _in_pool(copy.keep, image)
 
+    # ── the end ──
+
+    @method()
+    def Rest(self):
+        async_io.call_on_gui(self._app.rest)
+
     # ── the heart ──
 
     @dbus_property()
@@ -393,6 +403,12 @@ class BrowseInterface(ServiceInterface):
     def GreyListed(self, on: "b"):
         # Answered like the heart. The song plays on; a shuffle won't bring it again.
         async_io.call_on_gui(lambda: self._app.grey_list(bool(on)))
+
+    # ── where the queue is from ──
+
+    @dbus_property(access=PropertyAccess.READ)
+    def LibraryShuffle(self) -> "b":
+        return self.library_shuffle
 
     def song_liked(self, song_id: str, on: bool) -> None:
         """Keep the songs read so far in step: played again from here they
@@ -504,6 +520,7 @@ class BrowseService(QObject):
             if queue != self.interface.queue:
                 self.interface.queue = queue
                 self._tell(self.interface.QueueChanged)
+            self._show_library_shuffle()
         self._show_favourite(get_now_playing().is_favorite)
         self._show_grey_listed()
 
@@ -525,6 +542,14 @@ class BrowseService(QObject):
             self.interface.grey_listed = on
             self._tell(lambda: self.interface.emit_properties_changed({"GreyListed": on}))
 
+    def _show_library_shuffle(self) -> None:
+        # The queue's source, not the player's shuffle switch: an album can
+        # play shuffled too.
+        on = bool(self._queue.queue) and self._queue.context.kind is QueueKind.SHUFFLE
+        if on != self.interface.library_shuffle:
+            self.interface.library_shuffle = on
+            self._tell(lambda: self.interface.emit_properties_changed({"LibraryShuffle": on}))
+
     @Slot()
     def _on_library(self) -> None:
         self._tell(self.interface.library_changed)
@@ -537,6 +562,11 @@ class BrowseService(QObject):
         if shuffle != get_settings().shuffle:  # else the old queue is shuffled again first
             self._bus.shuffle_changed.emit(shuffle)
         self._bus.queue_play_now.emit(songs, start, context)
+
+    def rest(self) -> None:
+        from jellytoast import quick
+
+        quick.rest(QCoreApplication.instance())
 
     def jump(self, index: int) -> None:
         self._bus.track_jumped.emit(index)

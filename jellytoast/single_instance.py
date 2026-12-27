@@ -26,7 +26,11 @@ import os
 from PySide6.QtCore import QObject, QSharedMemory, Signal
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 
-from jellytoast.single_instance_msg import launch_message, parse_launch_message  # noqa: F401
+from jellytoast.single_instance_msg import (  # noqa: F401
+    QUIET_MESSAGE,
+    launch_message,
+    parse_launch_message,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -108,9 +112,12 @@ class SingleInstance(QObject):
     _CONNECT_TIMEOUT_MS = 500
     _WRITE_TIMEOUT_MS = 500
 
-    def __init__(self, key: str, parent=None):
+    def __init__(self, key: str, parent=None, quiet: bool = False):
+        """``quiet``: a running instance is found, but not asked to come
+        forward (``--background``)."""
         super().__init__(parent)
         self._key = key
+        self._quiet = quiet
         # Per-user socket name avoids collisions across user accounts
         # on a multi-user box (LocalServer's default abstract socket
         # is system-global on Linux).
@@ -194,7 +201,7 @@ class SingleInstance(QObject):
         sock.connectToServer(self._socket_name)
         if not sock.waitForConnected(self._CONNECT_TIMEOUT_MS):
             return False
-        sock.write(launch_message())
+        sock.write(QUIET_MESSAGE if self._quiet else launch_message())
         sock.flush()
         sock.waitForBytesWritten(self._WRITE_TIMEOUT_MS)
         sock.disconnectFromServer()
@@ -208,9 +215,13 @@ class SingleInstance(QObject):
             return
         # Any connection means "another launch happened, please come
         # forward"; the message may carry the launcher's activation token.
+        # Only one that wants no window (--background) says so.
         try:
             sock.waitForReadyRead(200)
-            self.activation_token = parse_launch_message(bytes(sock.readAll().data()))
+            said = bytes(sock.readAll().data())
+            if said == QUIET_MESSAGE:
+                return
+            self.activation_token = parse_launch_message(said)
         finally:
             sock.disconnectFromServer()
             sock.deleteLater()

@@ -487,6 +487,11 @@ class QtDecodeTap(QObject):
     # Hold downloaded bodies in files here instead of RAM (the phone UI sets
     # it; None = RAM). See _Spool.
     SPOOL_DIR: Optional[str] = None
+    # True while the player itself still needs the line (the phone UI sets
+    # it): the same song again for the bars, and the next one, wait. Three
+    # FLACs at once kept a phone on mobile data silent for a minute.
+    HOLD: Optional[Callable[[], bool]] = None
+    _HOLD_MS = 1000
 
     # |lead| beyond this many seconds means a real seek — restart the
     # decoder at the target (a RAM-only re-run; the body is held).
@@ -555,6 +560,7 @@ class QtDecodeTap(QObject):
         self._next_reply = None
         self._srcbuf = None  # QBuffer wrapping _body for the decoder
         self._drain_timer = None  # QTimer, created on first decode
+        self._hold_timer = None  # QTimer, created the first time HOLD says so
         # One restart in flight at a time — the worker keeps detecting
         # the gap until the restart lands, and a queued storm of
         # restarts would each abort the previous decode.
@@ -742,6 +748,8 @@ class QtDecodeTap(QObject):
         if self._body is not None:
             self._start_decoder(start_ms)
             return
+        if self._held():
+            return
         from PySide6.QtCore import QUrl
         from PySide6.QtNetwork import QNetworkReply, QNetworkRequest
 
@@ -836,6 +844,26 @@ class QtDecodeTap(QObject):
         reply.readyRead.connect(_accumulate)
         reply.finished.connect(_complete)
 
+    def _held(self) -> bool:
+        """The line is the player's for now; looked at again in a second."""
+        hold = type(self).HOLD
+        if hold is None or not hold():
+            return False
+        if self._hold_timer is None:
+            from PySide6.QtCore import QTimer
+
+            self._hold_timer = QTimer(self, singleShot=True, interval=self._HOLD_MS)
+            self._hold_timer.timeout.connect(self._after_hold)
+        if not self._hold_timer.isActive():
+            self._hold_timer.start()
+        return True
+
+    def _after_hold(self) -> None:
+        idle = self._dec is None and self._reply is None and self._body is None
+        if self._source and idle and (self._started or self.prefetch):
+            self._begin_decode(max(0, self._target_ms))
+        self._kick_next()
+
     # ── next-track body ─────────────────────────────────────────────
 
     def _prefetch_cap(self) -> int:
@@ -879,6 +907,7 @@ class QtDecodeTap(QObject):
             or self._reply is not None  # the current body still downloading
             or not (self._started or self.prefetch)
             or not _numpy_available()
+            or self._held()
         ):
             return
         from PySide6.QtCore import QUrl

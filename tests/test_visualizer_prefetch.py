@@ -33,3 +33,28 @@ def test_start_does_not_double_fetch_in_flight(tap):
     t._reply = object()  # prefetch in flight
     t.start()
     assert calls == []
+
+
+def test_the_bars_wait_until_the_player_has_enough(qapp, monkeypatch):
+    # The same song a second time, and the next one, on a slow line: silence.
+    asked = []
+
+    class Net:
+        def get(self, req):
+            asked.append(req.url().toString())
+            raise RuntimeError("far enough")
+
+    monkeypatch.setattr("jellytoast.async_io.get_qnam", lambda: Net())
+    filling = [True]
+    monkeypatch.setattr(QtDecodeTap, "HOLD", staticmethod(lambda: filling[0]))
+    t = QtDecodeTap(sample_rate=44100)
+    t.prefetch = True
+    t.set_source("http://x/a.flac")
+    t.prefetch_next("http://x/b.flac")
+    assert asked == [] and t._hold_timer.isActive()
+    t._after_hold()
+    assert asked == []
+    filling[0] = False
+    with pytest.raises(RuntimeError):
+        t._after_hold()
+    assert asked == ["http://x/a.flac"]
