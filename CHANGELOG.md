@@ -12,6 +12,9 @@ developer-facing history lives in [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
      should stand alone: the Store "What's new" shows just the title (+ first
      sentence in --detail mode). -->
 
+- **Navidrome knows when you pause.** On Navidrome versions that support it,
+  "now playing" follows your pauses, jumps and stops instead of guessing.
+
 ## [0.3.0] — 2026-12-24
 
 - **A new look: Terminal.** Monospace type, square boxes that fit together,
