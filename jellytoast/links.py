@@ -4,7 +4,8 @@ web page or a home dashboard can use them.
 
 A link only shows the item. It never plays, so no page can start music. A
 program on this machine can: ``jellytoast --play-on "Kitchen" LINK`` plays it
-on that cast device (add ``--background`` for no window; the phone UI only).
+on that cast device and opens the player (with ``--background``: no window;
+the phone UI only).
 
 Qt-free: the light launcher (``jellytoast.launch``) reads them too."""
 

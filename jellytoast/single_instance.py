@@ -111,8 +111,9 @@ class SingleInstance(QObject):
     raise_requested = Signal()
     # ... and that launch was given a link: (kind, id), after raise_requested.
     open_requested = Signal(str, str)
-    # ... or to be played on a speaker: (kind, id, the speaker's name).
-    play_on_requested = Signal(str, str, str)
+    # ... or to be played on a speaker: (kind, id, the speaker's name, whether
+    # the window came forward for it).
+    play_on_requested = Signal(str, str, str, bool)
 
     # Per-key timeouts. Sub-second so a stale-segment retry doesn't
     # noticeably delay launch, but generous enough to absorb a busy
@@ -238,6 +239,6 @@ class SingleInstance(QObject):
         if not quiet:
             self.raise_requested.emit()
         if link and speaker:
-            self.play_on_requested.emit(*link, speaker)
+            self.play_on_requested.emit(*link, speaker, not quiet)
         elif link and not quiet:
             self.open_requested.emit(*link)

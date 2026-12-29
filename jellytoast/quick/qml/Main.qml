@@ -857,5 +857,23 @@ ApplicationWindow {
             if (!(cur && ((cur.album && cur.album.id === item.id) || cur.parentId === item.id)))
                 win.openItem(kind, item)
         }
+        // a launch that plays (--play-on): the full player, once the track is there
+        function onPlayerWanted() {
+            if (player.hasTrack)
+                nowPlaying.open()
+            else
+                playerSoon.restart()
+        }
+    }
+    Timer { id: playerSoon; interval: 15000 }
+    Connections {
+        target: player
+        enabled: playerSoon.running
+        function onChanged() {
+            if (player.hasTrack) {
+                playerSoon.stop()
+                nowPlaying.open()
+            }
+        }
     }
 }

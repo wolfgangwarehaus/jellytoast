@@ -51,6 +51,7 @@ def _tracks_for(prov, kind: str, item_id: str) -> List[Dict]:
 class Actions(QObject):
     toast = Signal(str)  # short confirmation for the UI ("Added to queue")
     openRequested = Signal(str, "QVariantMap")  # show this item: kind, its fields
+    playerWanted = Signal()  # open the full player, once it has a track
 
     def open_link(self, kind: str, item_id: str) -> None:
         """Show what a ``jellytoast://`` link names (``jellytoast.links``):

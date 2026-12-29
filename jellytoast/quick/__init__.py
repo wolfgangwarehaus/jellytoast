@@ -430,10 +430,20 @@ def run(app, *, background: bool = False) -> "int | None":
     _keep_running_in_background(app, win, engine)
     open_link = engine._jt_keep[1]["actions"].open_link
 
-    def play_on(kind: str, item_id: str, speaker: str) -> None:
-        """``--play-on``: this item on that speaker, in place of what plays."""
+    def play_on(kind: str, item_id: str, speaker: str, show: bool) -> None:
+        """``--play-on``: this item on that speaker, in place of what plays.
+        ``show``: the full player opens with it (not for ``--background``)."""
         bridge = engine._jt_keep[1]
-        bridge["cast"].play_on(speaker, lambda: bridge["actions"].run(kind, item_id, "", "play"))
+        cast, actions = bridge["cast"], bridge["actions"]
+
+        def go():
+            actions.run(kind, item_id, "", "play")
+            if show:
+                actions.playerWanted.emit()
+
+        if show and cast.active != speaker:
+            actions.toast.emit(cast.tr("Connecting to {0}…").format(speaker))
+        cast.play_on(speaker, go)
 
     single = getattr(app, "_single_instance", None)
     if single is not None:
@@ -453,7 +463,7 @@ def run(app, *, background: bool = False) -> "int | None":
     asked = links.parse(links.in_args(sys.argv))
     speaker = links.play_on(sys.argv)
     if asked and speaker:
-        play_on(*asked, speaker)
+        play_on(*asked, speaker, not background)
     elif asked:  # started by a link
         open_link(*asked)
 

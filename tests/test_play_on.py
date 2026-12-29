@@ -53,7 +53,7 @@ def test_a_running_copy_is_asked_to_play(qapp, monkeypatch, quiet):
         assert second.acquire() is False
         if play.count() == 0:
             play.wait(3000)
-        assert list(play.at(0)) == ["album", "abc", "Home group"]
+        assert list(play.at(0)) == ["album", "abc", "Home group", not quiet]
         assert opened.count() == 0 and raised.count() == (0 if quiet else 1)
     finally:
         if first._mem is not None:
@@ -142,3 +142,32 @@ def test_nothing_plays_without_the_speaker(play_on):
 def test_nothing_plays_when_it_does_not_answer(play_on):
     seen = play_on(Manager(["Home group"], answers=False))
     assert seen.played == 0 and len(seen.failed) == 1
+
+
+def test_the_full_player_opens_once_it_has_the_track(qapp, monkeypatch):
+    from jellytoast import quick
+    from jellytoast.providers import get_provider
+
+    monkeypatch.setattr(type(get_provider()), "is_authenticated", property(lambda self: False))
+    set_now_playing(NowPlaying())
+    engine = quick.build_engine(qapp, start_core=False)
+    win, bridge = engine.rootObjects()[0], engine._jt_keep[1]
+    page = win.findChild(object, "nowPlaying")
+
+    def track(np):
+        set_now_playing(np)
+        bridge["player"].changed.emit()
+        qapp.processEvents()
+
+    try:
+        track(NowPlaying(item_id="a", title="A", stream_url="http://s/a"))
+        assert page.property("shown") is False  # a track alone doesn't open it
+        track(NowPlaying())
+        bridge["actions"].playerWanted.emit()
+        assert page.property("shown") is False
+        track(NowPlaying(item_id="b", title="B", stream_url="http://s/b"))
+        assert page.property("shown") is True
+    finally:
+        set_now_playing(NowPlaying())
+        win.close()
+        engine.deleteLater()
