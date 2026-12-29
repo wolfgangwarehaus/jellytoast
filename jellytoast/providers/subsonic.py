@@ -21,6 +21,7 @@ import logging
 import re
 import secrets
 import threading
+import time
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlencode
 
@@ -251,6 +252,9 @@ class SubsonicProvider(MediaProvider):
         self._auth_mode_api_key = self.settings.subsonic_auth_mode_api_key
         # (server_url, {extension name: versions}) — see _extensions().
         self._ext_cache: Optional[Tuple[str, Dict[str, List[int]]]] = None
+        # The last state told to the server: item id, state, position in ms,
+        # time.monotonic() (see _report_state).
+        self._reported: Optional[Tuple[str, str, int, float]] = None
 
     # ── Identity ──────────────────────────────────────────────────────
 
@@ -1522,8 +1526,12 @@ class SubsonicProvider(MediaProvider):
     ) -> None:
         """Subsonic's "now playing" stamp. submission=false signals
         playback started; the server uses this for the 'now playing'
-        row in admin tools and other clients listening for activity."""
+        row in admin tools and other clients listening for activity.
+        A server with ``playbackReport`` gets that instead."""
         if not item_id:
+            return
+        if self._reports_playback():
+            self._report_state(item_id, "starting", position_ticks)
             return
         try:
             self._request(
@@ -1546,9 +1554,26 @@ class SubsonicProvider(MediaProvider):
         media_source_id: str = "",
         event_name: str = "",
     ) -> None:
-        """Subsonic has no progress endpoint — server tracks playback
-        state from the stream URL itself. No-op."""
-        return
+        """Plain Subsonic has no progress endpoint: nothing to send. With
+        ``playbackReport`` the server moves the position on by itself, so
+        it only hears about a pause, a resume and a jump."""
+        # Only from what the start already found out: asked here, a server
+        # that is gone would be asked again every few seconds.
+        cache = getattr(self, "_ext_cache", None)
+        if not item_id or cache is None or cache[0] != self._server_url:
+            return
+        if "playbackReport" not in cache[1]:
+            return
+        state = "paused" if is_paused else "playing"
+        position_ms = position_ticks // 10_000
+        last = getattr(self, "_reported", None)
+        if last is not None and last[:2] == (item_id, state):
+            expected = last[2]
+            if not is_paused:
+                expected += int((time.monotonic() - last[3]) * 1000)
+            if abs(position_ms - expected) < self.PLAYBACK_DRIFT_MS:
+                return
+        self._report_state(item_id, state, position_ticks)
 
     def report_playback_stopped(
         self,
@@ -1557,28 +1582,63 @@ class SubsonicProvider(MediaProvider):
         play_session_id: str = "",
         play_method: str = "DirectStream",
         media_source_id: str = "",
+        is_play: bool = True,
     ) -> None:
-        """submission=true increments play count + adds to history.
-        The de-facto Last.fm rule is to send it once after >50% play
-        or >4 minutes; the player_backend flow calls this on natural
-        end (force_finished=True), which matches that intent."""
+        """submission=true increments play count + adds to history, and
+        the server takes it as it comes: the caller decides with
+        ``is_play`` (half the song or 4 minutes, see player_backend)."""
         if not item_id:
             return
+        if is_play:
+            try:
+                self._request(
+                    "scrobble",
+                    {
+                        "id": item_id,
+                        "submission": "true",
+                    },
+                )
+            except Exception as e:
+                # No-throw contract, but never log-free: on Subsonic this call
+                # IS the play-count write and the server-side Last.fm /
+                # ListenBrainz forward (in-app LB is gated off when the server
+                # scrobbles) — a swallowed failure is an unrecoverable, invisible
+                # lost scrobble with no queue/retry behind it.
+                logger.warning("scrobble submission failed for %s: %s", item_id, e)
+        if self._reports_playback():
+            self._report_state(item_id, "stopped", position_ticks)
+
+    # How far the position may be from where the server believes it is
+    # before it is told again.
+    PLAYBACK_DRIFT_MS = 3_000
+
+    def _reports_playback(self) -> bool:
+        return "playbackReport" in self._extensions()
+
+    def _report_state(self, item_id: str, state: str, position_ticks: int) -> None:
+        """OpenSubsonic ``reportPlayback``. ``ignoreScrobble`` always: the
+        play count and the scrobble come from ``report_playback_stopped``'s
+        submission, and the server would add a second one."""
+        position_ms = max(0, position_ticks // 10_000)
         try:
             self._request(
-                "scrobble",
+                "reportPlayback",
                 {
-                    "id": item_id,
-                    "submission": "true",
+                    "mediaId": item_id,
+                    "mediaType": "song",
+                    "positionMs": position_ms,
+                    "state": state,
+                    "ignoreScrobble": "true",
                 },
             )
-        except Exception as e:
-            # No-throw contract, but never log-free: on Subsonic this call
-            # IS the play-count write and the server-side Last.fm /
-            # ListenBrainz forward (in-app LB is gated off when the server
-            # scrobbles) — a swallowed failure is an unrecoverable, invisible
-            # lost scrobble with no queue/retry behind it.
-            logger.warning("scrobble submission failed for %s: %s", item_id, e)
+        except SubsonicError as e:
+            # Refused (a radio station isn't a song it knows): asking again
+            # every few seconds wouldn't help, so it counts as told.
+            logger.debug("reportPlayback %s refused for %s: %s", state, item_id, e)
+        except Exception:
+            self._reported = None  # didn't arrive: the next progress tries again
+            return
+        self._reported = (item_id, state, position_ms, time.monotonic())
 
     def mark_played(self, item_id: str) -> None:
         """Subsonic auto-marks played from the scrobble report; no

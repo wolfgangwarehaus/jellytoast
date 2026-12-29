@@ -461,7 +461,12 @@ class MediaProvider(ABC):
         play_session_id: str = "",
         play_method: str = "DirectStream",
         media_source_id: str = "",
-    ) -> None: ...
+        is_play: bool = True,
+    ) -> None:
+        """``is_play``: enough was heard to count as a play. For servers
+        that leave the counting to the client (Subsonic); Jellyfin counts
+        by itself."""
+        ...
 
     @abstractmethod
     def mark_played(self, item_id: str) -> None: ...

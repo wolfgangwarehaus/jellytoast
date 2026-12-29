@@ -28,6 +28,10 @@ developer-facing history lives in [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
   grey list". It stays in your library, but shuffles, smart playlists and radio
   skip it. Pick it yourself and it plays as always. It's a playlist called
   "Grey list" on your server, so all your devices share it.
+- **Navidrome knows when you pause.** On Navidrome versions that support it,
+  "now playing" follows your pauses, jumps and stops instead of guessing.
+- **Skipped songs no longer count as played.** On Navidrome and other Subsonic
+  servers a play counts after half the song or 4 minutes.
 
 ## [0.3.0] — 2026-12-24
 
