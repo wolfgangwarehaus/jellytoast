@@ -821,7 +821,14 @@ class MpvController(_CastTransportMixin, QObject):
         already in flight (e.g. queue auto-advance), emit a Stopped
         for that outgoing item first so the server doesn't time the
         previous session out at 60s and double-attribute play counts."""
-        self._end_play_session_if_active(force_finished=False)
+        # The same song going on where it was (a cast handing it back) is
+        # still one listen: what was heard so far carries over.
+        same = self._session_item_id == np.item_id and np.position_ticks > 0
+        heard = (self._heard_ms, self._heard_from_ms) if same else (0, np.position_ticks // 10_000)
+        counted = self._end_play_session_if_active(force_finished=False) and same
+        self._heard_ms, self._heard_from_ms = heard
+        self._heard_last_ms, self._heard_counted = None, counted
+        self._session_duration_ms = np.duration_ticks // 10_000
         self._session_item_id = np.item_id
         self._session_id = uuid.uuid4().hex
         self._session_play_method = self._resolve_play_method()
@@ -852,14 +859,50 @@ class MpvController(_CastTransportMixin, QObject):
         except Exception:
             return False
 
-    def _end_play_session_if_active(self, force_finished: bool = False):
+    # What was heard of the session's song (see _note_heard): how much, from
+    # where it started, the last position seen, and whether an earlier part
+    # of the same listen was counted already.
+    _heard_ms = _heard_from_ms = _session_duration_ms = 0
+    _heard_last_ms: Optional[int] = None
+    _heard_counted = False
+    # A play counts from half the song or this much, whichever is less.
+    PLAY_COUNT_MAX_MS = 4 * 60_000
+    # A bigger step than this between two positions is a seek, not listening
+    # (as in scrobble/manager.py).
+    HEARD_MAX_STEP_MS = 5_000
+
+    def _note_heard(self, ms: int) -> None:
+        """Add up what was really heard of the session's song. Kept apart
+        from now-playing: on Next that already is the new song by the time
+        the old one's session closes."""
+        last, self._heard_last_ms = self._heard_last_ms, ms
+        if last is not None and 0 < ms - last <= self.HEARD_MAX_STEP_MS:
+            self._heard_ms += ms - last
+
+    def _is_a_play(self, finished: bool) -> bool:
+        """Whether the session counts as a play of its song."""
+        if self._heard_counted:
+            return False
+        np = get_now_playing()
+        # Some streams tell their length only once they play.
+        duration = self._session_duration_ms
+        if not duration and np.item_id == self._session_item_id:
+            duration = np.duration_ticks // 10_000
+        need = min(duration // 2, self.PLAY_COUNT_MAX_MS) if duration > 0 else self.PLAY_COUNT_MAX_MS
+        # Played to its end counts too, unless it was picked up so late that
+        # the first part was a play by itself.
+        return self._heard_ms >= need or (finished and self._heard_from_ms < need)
+
+    def _end_play_session_if_active(self, force_finished: bool = False) -> bool:
         """Send a final Stopped for the current session and clear the
         session id. `force_finished` is True when the track played
         through to completion — we report PositionTicks at the
         track's known duration so the server's "watched %" math
-        crosses the auto-played threshold cleanly."""
+        crosses the auto-played threshold cleanly. Returns whether this
+        listen has been counted as a play, now or before."""
         if not self._session_item_id:
-            return
+            return False
+        is_play = self._is_a_play(force_finished)
         np = get_now_playing()
         # Use the live now-playing only if it still represents the
         # session item — otherwise report a position from whatever we
@@ -876,12 +919,13 @@ class MpvController(_CastTransportMixin, QObject):
         if not self._offline_suppresses_reporting():
             self._send_report(
                 lambda: self.api.report_playback_stopped(
-                    iid, position_ticks, play_session_id=sid, play_method=pm
+                    iid, position_ticks, play_session_id=sid, play_method=pm, is_play=is_play
                 )
             )
         self._session_item_id = ""
         self._session_id = ""
         self._session_play_method = "DirectStream"
+        return is_play or self._heard_counted
 
     def _report_session_start(self, np: NowPlaying):
         """Wrapper around api.report_playback_start that always pulls
@@ -2437,6 +2481,7 @@ class MpvController(_CastTransportMixin, QObject):
     def _on_position(self, ms: int):
         np = get_now_playing()
         np.position = ms
+        self._note_heard(ms)
         self.bus.position_updated.emit(ms)
         # Forward to Jellyfin only when the head has moved a noticeable
         # chunk — and reset the anchor on backwards jumps (seek) so the

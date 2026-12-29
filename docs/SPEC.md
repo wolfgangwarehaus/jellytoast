@@ -15,8 +15,8 @@ Native PySide6 desktop client for **Jellyfin** and **Subsonic / OpenSubsonic / N
 | Latest / newest media | Yes | Yes (`getAlbumList2?type=newest`) |
 | Random / shuffle pool | Yes | Yes (`getRandomSongs`) |
 | Favorites toggle | Yes | Yes (`star` / `unstar`) |
-| Play-count / mark-played | Yes (`/PlayedItems`) | Auto via `scrobble submission=true`; no explicit mark-played |
-| Playback reporting (Start / Progress / Stop with `PlaySessionId`) | Yes — `DirectStream` or `Transcode` | Start = `scrobble submission=false`; Stop = `scrobble submission=true`; no progress endpoint. With OpenSubsonic `playbackReport`: `reportPlayback` for start, pause, resume, jumps and stop, always `ignoreScrobble=true` (the stop's `scrobble` stays the one play count) |
+| Play-count / mark-played | Yes (`/PlayedItems`) | Auto via `scrobble submission=true` once half the song or 4 minutes were heard; no explicit mark-played |
+| Playback reporting (Start / Progress / Stop with `PlaySessionId`) | Yes — `DirectStream` or `Transcode` | Start = `scrobble submission=false`; Stop = `scrobble submission=true` if it was a play; no progress endpoint. With OpenSubsonic `playbackReport`: `reportPlayback` for start, pause, resume, jumps and stop, always `ignoreScrobble=true` (the stop's `scrobble` stays the one play count) |
 | Lyrics | Yes (`/Audio/{id}/Lyrics`, plain or synced) | Yes via OpenSubsonic `getLyricsBySongId` (synced & plain), normalized to Jellyfin shape |
 | Cover art | Yes | Yes (`getCoverArt`) |
 | Server-revoke logout | Yes | No-op (Subsonic is stateless per request) |

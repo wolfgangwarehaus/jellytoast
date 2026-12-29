@@ -864,3 +864,20 @@ def test_a_slow_server_gets_no_backlog_of_progress(qapp, monkeypatch):
     server.gate.set()
     settle()
     assert server.done == [("start", "a"), ("stop", "a"), ("start", "b"), ("progress", "b")]
+
+
+def test_position_updates_add_up_to_what_was_heard(controller, monkeypatch):
+    # The real path from the player's position to "was it a play".
+    sent = []
+    monkeypatch.setattr(
+        FakeProvider, "report_playback_stopped", lambda self, i, *a, **kw: sent.append((i, kw["is_play"]))
+    )
+    monkeypatch.setattr(controller, "_send_report", lambda send, **_k: send())
+    for item_id, until in (("a", 8_000), ("b", 110_000), ("c", 0)):
+        np = _np(item_id=item_id)
+        np.duration = 200_000
+        set_now_playing(np)
+        controller.play(np)
+        for ms in range(0, until + 1, 1000):
+            controller._on_position(ms)
+    assert sent == [("a", False), ("b", True)]

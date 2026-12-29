@@ -657,6 +657,7 @@ class JellyfinProvider(MediaProvider):
         play_session_id: str = "",
         play_method: str = "DirectStream",
         media_source_id: str = "",
+        is_play: bool = True,
     ) -> None:
         self.api.report_playback_stopped(
             item_id,

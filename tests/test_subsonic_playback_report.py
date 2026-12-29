@@ -127,3 +127,10 @@ def test_a_refused_report_is_not_repeated(server):
     for i in range(5):
         server.progress(5 if i else 0, i * 5)
     assert server.states == [("starting", 0), ("playing", 0)]
+
+
+def test_a_skip_ends_the_session_without_a_play(server):
+    server.p.report_playback_start("a")
+    server.p.report_playback_stopped("a", 8 * S, is_play=False)
+    assert server.count("scrobble") == 0
+    assert server.states[-1] == ("stopped", 8000)

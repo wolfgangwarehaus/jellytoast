@@ -1507,28 +1507,29 @@ class SubsonicProvider(MediaProvider):
         play_session_id: str = "",
         play_method: str = "DirectStream",
         media_source_id: str = "",
+        is_play: bool = True,
     ) -> None:
-        """submission=true increments play count + adds to history.
-        The de-facto Last.fm rule is to send it once after >50% play
-        or >4 minutes; the player_backend flow calls this on natural
-        end (force_finished=True), which matches that intent."""
+        """submission=true increments play count + adds to history, and
+        the server takes it as it comes: the caller decides with
+        ``is_play`` (half the song or 4 minutes, see player_backend)."""
         if not item_id:
             return
-        try:
-            self._request(
-                "scrobble",
-                {
-                    "id": item_id,
-                    "submission": "true",
-                },
-            )
-        except Exception as e:
-            # No-throw contract, but never log-free: on Subsonic this call
-            # IS the play-count write and the server-side Last.fm /
-            # ListenBrainz forward (in-app LB is gated off when the server
-            # scrobbles) — a swallowed failure is an unrecoverable, invisible
-            # lost scrobble with no queue/retry behind it.
-            logger.warning("scrobble submission failed for %s: %s", item_id, e)
+        if is_play:
+            try:
+                self._request(
+                    "scrobble",
+                    {
+                        "id": item_id,
+                        "submission": "true",
+                    },
+                )
+            except Exception as e:
+                # No-throw contract, but never log-free: on Subsonic this call
+                # IS the play-count write and the server-side Last.fm /
+                # ListenBrainz forward (in-app LB is gated off when the server
+                # scrobbles) — a swallowed failure is an unrecoverable, invisible
+                # lost scrobble with no queue/retry behind it.
+                logger.warning("scrobble submission failed for %s: %s", item_id, e)
         if self._reports_playback():
             self._report_state(item_id, "stopped", position_ticks)
 
