@@ -274,3 +274,53 @@ def test_light_launcher_starts_the_app_when_none_is_running(monkeypatch):
 
     monkeypatch.setenv("JT_INSTANCE_KEY", _unique_key())
     assert launch.relay_to_running() is False
+
+
+# ── jellytoast:// links ─────────────────────────────────────────────────
+
+
+def test_only_our_links_are_read():
+    from jellytoast.links import in_args, parse
+
+    assert parse("jellytoast://album/7hW0ziS_6N-x") == ("album", "7hW0ziS_6N-x")
+    assert parse("jellytoast:album/1") == ("album", "1")
+    assert parse("jellytoast://artist/9/") == ("artist", "9")
+    for bad in ("", "jellytoast://album/", "jellytoast://play/1", "https://album/1",
+                "jellytoast://album/../1", "jellytoast://album/1?x=2", "jellytoast://album/1\nraise"):
+        assert parse(bad) is None, bad
+    assert in_args(["jellytoast", "--background", "jellytoast://album/1"]) == "jellytoast://album/1"
+    assert in_args(["jellytoast://album/1"]) == ""  # (its own name)
+
+
+def test_a_link_travels_beside_the_activation_token(monkeypatch):
+    import sys
+
+    from jellytoast import single_instance_msg as msg
+
+    monkeypatch.setattr(sys, "argv", ["jellytoast", "jellytoast://album/abc"])
+    monkeypatch.setenv("XDG_ACTIVATION_TOKEN", "kwin-123_abc")
+    said = msg.launch_message()
+    assert msg.parse_launch_message(said) == "kwin-123_abc"
+    assert msg.parse_launch_link(said) == ("album", "abc")
+    monkeypatch.delenv("XDG_ACTIVATION_TOKEN")
+    assert msg.parse_launch_message(msg.launch_message()) == ""
+    assert msg.parse_launch_link(b"raise jellytoast://album/abc") is None
+
+
+def test_a_second_launch_hands_its_link_over(qapp, monkeypatch):
+    import sys
+
+    key = _unique_key()
+    first, second = SingleInstance(key), SingleInstance(key)
+    try:
+        assert first.acquire() is True
+        opened, raised = QSignalSpy(first.open_requested), QSignalSpy(first.raise_requested)
+        monkeypatch.setattr(sys, "argv", ["jellytoast", "jellytoast://album/abc"])
+        assert second.acquire() is False
+        if opened.count() == 0:
+            opened.wait(3000)
+        assert list(opened.at(0)) == ["album", "abc"]
+        assert raised.count() == 1
+    finally:
+        if first._mem is not None:
+            first._mem.detach()

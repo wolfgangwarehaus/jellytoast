@@ -3,7 +3,7 @@ Type=Application
 Name=jellytoast
 GenericName=Jellyfin / Subsonic Music Player
 Comment=Music player for Jellyfin and Navidrome servers
-Exec=jellytoast
+Exec=jellytoast %u
 Icon=io.github.wolfgangwarehaus.jellytoast
 Terminal=false
 Categories=AudioVideo;Audio;Player;
@@ -12,7 +12,7 @@ StartupNotify=true
 StartupWMClass=jellytoast
 # stays when closed while it plays: the Sizzlin Fajita switcher puts it in the tray at once
 X-SizzlinFajita-ClosesToBackground=playing
-# No MimeType / %U: jellytoast is a streaming client and has no local-file
-# or URL-open handler (no QFileOpenEvent filter, no argv parsing — the
-# single-instance relay only sends "raise"). Advertising audio/* handling
-# made double-clicking a file launch the app and silently ignore the file.
+# jellytoast://album/ID shows that album (jellytoast/links.py). No audio/* types:
+# this is a streaming client, a double-clicked file would start the app and
+# then be ignored.
+MimeType=x-scheme-handler/jellytoast;

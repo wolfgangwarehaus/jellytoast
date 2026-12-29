@@ -428,6 +428,10 @@ def run(app, *, background: bool = False) -> "int | None":
     app.setQuitOnLastWindowClosed(True)
     win = engine.rootObjects()[0]
     _keep_running_in_background(app, win, engine)
+    open_link = engine._jt_keep[1]["actions"].open_link
+    single = getattr(app, "_single_instance", None)
+    if single is not None:
+        single.open_requested.connect(open_link)
     # The library's first page goes out now, so it loads while the first
     # frame is drawn; the core (mpv, media controls, cast discovery — the
     # slow imports) starts only once that frame is on screen.
@@ -435,6 +439,13 @@ def run(app, *, background: bool = False) -> "int | None":
 
     if get_provider().is_authenticated:
         engine._jt_keep[1]["albums"].reload()
+    import sys
+
+    from jellytoast import links
+
+    asked = links.parse(links.in_args(sys.argv))
+    if asked:  # started by a link
+        open_link(*asked)
 
     def _start():
         _start_core_and_attach(app, engine)

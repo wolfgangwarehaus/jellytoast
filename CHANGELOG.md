@@ -21,6 +21,9 @@ developer-facing history lives in [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
   is still loading no longer gets its sound output restarted.
 - **Covers in other apps are always whole.** The lock screen or a car's screen
   could catch a cover half written and show none.
+- **Links that open an album.** `jellytoast://album/ID` (also `artist` and
+  `playlist`) shows it in jellytoast, from a home dashboard, a note or another
+  app. It only shows it: a link never starts the music.
 - **A grey list.** Long-press or right-click a song or album and pick "Add to
   grey list". It stays in your library, but shuffles, smart playlists and radio
   skip it. Pick it yourself and it plays as always. It's a playlist called

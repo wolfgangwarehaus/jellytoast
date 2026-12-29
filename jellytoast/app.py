@@ -962,6 +962,11 @@ class JellytoastWindow(_NavMixin, _SessionMixin, _CastDispatcherMixin, _ShuffleP
             return
         self.show()
         _boot_mark("window shown")
+        from jellytoast import links
+
+        asked = links.parse(links.in_args(sys.argv))
+        if asked:
+            QTimer.singleShot(0, lambda: self.open_link(*asked))
 
         # First idle turn after show ≈ first frame on screen. Boot is
         # over — stop the stall-traceback dumps with it.
@@ -2260,6 +2265,7 @@ def main():
         force_foreground(win)
 
     app._single_instance.raise_requested.connect(_raise_existing)
+    app._single_instance.open_requested.connect(win.open_link)
     # Mini player and tray are pure widget construction (no I/O), so
     # they stay up-front — they don't add measurable launch cost.
     mini = FloatingMiniPlayer()

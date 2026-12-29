@@ -810,6 +810,16 @@ class _NavMixin:
 
         run_async(fetch_fn, item_id, on_result=_on_tracks)
 
+    def open_link(self, kind: str, item_id: str):
+        """Show what a ``jellytoast://`` link names (``jellytoast.links``).
+        Nothing plays, and the queue stays as it is."""
+        if not self.provider.is_authenticated:
+            return
+        if kind == "artist":
+            self._show_artist_page(item_id)
+        else:
+            self._show_now_playing(preview_id=item_id, preview_kind=kind)
+
     def _open_currently_playing_album(self):
         """JT_NATIVE_ALBUM shortcut handler — open the *currently-playing*
         track's album in NowPlayingPage's preview mode. Doesn't disrupt

@@ -29,6 +29,7 @@ from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from jellytoast.single_instance_msg import (  # noqa: F401
     QUIET_MESSAGE,
     launch_message,
+    parse_launch_link,
     parse_launch_message,
 )
 
@@ -105,6 +106,8 @@ class SingleInstance(QObject):
     # to our server. Wire this to the host window's show / raise /
     # activateWindow trio.
     raise_requested = Signal()
+    # ... and that launch was given a link: (kind, id), after raise_requested.
+    open_requested = Signal(str, str)
 
     # Per-key timeouts. Sub-second so a stale-segment retry doesn't
     # noticeably delay launch, but generous enough to absorb a busy
@@ -222,7 +225,10 @@ class SingleInstance(QObject):
             if said == QUIET_MESSAGE:
                 return
             self.activation_token = parse_launch_message(said)
+            link = parse_launch_link(said)
         finally:
             sock.disconnectFromServer()
             sock.deleteLater()
         self.raise_requested.emit()
+        if link:
+            self.open_requested.emit(*link)

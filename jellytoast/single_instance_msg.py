@@ -4,6 +4,9 @@
 from __future__ import annotations
 
 import os
+import sys
+
+from jellytoast import links
 
 # A launch that only wants to know the app runs: no window comes forward.
 QUIET_MESSAGE = b"quiet"
@@ -14,9 +17,14 @@ def launch_message() -> bytes:
     activation token its launcher (the Plasma Mobile / Phosh home screen,
     a taskbar) handed it. Wayland only lets a window come forward with
     such a token — without it the running window stayed behind and the
-    launcher's "starting…" spinner ran until it gave up."""
+    launcher's "starting…" spinner ran until it gave up.
+
+    A link the launch was given (``jellytoast.links``) follows on a line of
+    its own."""
     token = os.environ.get("XDG_ACTIVATION_TOKEN", "").strip()
-    return b"raise" + ((" " + token).encode("utf-8", "replace") if token else b"")
+    link = links.in_args(sys.argv)
+    said = "raise" + (f" {token}" if token else "") + (f"\nopen {link}" if link else "")
+    return said.encode("utf-8", "replace")
 
 
 def parse_launch_message(data: bytes) -> str:
@@ -24,4 +32,12 @@ def parse_launch_message(data: bytes) -> str:
     text = bytes(data or b"").decode("utf-8", "replace").strip()
     if not text.startswith("raise"):
         return ""
-    return text[len("raise") :].strip()
+    return text.split("\n")[0][len("raise") :].strip()
+
+
+def parse_launch_link(data: bytes) -> "tuple[str, str] | None":
+    """What a launch message asks to open: ``(kind, id)``, or None."""
+    for line in bytes(data or b"").decode("utf-8", "replace").split("\n")[1:]:
+        if line.startswith("open "):
+            return links.parse(line[len("open ") :])
+    return None

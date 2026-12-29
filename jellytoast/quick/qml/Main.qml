@@ -850,5 +850,12 @@ ApplicationWindow {
     Connections {
         target: actions
         function onToast(msg) { toast.show(msg) }
+        // a jellytoast:// link (nothing plays; what was open stays under it)
+        function onOpenRequested(kind, item) {
+            nowPlaying.close()
+            var cur = win.front.currentItem
+            if (!(cur && ((cur.album && cur.album.id === item.id) || cur.parentId === item.id)))
+                win.openItem(kind, item)
+        }
     }
 }

@@ -50,6 +50,39 @@ def _tracks_for(prov, kind: str, item_id: str) -> List[Dict]:
 
 class Actions(QObject):
     toast = Signal(str)  # short confirmation for the UI ("Added to queue")
+    openRequested = Signal(str, "QVariantMap")  # show this item: kind, its fields
+
+    def open_link(self, kind: str, item_id: str) -> None:
+        """Show what a ``jellytoast://`` link names (``jellytoast.links``):
+        its name and cover first, the page needs them. Nothing plays."""
+        from jellytoast.providers import get_provider
+        from jellytoast.quick.covers import cover_source
+
+        prov = get_provider()
+        if not prov.is_authenticated:
+            return
+
+        def _fetch():
+            it = prov.get_item(item_id) or {}
+            if not it.get("Id"):
+                return {}
+            tags = it.get("ImageTags")
+            pic = not isinstance(tags, dict) or tags.get("Primary")
+            tag = tags.get("Primary", "") if isinstance(tags, dict) else ""
+            return {
+                "kind": kind,
+                "id": it["Id"],
+                "name": it.get("Name", ""),
+                "artist": it.get("AlbumArtist", ""),
+                "year": str(it.get("ProductionYear") or ""),
+                "cover": cover_source(it["Id"], 256, tag) if pic else "",
+            }
+
+        async_io.run_async(
+            _fetch,
+            on_result=lambda item: item and self.openRequested.emit(kind, item),
+            on_error=lambda e: logger.warning("link to %s %s failed: %s", kind, item_id, e),
+        )
 
     @Slot(str, str, str, str)
     def run(self, kind: str, item_id: str, name: str, mode: str) -> None:

@@ -99,7 +99,7 @@ deploy)
     # The launcher: same id as the packaged one, so the home screen's icon
     # (and the app's own window matching) use it; user-level entries win. It keeps
     # the packaged name too: `status` and Settings → About say it's a dev build.
-    sed -e "s|^Exec=.*|Exec=env PYTHONPATH=$home/$REMOTE_DIR/src JT_QML_RELOAD=1 python3 -m jellytoast|" \
+    sed -e "s|^Exec=.*|Exec=env PYTHONPATH=$home/$REMOTE_DIR/src JT_QML_RELOAD=1 python3 -m jellytoast %u|" \
         "$ROOT/packaging/$APP_ID.desktop" |
         on_phone "cat > .local/share/applications/$APP_ID.desktop"
     on_phone "kbuildsycoca6 >/dev/null 2>&1 || true"
