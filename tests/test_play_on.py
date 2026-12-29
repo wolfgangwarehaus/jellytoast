@@ -1,0 +1,144 @@
+"""``jellytoast --play-on NAME LINK``: a link played on a speaker."""
+
+from __future__ import annotations
+
+import sys
+from types import SimpleNamespace
+
+import pytest
+
+from jellytoast import links
+from jellytoast import single_instance_msg as msg
+from jellytoast.player_state import NowPlaying, PlayerBus, set_now_playing
+from jellytoast.quick import cast as qc
+
+LINK = "jellytoast://album/abc"
+
+
+def test_only_a_launch_option_names_a_speaker():
+    assert links.play_on(["jt", "--play-on", "Home group", LINK]) == "Home group"
+    assert links.play_on(["jt", "--background", "--play-on", "Home group", LINK]) == "Home group"
+    # what the link handler can pass: one address, nothing else
+    for argv in (["jt", LINK], ["jt", "--play-on"], ["jt", "--play-on", LINK], ["jt", "--play-on", "Home"],
+                 ["jt", "--play-on", "a\nb", LINK], ["jt", f"{LINK}?--play-on=Home"]):
+        assert links.play_on(argv) == "", argv
+
+
+@pytest.mark.parametrize("quiet", [False, True])
+def test_the_speaker_travels_with_the_link(monkeypatch, quiet):
+    monkeypatch.setattr(sys, "argv", ["jt", "--play-on", "Küche", LINK])
+    said = msg.quiet_message() if quiet else msg.launch_message()
+    assert msg.is_quiet(said) is quiet
+    assert msg.parse_launch_link(said) == ("album", "abc")
+    assert msg.parse_play_on(said) == "Küche"
+    monkeypatch.setattr(sys, "argv", ["jt", LINK])
+    assert msg.quiet_message() == msg.QUIET_MESSAGE
+    assert msg.parse_play_on(msg.launch_message()) == ""
+
+
+@pytest.mark.parametrize("quiet", [False, True])
+def test_a_running_copy_is_asked_to_play(qapp, monkeypatch, quiet):
+    import uuid
+
+    from PySide6.QtTest import QSignalSpy
+
+    from jellytoast.single_instance import SingleInstance
+
+    key = "t" + uuid.uuid4().hex[:8]
+    first, second = SingleInstance(key), SingleInstance(key, quiet=quiet)
+    try:
+        assert first.acquire() is True
+        play, opened, raised = (QSignalSpy(s) for s in (first.play_on_requested, first.open_requested, first.raise_requested))
+        monkeypatch.setattr(sys, "argv", ["jt", "--play-on", "Home group", LINK])
+        assert second.acquire() is False
+        if play.count() == 0:
+            play.wait(3000)
+        assert list(play.at(0)) == ["album", "abc", "Home group"]
+        assert opened.count() == 0 and raised.count() == (0 if quiet else 1)
+    finally:
+        if first._mem is not None:
+            first._mem.detach()
+
+
+class Manager:
+    """Finds its speakers at the first scan; ``answers``: whether they connect."""
+
+    def __init__(self, names, answers=True):
+        self.found = [SimpleNamespace(name=n, uuid="u-" + n, device_type=qc_type(), cast_type="group") for n in names]
+        self.active_cast, self._on_update, self.answers, self.connected = None, None, answers, []
+
+    def set_devices_callback(self, cb):
+        self._on_update = cb
+
+    def get_all_devices(self):
+        return []
+
+    def discover_all(self):
+        self._on_update(self.found)
+
+    def connect_to_chromecast_async(self, dev, on_done):
+        self.connected.append(dev.name)
+        if self.answers:
+            self.active_cast = dev
+        on_done(self.answers)
+
+    def start_track(self, *a, **k):
+        raise AssertionError("the song that played must not move to the speaker")
+
+
+def qc_type():
+    from jellytoast.cast_manager import CastType
+
+    return CastType.CHROMECAST
+
+
+@pytest.fixture
+def play_on(qapp, monkeypatch):
+    monkeypatch.setattr(qc.Cast, "_enabled", lambda self: True)
+    monkeypatch.setattr(qc.Cast, "FIND_MS", 800)
+    set_now_playing(NowPlaying(item_id="old", stream_url="http://s/old"))
+    seen = SimpleNamespace(played=0, failed=[], stopped=0)
+
+    def played():
+        seen.played += 1
+
+    def stopped():
+        seen.stopped += 1
+
+    PlayerBus.get().stop_requested.connect(stopped)
+
+    def go(manager, name="Home group", late=False):
+        cast = qc.Cast(None if late else manager)
+        cast.failed.connect(seen.failed.append)
+        cast.play_on(name, played)
+        if late:
+            assert not manager.connected
+            cast.attach(manager)
+        import time
+
+        end = time.monotonic() + 2.5
+        while time.monotonic() < end and not (seen.played or seen.failed):
+            qapp.processEvents()
+            time.sleep(0.01)
+        return seen
+
+    yield go
+    PlayerBus.get().stop_requested.disconnect(stopped)
+    set_now_playing(NowPlaying())
+
+
+@pytest.mark.parametrize("late", [False, True])
+def test_the_speaker_is_found_then_plays(play_on, late):
+    m = Manager(["Kitchen", "Home group"])
+    seen = play_on(m, late=late)
+    assert m.connected == ["Home group"] and seen.played == 1 and not seen.failed and seen.stopped == 1
+
+
+def test_nothing_plays_without_the_speaker(play_on):
+    seen = play_on(Manager(["Kitchen"]))
+    assert seen.played == 0 and len(seen.failed) == 1 and seen.stopped == 0
+
+
+def test_nothing_plays_when_it_does_not_answer(play_on):
+    seen = play_on(Manager(["Home group"], answers=False))
+    assert seen.played == 0 and len(seen.failed) == 1

@@ -429,9 +429,16 @@ def run(app, *, background: bool = False) -> "int | None":
     win = engine.rootObjects()[0]
     _keep_running_in_background(app, win, engine)
     open_link = engine._jt_keep[1]["actions"].open_link
+
+    def play_on(kind: str, item_id: str, speaker: str) -> None:
+        """``--play-on``: this item on that speaker, in place of what plays."""
+        bridge = engine._jt_keep[1]
+        bridge["cast"].play_on(speaker, lambda: bridge["actions"].run(kind, item_id, "", "play"))
+
     single = getattr(app, "_single_instance", None)
     if single is not None:
         single.open_requested.connect(open_link)
+        single.play_on_requested.connect(play_on)
     # The library's first page goes out now, so it loads while the first
     # frame is drawn; the core (mpv, media controls, cast discovery — the
     # slow imports) starts only once that frame is on screen.
@@ -444,7 +451,10 @@ def run(app, *, background: bool = False) -> "int | None":
     from jellytoast import links
 
     asked = links.parse(links.in_args(sys.argv))
-    if asked:  # started by a link
+    speaker = links.play_on(sys.argv)
+    if asked and speaker:
+        play_on(*asked, speaker)
+    elif asked:  # started by a link
         open_link(*asked)
 
     def _start():

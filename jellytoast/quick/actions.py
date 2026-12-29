@@ -97,8 +97,9 @@ class Actions(QObject):
                 return
             bus = PlayerBus.get()
             if mode in ("play", "shuffle"):
+                label = name or (tracks[0].get("Album", "") if kind == "album" else "")
                 ctx = QueueContext(
-                    kind=_KIND.get(kind, QueueKind.MANUAL), source_id=item_id, source_label=name
+                    kind=_KIND.get(kind, QueueKind.MANUAL), source_id=item_id, source_label=label
                 )
                 bus.shuffle_changed.emit(mode == "shuffle")
                 start = 0

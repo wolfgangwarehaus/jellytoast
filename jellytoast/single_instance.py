@@ -28,9 +28,12 @@ from PySide6.QtNetwork import QLocalServer, QLocalSocket
 
 from jellytoast.single_instance_msg import (  # noqa: F401
     QUIET_MESSAGE,
+    is_quiet,
     launch_message,
     parse_launch_link,
     parse_launch_message,
+    parse_play_on,
+    quiet_message,
 )
 
 logger = logging.getLogger(__name__)
@@ -108,6 +111,8 @@ class SingleInstance(QObject):
     raise_requested = Signal()
     # ... and that launch was given a link: (kind, id), after raise_requested.
     open_requested = Signal(str, str)
+    # ... or to be played on a speaker: (kind, id, the speaker's name).
+    play_on_requested = Signal(str, str, str)
 
     # Per-key timeouts. Sub-second so a stale-segment retry doesn't
     # noticeably delay launch, but generous enough to absorb a busy
@@ -204,7 +209,7 @@ class SingleInstance(QObject):
         sock.connectToServer(self._socket_name)
         if not sock.waitForConnected(self._CONNECT_TIMEOUT_MS):
             return False
-        sock.write(QUIET_MESSAGE if self._quiet else launch_message())
+        sock.write(quiet_message() if self._quiet else launch_message())
         sock.flush()
         sock.waitForBytesWritten(self._WRITE_TIMEOUT_MS)
         sock.disconnectFromServer()
@@ -222,13 +227,17 @@ class SingleInstance(QObject):
         try:
             sock.waitForReadyRead(200)
             said = bytes(sock.readAll().data())
-            if said == QUIET_MESSAGE:
-                return
-            self.activation_token = parse_launch_message(said)
+            quiet = is_quiet(said)
+            if not quiet:
+                self.activation_token = parse_launch_message(said)
             link = parse_launch_link(said)
+            speaker = parse_play_on(said)
         finally:
             sock.disconnectFromServer()
             sock.deleteLater()
-        self.raise_requested.emit()
-        if link:
+        if not quiet:
+            self.raise_requested.emit()
+        if link and speaker:
+            self.play_on_requested.emit(*link, speaker)
+        elif link and not quiet:
             self.open_requested.emit(*link)

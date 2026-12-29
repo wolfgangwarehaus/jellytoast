@@ -267,11 +267,12 @@ class _CastDispatcherMixin:
 
         return PairingDialog.run(self, ap2_dev)
 
-    def _cast_to_device(self, dev):
+    def _cast_to_device(self, dev, with_current: bool = True):
         """Cast to a specific CastDevice — shared by the cast dialog's
-        pick and the cast button's right-click quick menu."""
+        pick and the cast button's right-click quick menu.
+        ``with_current=False``: only connect; the caller starts other music."""
         np = get_now_playing()
-        playing_now = bool(np.item_id and np.stream_url)
+        playing_now = with_current and bool(np.item_id and np.stream_url)
         # Capture position BEFORE we touch mpv — np.position is updated
         # by MpvController on every time-pos tick. Once we stop, the
         # value still reflects the last-seen position, but we want the

@@ -24,7 +24,24 @@ def launch_message() -> bytes:
     token = os.environ.get("XDG_ACTIVATION_TOKEN", "").strip()
     link = links.in_args(sys.argv)
     said = "raise" + (f" {token}" if token else "") + (f"\nopen {link}" if link else "")
-    return said.encode("utf-8", "replace")
+    return (said + _play_on_line()).encode("utf-8", "replace")
+
+
+def quiet_message() -> bytes:
+    """What ``--background`` sends: no window comes forward. What it is to
+    play on a speaker (``--play-on``) goes along."""
+    line = _play_on_line()
+    said = f"\nopen {links.in_args(sys.argv)}{line}" if line else ""
+    return QUIET_MESSAGE + said.encode("utf-8", "replace")
+
+
+def _play_on_line() -> str:
+    name = links.play_on(sys.argv)
+    return f"\nplay-on {name}" if name else ""
+
+
+def is_quiet(data: bytes) -> bool:
+    return bytes(data or b"").split(b"\n")[0] == QUIET_MESSAGE
 
 
 def parse_launch_message(data: bytes) -> str:
@@ -41,3 +58,11 @@ def parse_launch_link(data: bytes) -> "tuple[str, str] | None":
         if line.startswith("open "):
             return links.parse(line[len("open ") :])
     return None
+
+
+def parse_play_on(data: bytes) -> str:
+    """The speaker a launch message wants its link played on ("" if none)."""
+    for line in bytes(data or b"").decode("utf-8", "replace").split("\n")[1:]:
+        if line.startswith("play-on "):
+            return links.speaker(line[len("play-on ") :])
+    return ""

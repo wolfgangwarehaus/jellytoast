@@ -14,7 +14,7 @@ from typing import Dict, List
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
 from jellytoast.cast_dispatcher import _cast_failure_text, _CastDispatcherMixin
-from jellytoast.player_state import PlayerBus
+from jellytoast.player_state import PlayerBus, get_now_playing
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +42,7 @@ class Cast(_CastDispatcherMixin, QObject):
 
     SCAN_MS = 8000
     CONNECT_MS = 25000  # give up showing "connecting" after this
+    FIND_MS = 12000  # playOn: how long a speaker may take to be found
 
     def __init__(self, cast_manager=None, parent=None):
         QObject.__init__(self, parent)
@@ -69,6 +70,11 @@ class Cast(_CastDispatcherMixin, QObject):
         self.bus.volume_state.connect(self._on_volume)
         active = getattr(cast_manager, "active_cast", None)
         self._active = getattr(active, "name", "") or ""
+        self._then = None  # playOn: (speaker's name, what to do once it listens)
+        self._find_timer = QTimer(self)
+        self._find_timer.setInterval(400)
+        self._find_timer.timeout.connect(self._look_for)
+        self._find_left = 0
 
     # ── state ──
     def _get_devices(self) -> List[Dict]:
@@ -147,6 +153,10 @@ class Cast(_CastDispatcherMixin, QObject):
         self._members = []
         self.membersChanged.emit()
         self.changed.emit()
+        if self._then is not None and self._then[0] == name:
+            then, self._then = self._then[1], None
+            # (after every other listener of cast_started has heard it too)
+            QTimer.singleShot(0, then)
 
     def _on_stopped(self) -> None:
         self._active = ""
@@ -164,6 +174,7 @@ class Cast(_CastDispatcherMixin, QObject):
             self.volumeChanged.emit()
 
     def _connect_gave_up(self) -> None:
+        self._then = None  # (music that starts minutes late is worse than none)
         if self._connecting:
             self._connecting = ""
             self.changed.emit()
@@ -211,6 +222,48 @@ class Cast(_CastDispatcherMixin, QObject):
         self._connect_timer.start()
         self.changed.emit()
         self._cast_to_device(dev)
+
+    def play_on(self, name: str, then) -> None:
+        """Connect to the speaker of this name, found by a scan if need be,
+        then call ``then`` (which starts the music). If it can't be found or
+        doesn't answer, ``failed`` says so and nothing plays anywhere."""
+        if name == self._active:
+            self._then = None
+            then()
+            return
+        if not self._enabled():
+            self.failed.emit(self.tr("Casting is off in the settings."))
+            return
+        self._then = (name, then)
+        self._find_left = self.FIND_MS // self._find_timer.interval()
+        self.scan()  # (waits by itself for the core of a fresh start)
+        self._look_for()
+        if self._then is not None and not self._connecting:
+            self._find_timer.start()
+
+    def _look_for(self) -> None:
+        name = self._then[0] if self._then else ""
+        dev = next((d for d in self._devices if name and d.name == name), None)
+        if dev is not None:
+            self._find_timer.stop()
+            self.stopScan()
+            # what plays stops first: the speaker is to start with the new
+            # music, not with the rest of this song
+            if self._active or get_now_playing().item_id:
+                self.bus.stop_requested.emit()
+            self._connecting = dev.uuid or dev.name
+            self._connect_timer.start()
+            self.changed.emit()
+            self._cast_to_device(dev, with_current=False)
+            return
+        if self.cast_manager is not None:  # (the time counts from the core's start)
+            self._find_left -= 1
+        if not name or self._find_left <= 0:
+            self._find_timer.stop()
+            self.stopScan()
+            self._then = None
+            if name:
+                self.failed.emit(self.tr("Couldn't find {0} on the network.").format(name))
 
     @Slot(int)
     def setVolume(self, v: int) -> None:  # noqa: N802
@@ -272,6 +325,7 @@ class Cast(_CastDispatcherMixin, QObject):
 
     # ── the two Widgets-dialog hooks ──
     def _cast_failed_ui(self, dev) -> None:
+        self._then = None
         self._connecting = ""
         self._connect_timer.stop()
         self.changed.emit()
