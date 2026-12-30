@@ -813,9 +813,13 @@ class _NavMixin:
     def open_link(self, kind: str, item_id: str):
         """Show what a ``jellytoast://`` link names (``jellytoast.links``).
         Nothing plays, and the queue stays as it is."""
+        from jellytoast import links
+
         if not self.provider.is_authenticated:
             return
-        if kind == "artist":
+        if kind == links.PLAYER:
+            self._show_now_playing()
+        elif kind == "artist":
             self._show_artist_page(item_id)
         else:
             self._show_now_playing(preview_id=item_id, preview_kind=kind)

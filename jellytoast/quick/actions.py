@@ -56,6 +56,11 @@ class Actions(QObject):
     def open_link(self, kind: str, item_id: str) -> None:
         """Show what a ``jellytoast://`` link names (``jellytoast.links``):
         its name and cover first, the page needs them. Nothing plays."""
+        from jellytoast import links
+
+        if kind == links.PLAYER:
+            self.playerWanted.emit()
+            return
         from jellytoast.providers import get_provider
         from jellytoast.quick.covers import cover_source
 

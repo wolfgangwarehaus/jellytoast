@@ -171,3 +171,20 @@ def test_the_full_player_opens_once_it_has_the_track(qapp, monkeypatch):
         set_now_playing(NowPlaying())
         win.close()
         engine.deleteLater()
+
+
+def test_a_link_opens_the_player(qapp, monkeypatch):
+    from jellytoast.quick.actions import Actions
+
+    for text in ("jellytoast://player", "jellytoast:player/"):
+        assert links.parse(text) == ("player", "")
+    assert links.parse("jellytoast://player/abc") is None
+    monkeypatch.setattr(sys, "argv", ["jt", "jellytoast://player"])
+    assert msg.parse_launch_link(msg.launch_message()) == ("player", "")
+    # there is nothing in it to play on a speaker
+    assert links.play_on(["jt", "--play-on", "Home", "jellytoast://player"]) == ""
+    actions, asked = Actions(), []
+    actions.playerWanted.connect(lambda: asked.append("player"))
+    actions.openRequested.connect(lambda *a: asked.append(a))
+    actions.open_link("player", "")
+    assert asked == ["player"]

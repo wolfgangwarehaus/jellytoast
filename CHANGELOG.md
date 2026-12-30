@@ -24,6 +24,7 @@ developer-facing history lives in [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
 - **Links that open an album.** `jellytoast://album/ID` (also `artist` and
   `playlist`) shows it in jellytoast, from a home dashboard, a note or another
   app. It only shows it: a link never starts the music.
+  `jellytoast://player` opens the player.
 - **A grey list.** Long-press or right-click a song or album and pick "Add to
   grey list". It stays in your library, but shuffles, smart playlists and radio
   skip it. Pick it yourself and it plays as always. It's a playlist called
