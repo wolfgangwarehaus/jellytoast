@@ -144,6 +144,50 @@ def test_nothing_plays_when_it_does_not_answer(play_on):
     assert seen.played == 0 and len(seen.failed) == 1
 
 
+def test_who_asked_hears_why_it_does_not_play(qapp, monkeypatch):
+    monkeypatch.setattr(qc.Cast, "_enabled", lambda self: True)
+    monkeypatch.setattr(qc.Cast, "FIND_MS", 800)
+    cast, said, started = qc.Cast(Manager(["Home group"], answers=False)), [], []
+    cast.play_on("Home group", lambda: started.append(1), said.append)
+    assert len(said) == 1 and said[0] and not started
+    # two at once: the first hears that it was the other's turn
+    cast = qc.Cast(None)
+    cast.play_on("Kitchen", lambda: started.append(1), said.append)
+    cast.play_on("Home group", lambda: started.append(2), said.append)
+    assert len(said) == 2 and not started
+    cast.attach(Manager(["Kitchen", "Home group"]))
+    import time
+
+    end = time.monotonic() + 2
+    while time.monotonic() < end and not started:
+        qapp.processEvents()
+        time.sleep(0.01)
+    assert started == [2] and len(said) == 2
+    monkeypatch.setattr(qc.Cast, "_enabled", lambda self: False)
+    cast.play_on("Kitchen", lambda: started.append(3), said.append)
+    assert len(said) == 3 and started == [2]
+
+
+def test_come_home_stops_the_speaker_first(qapp):
+    heard, bus = [], PlayerBus.get()
+    manager = Manager(["Kitchen"])
+    manager.stop_cast = lambda: heard.append("off")
+    cast = qc.Cast(manager)
+
+    def stopped():
+        heard.append("stop")
+
+    bus.stop_requested.connect(stopped)
+    try:
+        cast.come_home()
+        assert heard == []  # it was here all along
+        cast._on_started("Kitchen")
+        cast.come_home()
+        assert heard == ["stop", "off"] and cast.active == ""
+    finally:
+        bus.stop_requested.disconnect(stopped)
+
+
 def test_the_full_player_opens_once_it_has_the_track(qapp, monkeypatch):
     from jellytoast import quick
     from jellytoast.providers import get_provider

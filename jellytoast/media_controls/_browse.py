@@ -9,6 +9,7 @@ name, for a screen that wants one. A car's is what it was made for.
 
     Browse(s id, u offset, u limit) -> (s title, aa{sv} items, b more)
     Play(s id, i index, b shuffle)
+    PlayOn(s id, i index, b shuffle, s speaker) -> (s why not)
     Queue() -> (aa{sv} items, i current)
     JumpTo(u index)
     Cover(s key, u size) -> (s url)
@@ -16,6 +17,7 @@ name, for a screen that wants one. A car's is what it was made for.
     Favourite  (b, read and write: the current track)
     GreyListed  (b, read and write: the current track; see ``greylist``)
     LibraryShuffle  (b, read: the queue is a shuffle of the whole library)
+    Speaker  (s, read: the cast device the music goes to, "" for this machine)
     QueueChanged()    LibraryChanged()    Failed(s words)
 
 The pages and their ids are ``browse_tree``'s. An item has the fields in
@@ -71,6 +73,7 @@ _DRAWN_FROM = 2000  # of a long list: rows a shuffle draws its songs from
 _COVER_PX = 320  # a cover for a size of 0
 _MAX_COVER_PX = 1280  # the largest source the cover cache keeps
 _COVER_WAIT_S = 40.0  # the loader gives up by itself before that
+_SPEAKER_WAIT_S = 45.0  # found (12 s) and connected (25 s), with the core's start before it
 
 
 def _text(words: str) -> str:
@@ -164,8 +167,8 @@ class _Listing:
 
 class BrowseInterface(ServiceInterface):
     """The D-Bus half. ``app`` is the GUI-thread half; it sets ``queue``,
-    ``favourite``, ``grey_listed`` and ``library_shuffle``, everything else here
-    stays on the loop."""
+    ``favourite``, ``grey_listed``, ``library_shuffle`` and ``speaker``,
+    everything else here stays on the loop."""
 
     def __init__(self, app: "BrowseService"):
         super().__init__(INTERFACE)
@@ -173,6 +176,7 @@ class BrowseInterface(ServiceInterface):
         self.favourite = False
         self.grey_listed = False
         self.library_shuffle = False
+        self.speaker = ""
         self._app = app
         self._listings: "OrderedDict[str, _Listing]" = OrderedDict()
         self._library = 0  # goes up with every LibraryChanged
@@ -245,22 +249,52 @@ class BrowseInterface(ServiceInterface):
 
     async def _play(self, page_id: str, index: int, shuffle: bool, number: int) -> None:
         try:
-            songs, start, context = await self._settled(
-                lambda: self._songs(page_id, index, shuffle)
-            )
-            if not songs:
-                raise browse_tree.nothing_to_play()
+            play = await self._picked(page_id, index, shuffle)
         except Exception as error:
             if number == self._last_play:
                 self.fail(error)
             return
-        if number != self._last_play:
-            return  # something else was picked while this was loading
+        if number == self._last_play:  # else something else was picked while this was loading
+            async_io.call_on_gui(play)
+
+    async def _picked(self, page_id: str, index: int, shuffle: bool) -> Callable[[], None]:
+        """What starts it, for the GUI thread. Raises if there is nothing to play."""
+        songs, start, context = await self._settled(lambda: self._songs(page_id, index, shuffle))
+        if not songs:
+            raise browse_tree.nothing_to_play()
         if start is None:
             start = (
                 random.choice(greylist.shuffle_starts(songs, context.source_id)) if shuffle else 0
             )
-        async_io.call_on_gui(lambda: self._app.play(songs, start, context, shuffle))
+        return lambda: self._app.play(songs, start, context, shuffle)
+
+    @method()
+    async def PlayOn(self, id: "s", index: "i", shuffle: "b", speaker: "s") -> "s":
+        """``Play`` on the cast device of this name, or with "" on this machine,
+        in place of what plays. Answers once it starts there: "", or in words why
+        it doesn't. Then it plays nowhere else either."""
+        self._last_play += 1
+        number = self._last_play
+        try:
+            play = await self._picked(id, index, shuffle)
+        except Exception as error:
+            logger.info("browse: %s", type(error).__name__)
+            return browse_tree.words_for(error)
+        loop = asyncio.get_running_loop()
+        waiting: asyncio.Future = loop.create_future()
+
+        def start() -> None:
+            # Given up on, or something else was picked: music that starts late is worse than none.
+            if number == self._last_play and not waiting.done():
+                play()
+
+        async_io.call_on_gui(
+            lambda: self._app.play_on(speaker, start, lambda why: _answer(loop, waiting, why))
+        )
+        try:
+            return await asyncio.wait_for(waiting, _SPEAKER_WAIT_S)
+        except asyncio.TimeoutError:
+            return QCoreApplication.translate("Browse", "{0} doesn't answer.").format(speaker)
 
     async def _songs(self, page_id: str, index: int, shuffle: bool) -> tuple:
         """What ``Play`` puts in the queue: the songs, which one starts (None:
@@ -410,6 +444,13 @@ class BrowseInterface(ServiceInterface):
     def LibraryShuffle(self) -> "b":
         return self.library_shuffle
 
+    # ── where it plays ──
+
+    @dbus_property(access=PropertyAccess.READ)
+    def Speaker(self) -> "s":
+        """The cast device the music goes to, "" for this machine."""
+        return self.speaker
+
     def song_liked(self, song_id: str, on: bool) -> None:
         """Keep the songs read so far in step: played again from here they
         would bring the old heart along."""
@@ -493,6 +534,8 @@ class BrowseService(QObject):
             moved.connect(self._moved)
         bus.favorite_toggled.connect(self._on_favorite)
         bus.grey_list_changed.connect(self._show_grey_listed)
+        bus.cast_started.connect(self._show_speaker)
+        bus.cast_stopped.connect(self._show_speaker)
         for other_library in (
             bus.session_changed,
             bus.offline_mode_changed,
@@ -551,6 +594,13 @@ class BrowseService(QObject):
             self._tell(lambda: self.interface.emit_properties_changed({"LibraryShuffle": on}))
 
     @Slot()
+    @Slot(str)
+    def _show_speaker(self, name: str = "") -> None:
+        if name != self.interface.speaker:
+            self.interface.speaker = name = _text(name)
+            self._tell(lambda: self.interface.emit_properties_changed({"Speaker": name}))
+
+    @Slot()
     def _on_library(self) -> None:
         self._tell(self.interface.library_changed)
 
@@ -562,6 +612,30 @@ class BrowseService(QObject):
         if shuffle != get_settings().shuffle:  # else the old queue is shuffled again first
             self._bus.shuffle_changed.emit(shuffle)
         self._bus.queue_play_now.emit(songs, start, context)
+
+    def play_on(self, speaker: str, start: Callable, done: Callable[[str], None]) -> None:
+        """``start()`` once the music goes to that cast device ("": to this
+        machine), then ``done("")``; or only ``done(why not)``."""
+        from jellytoast import quick
+
+        cast = quick.cast_of(QCoreApplication.instance())
+
+        def go() -> None:
+            start()
+            done("")
+
+        if speaker and cast is None:  # the classic window finds its speakers in a dialog
+            done(
+                QCoreApplication.translate(
+                    "Browse", "Only the phone layout can pick a speaker from outside."
+                )
+            )
+        elif speaker:
+            cast.play_on(speaker, go, done)
+        else:
+            if cast is not None:
+                cast.come_home()
+            go()
 
     def rest(self) -> None:
         from jellytoast import quick

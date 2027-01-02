@@ -70,7 +70,8 @@ class Cast(_CastDispatcherMixin, QObject):
         self.bus.volume_state.connect(self._on_volume)
         active = getattr(cast_manager, "active_cast", None)
         self._active = getattr(active, "name", "") or ""
-        self._then = None  # playOn: (speaker's name, what to do once it listens)
+        # play_on: (speaker's name, what to do once it listens, who hears why it doesn't)
+        self._then = None
         self._find_timer = QTimer(self)
         self._find_timer.setInterval(400)
         self._find_timer.timeout.connect(self._look_for)
@@ -173,8 +174,18 @@ class Cast(_CastDispatcherMixin, QObject):
             self._volume = int(v)
             self.volumeChanged.emit()
 
+    def _gave_up(self, why: str, tell: bool = True) -> None:
+        """Nothing came of ``play_on``, or of a cast from the list."""
+        then, self._then = self._then, None
+        if then is not None and then[2] is not None:
+            then[2](why)
+        if tell:
+            self.failed.emit(why)
+
     def _connect_gave_up(self) -> None:
-        self._then = None  # (music that starts minutes late is worse than none)
+        # (music that starts minutes late is worse than none)
+        if self._then is not None:
+            self._gave_up(self.tr("{0} doesn't answer.").format(self._then[0]))
         if self._connecting:
             self._connecting = ""
             self.changed.emit()
@@ -223,18 +234,20 @@ class Cast(_CastDispatcherMixin, QObject):
         self.changed.emit()
         self._cast_to_device(dev)
 
-    def play_on(self, name: str, then) -> None:
+    def play_on(self, name: str, then, why_not=None) -> None:
         """Connect to the speaker of this name, found by a scan if need be,
         then call ``then`` (which starts the music). If it can't be found or
-        doesn't answer, ``failed`` says so and nothing plays anywhere."""
+        doesn't answer, ``failed`` and ``why_not`` say so and nothing plays
+        anywhere."""
+        if self._then is not None:
+            self._gave_up(self.tr("Something else was picked."), tell=False)
         if name == self._active:
-            self._then = None
             then()
             return
+        self._then = (name, then, why_not)
         if not self._enabled():
-            self.failed.emit(self.tr("Casting is off in the settings."))
+            self._gave_up(self.tr("Casting is off in the settings."))
             return
-        self._then = (name, then)
         self._find_left = self.FIND_MS // self._find_timer.interval()
         self.scan()  # (waits by itself for the core of a fresh start)
         self._look_for()
@@ -261,9 +274,17 @@ class Cast(_CastDispatcherMixin, QObject):
         if not name or self._find_left <= 0:
             self._find_timer.stop()
             self.stopScan()
-            self._then = None
             if name:
-                self.failed.emit(self.tr("Couldn't find {0} on the network.").format(name))
+                self._gave_up(self.tr("Couldn't find {0} on the network.").format(name))
+
+    def come_home(self) -> None:
+        """The music is for this machine again. What plays on the speaker
+        stops first, so it isn't handed back in between."""
+        if self._then is not None:
+            self._gave_up(self.tr("Something else was picked."), tell=False)
+        if self._active:
+            self.bus.stop_requested.emit()
+            self.disconnect()
 
     @Slot(int)
     def setVolume(self, v: int) -> None:  # noqa: N802
@@ -325,17 +346,16 @@ class Cast(_CastDispatcherMixin, QObject):
 
     # ── the two Widgets-dialog hooks ──
     def _cast_failed_ui(self, dev) -> None:
-        self._then = None
         self._connecting = ""
         self._connect_timer.stop()
         self.changed.emit()
-        self.failed.emit(_cast_failure_text(self.cast_manager, dev))
+        self._gave_up(_cast_failure_text(self.cast_manager, dev))
 
     def _run_airplay_pairing(self, ap2_dev) -> str:
         self._connecting = ""
         self._connect_timer.stop()
         self.changed.emit()
-        self.failed.emit(
+        self._gave_up(
             self.tr("Pair {0} once from the desktop jellytoast app, then cast from here.").format(
                 ap2_dev.name
             )

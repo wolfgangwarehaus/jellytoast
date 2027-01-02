@@ -428,6 +428,7 @@ def run(app, *, background: bool = False) -> "int | None":
     app.setQuitOnLastWindowClosed(True)
     win = engine.rootObjects()[0]
     _keep_running_in_background(app, win, engine)
+    app._jt_cast = engine._jt_keep[1]["cast"]
     open_link = engine._jt_keep[1]["actions"].open_link
 
     def play_on(kind: str, item_id: str, speaker: str, show: bool) -> None:
@@ -724,6 +725,11 @@ class _CloseToBackground(QObject):
             logger.info("window closed while playing — kept running in the background")
             return True
         return False
+
+
+def cast_of(app):
+    """The speakers' side of this front end, or None with the classic window."""
+    return getattr(app, "_jt_cast", None)
 
 
 def rest(app) -> bool:

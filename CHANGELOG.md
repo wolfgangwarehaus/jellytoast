@@ -16,6 +16,9 @@ developer-facing history lives in [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
   your library, play from it, show the queue, and like or grey-list the song.
   "Shuffle all" is right at the top. It can start jellytoast without its
   window (`jellytoast --background`), so nothing needs opening first.
+- **Play on a speaker, asked from another app.** A voice assistant or a home
+  dashboard on the same machine can name a cast speaker and what to play there,
+  and hears why if it can't. Phone layout only.
 - **Music starts sooner on a slow line.** The spectrum bars fetch the song a
   second time; they now wait until the player has enough of it. And a song that
   is still loading no longer gets its sound output restarted.

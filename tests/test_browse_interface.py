@@ -1097,3 +1097,71 @@ def test_mpris_does_without_it(qapp, library, player, private_bus, monkeypatch, 
 
     monkeypatch.setattr(_browse.BrowseService, part, broken)
     _while_it_runs(qapp, player, client)
+
+
+class Speakers:
+    """The phone layout's speakers; ``why``: what stands in the way."""
+
+    def __init__(self, why=""):
+        self.why, self.asked, self.home = why, [], 0
+
+    def play_on(self, name, then, why_not):
+        self.asked.append(name)
+        why_not(self.why) if self.why else then()
+
+    def come_home(self):
+        self.home += 1
+
+
+def _speakers(qapp, monkeypatch, *args):
+    speakers = Speakers(*args)
+    monkeypatch.setattr(qapp, "_jt_cast", speakers, raising=False)
+    return speakers
+
+
+def test_play_on_a_speaker(qapp, screen, monkeypatch):
+    speakers = _speakers(qapp, monkeypatch)
+    assert screen.call("PlayOn", "album:al1", -1, False, "Küche") == ""
+    screen.settle()
+    assert speakers.asked == ["Küche"] and screen.queue()[0]
+    assert screen.call("PlayOn", "album:al2", -1, False, "") == ""
+    assert speakers.home == 1 and speakers.asked == ["Küche"]
+
+
+def test_play_on_says_why_not(qapp, screen, monkeypatch):
+    speakers = _speakers(qapp, monkeypatch, "Couldn't find it.")
+    assert screen.call("PlayOn", "album:al1", -1, False, "Attic") == "Couldn't find it."
+    # nothing to play: the speaker isn't even looked for
+    assert screen.call("PlayOn", "album:none", -1, False, "Attic")
+    assert speakers.asked == ["Attic"]
+    screen.settle()
+    assert screen.queue() == ([], -1)
+
+
+def test_play_on_a_speaker_that_never_answers(qapp, screen, monkeypatch):
+    speakers, late = _speakers(qapp, monkeypatch), []
+    speakers.play_on = lambda name, then, why_not: late.append(then)
+    monkeypatch.setattr(_browse, "_SPEAKER_WAIT_S", 0.2)
+    assert "Attic" in screen.call("PlayOn", "album:al1", -1, False, "Attic")
+    late[0]()  # it turns up after all: too late
+    screen.settle()
+    assert screen.queue() == ([], -1)
+
+
+def test_play_on_in_the_classic_window(qapp, screen, monkeypatch):
+    monkeypatch.setattr(qapp, "_jt_cast", None, raising=False)
+    assert screen.call("PlayOn", "album:al1", -1, False, "Attic")
+    assert screen.queue() == ([], -1)
+    assert screen.call("PlayOn", "album:al1", -1, False, "") == ""
+    screen.settle()
+    assert screen.queue()[0]
+
+
+def test_the_speaker_it_plays_on(screen):
+    bus = PlayerBus.get()
+    screen.heard.clear()
+    bus.cast_started.emit("Attic")
+    bus.cast_stopped.emit()
+    screen.settle()
+    told = [body for member, *body in screen.heard if member == "PropertiesChanged"]
+    assert told == [[{"Speaker": "Attic"}], [{"Speaker": ""}]]
